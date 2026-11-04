@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Script from "next/script";
 
 // Cadre des pages publiques (V3) : l'accueil, l'inscription et les pages
 // légales. Lisibles sans compte (voir PAGES_PUBLIQUES dans
@@ -29,6 +30,13 @@ export default function LayoutPublic({ children }: { children: React.ReactNode }
       </header>
 
       <main className="flex-1">{children}</main>
+
+      {/* Comptage des visites des pages publiques : Cloudflare Web Analytics, sans cookie. */}
+      <Script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon='{"token": "b64c121f0b0a407aa57a82819da02e34"}'
+      />
 
       <footer className="border-t border-border">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted md:flex-row md:items-center md:justify-between md:px-8">

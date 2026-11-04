@@ -26,7 +26,7 @@ function parseTransactionFormData(formData: FormData) {
     notes: notes ? String(notes) : null,
     // Le compte d'arrivée n'a de sens que pour un virement d'épargne. On le
     // remet à null pour tout le reste, sinon une dépense enregistrée après
-    // avoir hésité avec « Épargne » garderait une destination fantôme.
+    // avoir hésité avec « Virement » garderait une destination fantôme.
     transfer_account_id:
       type === "savings" && transferAccountId ? String(transferAccountId) : null,
   };

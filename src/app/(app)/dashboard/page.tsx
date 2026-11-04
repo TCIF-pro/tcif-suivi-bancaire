@@ -19,6 +19,9 @@ import { EtatTresorerie } from "./components/EtatTresorerie";
 import { CategoryChart, type CategoryComparisonRow } from "./components/CategoryChart";
 import { UpcomingSubscriptions } from "./components/UpcomingSubscriptions";
 
+const BOUTON_EPARGNE =
+  "inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:bg-background";
+
 // Mouvement net d'épargne du mois pour un compte : ce qui y est entré moins
 // ce qui en est ressorti. Sur un livret, c'est « épargné ce mois-ci ».
 async function fluxDuMois(compte: CompteBrut, today: string): Promise<number> {
@@ -267,6 +270,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   // Une carte par compte affiché : un seul (compte filtré) ou tous (vue
   // « Tous ») — jamais de calcul combiné, chaque compte garde son propre solde
   // de départ et ses propres abonnements.
+  // Compte d'arrivée proposé par « Retirer » et de départ par « Déposer » :
+  // Perso, sinon le premier compte courant.
+  const compteCourant =
+    comptes.find((c) => c.kind === "checking" && c.name.toLowerCase() === "perso") ??
+    comptes.find((c) => c.kind === "checking");
+  const lienOperation = (p: Record<string, string>) => `/transactions/new?${new URLSearchParams(p)}`;
+
   const comptesAffiches = selectedAccountId
     ? comptes.filter((a) => a.id === selectedAccountId)
     : comptes;
@@ -362,6 +372,52 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   "Aucun mouvement ce mois-ci"
                 )}
               </p>
+
+              {/* Retirer ou déposer : le formulaire s'ouvre déjà rempli dans
+                  le bon sens. Un retrait en espèces n'arrive sur aucun compte
+                  suivi : c'est une dépense qui part du livret. */}
+              {carte.kind === "savings" && (
+                <div className="mt-4 flex flex-col gap-2">
+                  <div className="flex flex-wrap items-start gap-2">
+                    <details className="group">
+                      <summary className={`${BOUTON_EPARGNE} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+                        Retirer
+                      </summary>
+                      <div className="mt-2 flex w-64 flex-col rounded-xl border border-border bg-background p-1.5">
+                        <p className="px-2.5 py-1.5 text-xs font-medium text-muted">Où va l&apos;argent ?</p>
+                        <Link
+                          href={lienOperation({
+                            type: "savings",
+                            account: carte.name,
+                            ...(compteCourant && { vers: compteCourant.name }),
+                            label: "Retrait épargne",
+                          })}
+                          className="rounded-lg px-2.5 py-2 text-sm font-medium text-foreground hover:bg-surface"
+                        >
+                          Sur un de mes comptes
+                        </Link>
+                        <Link
+                          href={lienOperation({ type: "expense", account: carte.name, label: "Retrait espèces" })}
+                          className="rounded-lg px-2.5 py-2 text-sm font-medium text-foreground hover:bg-surface"
+                        >
+                          En espèces
+                        </Link>
+                      </div>
+                    </details>
+                    <Link
+                      href={lienOperation({
+                        type: "savings",
+                        ...(compteCourant && { account: compteCourant.name }),
+                        vers: carte.name,
+                        label: "Versement épargne",
+                      })}
+                      className={BOUTON_EPARGNE}
+                    >
+                      Déposer
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
 
             {carte.runway && (

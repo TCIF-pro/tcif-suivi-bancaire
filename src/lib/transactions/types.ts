@@ -14,7 +14,7 @@ export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   expense: "Dépense",
   income: "Revenu",
-  savings: "Épargne",
+  savings: "Virement",
 };
 
 export function isTransactionType(value: unknown): value is TransactionType {

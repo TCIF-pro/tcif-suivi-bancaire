@@ -77,7 +77,10 @@ export default function Confidentialite() {
         <p>
           TCIF n&apos;utilise que les cookies indispensables à la connexion (votre session). Aucun
           cookie publicitaire ni de mesure d&apos;audience : aucun consentement n&apos;est donc
-          demandé.
+          demandé. Sur les pages publiques (accueil, inscription, pages légales), nous comptons
+          simplement le nombre de visites avec Cloudflare Web Analytics, un outil qui ne pose pas
+          de cookie et ne suit pas les visiteurs d&apos;un site à l&apos;autre. Aucun comptage
+          n&apos;est fait une fois connecté à votre compte.
         </p>
       </Section>
 

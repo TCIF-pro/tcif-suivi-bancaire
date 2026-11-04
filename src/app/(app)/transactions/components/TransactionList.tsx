@@ -66,7 +66,7 @@ export function TransactionList({
                 )}
                 {parseTransactionType(row.type) === "savings" && (
                   <span className="shrink-0 rounded-full bg-border px-2 py-0.5 text-[0.625rem] font-semibold text-muted">
-                    épargne
+                    virement
                   </span>
                 )}
               </div>

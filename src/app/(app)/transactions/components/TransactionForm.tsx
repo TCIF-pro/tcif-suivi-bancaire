@@ -46,7 +46,7 @@ export function TransactionForm({
     >
       <LibellesRapides libelles={libellesRapides} />
 
-      {/* « Épargne » sort bien du compte courant, mais n'est pas comptée
+      {/* « Virement » sort bien du compte de départ, mais n'est pas comptée
           comme une dépense : ni dans les totaux du mois, ni dans le graphique
           par catégorie. Voir lib/transactions/types.ts. */}
       <div className="flex flex-wrap gap-5">
@@ -137,7 +137,7 @@ export function TransactionForm({
       </div>
 
       {/* Compte d'arrivée d'un virement d'épargne. Il ne s'affiche que
-          lorsque « Épargne » est coché — par une règle CSS (`.champ-virement`
+          lorsque « Virement » est coché — par une règle CSS (`.champ-virement`
           dans globals.css) qui regarde le bouton radio, sans JavaScript et
           sans transformer les champs en champs contrôlés : le pré-remplissage
           par URL et les libellés rapides continuent donc de fonctionner. */}
