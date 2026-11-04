@@ -161,7 +161,7 @@ details.filtres > summary::-webkit-details-marker {
 }
 
 /* Champ « vers quel compte » du formulaire de transaction : visible seulement
-   quand « Épargne » est coché. Sans JavaScript, et surtout sans transformer
+   quand « Virement » est coché. Sans JavaScript, et surtout sans transformer
    les champs en champs contrôlés — c'est ce qui permet au pré-remplissage par
    URL (raccourci iOS) et aux libellés rapides de continuer à écrire
    directement dans le formulaire. */

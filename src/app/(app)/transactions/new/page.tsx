@@ -7,6 +7,7 @@ interface NewTransactionPageProps {
     amount?: string;
     type?: string;
     account?: string;
+    vers?: string;
     category?: string;
     label?: string;
   }>;
@@ -44,7 +45,8 @@ export default async function NewTransactionPage({
 
   // type : retombe toujours sur "expense" (absent ou invalide) — cohérent
   // avec l'usage principal ("ajout de dépense rapide"), erreur sans gravité.
-  const type = params.type === "income" ? "income" : "expense";
+  // "savings" : virement (boutons Retirer / Déposer de la carte épargne).
+  const type = params.type === "income" || params.type === "savings" ? params.type : "expense";
 
   // account : si le paramètre est absent, on présélectionne "Perso" par
   // défaut ; s'il est présent mais ne correspond à aucun compte, on ne force
@@ -53,6 +55,9 @@ export default async function NewTransactionPage({
   const accountId = params.account
     ? findIdByName(accounts ?? [], params.account)
     : findIdByName(accounts ?? [], "Perso");
+
+  // vers : compte d'arrivée d'un virement, par son nom aussi.
+  const transferAccountId = findIdByName(accounts ?? [], params.vers);
 
   const categoryId = findIdByName(categories ?? [], params.category);
 
@@ -88,6 +93,7 @@ export default async function NewTransactionPage({
           amount,
           label: params.label,
           account_id: accountId,
+          transfer_account_id: transferAccountId,
           category_id: categoryId,
         }}
       />
