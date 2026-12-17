@@ -480,20 +480,90 @@ depuis Réglages (abonnement résilié, PDF et données effacés).
 
 ### Chantier 1 : Apple Pay automatique
 
-Les achats Apple Pay de l'iPhone arrivent tout seuls : l'automatisation
-« Transaction » de l'app Raccourcis envoie le montant, le commerçant et le nom
-de la carte à `/api/apple-pay`, avec la clé personnelle de l'utilisateur.
-L'app en fait une dépense, sur le compte de la carte (Perso par défaut).
+Les achats Apple Pay de l'iPhone arrivent tout seuls. Le raccourci « Ajouter à
+TCIF » (fiche : `docs/apple-pay-raccourci.md`) porte le déclencheur « Cartes »
+d'iOS 27 : à chaque achat, il envoie le montant, le commerçant et la carte à
+`/api/apple-pay`, avec la clé personnelle de l'utilisateur. L'app en fait une
+dépense, sur le compte de la carte (Perso par défaut). La section des Réglages
+n'apparaît qu'aux comptes qui portent le marqueur `apple_pay`.
 
-- [ ] `0033_apple_pay.sql` sur TEST, puis sur la prod **avant** de pousser
+Testé de bout en bout sur l'aperçu de la branche (base TEST) en décembre 2026 :
+vrai achat de 7,90 € depuis un iPhone en iOS 27.2.1, notification reçue sur
+le Mac et sur l'iPhone.
+
+**Avant de pousser `main`**
+
+- [x] `0033_apple_pay.sql` sur TEST (17/12/2026).
+- [ ] `0033_apple_pay.sql` sur la prod, SQL Editor → Run, **avant** de pousser
       `main` : `/api/apple-pay` et Réglages lisent ses tables et sa colonne.
       Les écrans existants ne les lisent pas, rien d'autre ne dépend de
-      l'ordre.
-- [ ] Vérification, SQL Editor (lecture seule) : la réponse doit contenir
-      `apple_pay`.
+      l'ordre. Le fichier peut être relancé sans risque.
+- [ ] Vérification (lecture seule) : la réponse doit contenir `apple_pay`.
 
       ```sql
       select pg_get_constraintdef(oid)
       from pg_constraint
       where conname = 'transactions_source_check';
       ```
+- [ ] Vérification (lecture seule) : 1 ligne, `apple_pay_cles`,
+      `apple_pay_cartes` et `1`.
+
+      ```sql
+      select
+        to_regclass('public.apple_pay_cles') as cles,
+        to_regclass('public.apple_pay_cartes') as cartes,
+        (select count(*) from information_schema.columns
+         where table_schema = 'public' and table_name = 'user_settings'
+           and column_name = 'notif_apres_achat') as colonne;
+      ```
+- [ ] Marqueur `apple_pay` sur **ton** compte de prod seulement. Remplace
+      l'adresse (jamais d'adresse réelle dans ce fichier : le dépôt est
+      public). Attendu : 1 ligne, `true`.
+
+      ```sql
+      update auth.users
+      set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+                              || '{"apple_pay": true}'::jsonb
+      where email = 'ton-adresse@exemple.fr'
+      returning email, raw_app_meta_data->'apple_pay' as apple_pay;
+      ```
+- [ ] Vercel : **aucune variable à ajouter**. `/api/apple-pay` se sert de
+      `SUPABASE_SERVICE_ROLE_KEY` (celle de la prod, en Production) et des
+      clés de notification déjà en place.
+
+**Mise en ligne**
+
+- [ ] Fusionner `apple-pay` dans `main`, pousser `main`, attendre la fin du
+      déploiement Vercel et de la vérification GitHub.
+
+**Après la mise en ligne, sur l'iPhone (app de prod)**
+
+- [ ] Réglages → Apple Pay automatique → « Copier ma clé et installer le
+      raccourci ». L'iPhone propose « Remplacer / Garder les deux » : choisis
+      **« Garder les deux »**, pour garder ton modèle de partage intact.
+- [ ] Colle la clé. Ouvre le raccourci installé, allume son automatisation
+      (flèche ronde à droite de « Lorsque N'importe quelle carte est
+      présentée »), laisse « Notifier » éteint.
+- [ ] Lance-le une fois à la main : « Autoriser » deux fois (connexion à
+      app.tcif-pro.fr, puis notifications). Réponse attendue : « Montant
+      manquant ».
+- [ ] Premier vrai achat Apple Pay : il arrive sur Perso avec le badge Apple
+      Pay et l'heure, et la notification « Ajouté tout seul… » arrive.
+- [ ] Éteins puis supprime la copie de test « Ajouter à TCIF (test) » : elle
+      contient le secret de Vercel.
+- [ ] Compte de ton père (ou tout compte sans marqueur) : rien n'a changé.
+      Pas de section Apple Pay, pas de case dans Alertes, pas de badge.
+
+**En cas de problème**
+
+- Réglages → Apple Pay → « Désactiver » : la clé est effacée, les achats
+  suivants sont refusés. Les achats déjà ajoutés restent.
+- Revenir en arrière sur `main` ne demande rien en base : 0033 ne fait
+  qu'ajouter, ses tables restent simplement inutilisées.
+
+**Plus tard**
+
+- Modifier le raccourci change son lien : le nouveau lien va dans
+  `LIEN_RACCOURCI` (`src/lib/apple-pay/regles.ts`), puis déploiement.
+- Bascule V4 : ouvrir la section à tous (aujourd'hui réservée au marqueur
+  `apple_pay`, voir `voitApplePay` dans `src/lib/auth/roles.ts`).
