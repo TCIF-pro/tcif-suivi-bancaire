@@ -239,3 +239,131 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* =========================================================
+   V4 (chantier 2) : la nouvelle interface. Tout ce qui suit ne s'applique
+   que sous <html data-interface="v4"> (marqueur interface_v4, voir
+   lib/auth/roles.ts) ou aux classes v4-* : sans le marqueur, rien ne change.
+
+   Thème Auto sans flash : `color-scheme: light dark` laisse le navigateur
+   suivre le réglage du téléphone, `light-dark()` choisit la nuance. C'est du
+   CSS, appliqué avant le premier affichage, et qui suit le téléphone en
+   direct. .v4-clair / .v4-sombre forcent un thème (page d'essai).
+   ========================================================= */
+
+[data-interface="v4"] {
+  color-scheme: light dark;
+
+  --v4-fond: light-dark(#f6f4ef, #0b0b0b);
+  --v4-points: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07));
+  --v4-encre: light-dark(#141414, #f4f2ec);
+  --v4-discret: light-dark(#6a6862, #9a988f);
+  --v4-carte: light-dark(#ffffff, #171716);
+  --v4-tuile: light-dark(#f1efe9, #232321);
+  --v4-trait: light-dark(#d9d6ce, #33322e);
+  /* « Cartes noires » : noires en clair, claires en sombre (maquettes). */
+  --v4-inverse: light-dark(#141414, #f4f2ec);
+  --v4-sur-inverse: light-dark(#f6f4ef, #0b0b0b);
+  --v4-discret-inverse: light-dark(#a5a39b, #6a6862);
+  --v4-depense: light-dark(#e5482a, #ff6b4a);
+  --v4-entree: light-dark(#1f8a4c, #3ddc84);
+  /* --v4-accent et --v4-sur-accent : posées en style sur <html>, selon la
+     couleur de la personne (lib/accent-v4.ts). */
+}
+
+.v4-clair {
+  color-scheme: light;
+}
+.v4-sombre {
+  color-scheme: dark;
+}
+
+/* Les écrans actuels suivent aussi Auto chez les comptes V4.
+   ponytail: copie du bloc .dark ci-dessus, à garder identique ; disparaît
+   avec les anciens écrans à la bascule. */
+@media (prefers-color-scheme: dark) {
+  [data-interface="v4"] {
+    --background: #10141c;
+    --surface: #171d28;
+    --sidebar: #0c1018;
+    --foreground: #e7ebf2;
+    --muted: #8d98ac;
+    --border: #232b3a;
+    --track: #212938;
+
+    --expense: #f3968f;
+    --income: #7fd9a6;
+
+    --danger: #f3968f;
+    --danger-bg: #3a1f1d;
+    --positive: #7fd9a6;
+    --positive-bg: #14332a;
+    --pending: #93aaff;
+    --pending-bg: #1c2547;
+    --warning: #d79b36;
+    --warning-bg: #3a2c15;
+
+    --shadow-card-value: none;
+
+    --accent: var(--accent-dark);
+    --on-accent: #0b1020;
+  }
+}
+
+@theme inline {
+  --color-v4-fond: var(--v4-fond);
+  --color-v4-encre: var(--v4-encre);
+  --color-v4-discret: var(--v4-discret);
+  --color-v4-carte: var(--v4-carte);
+  --color-v4-tuile: var(--v4-tuile);
+  --color-v4-trait: var(--v4-trait);
+  --color-v4-inverse: var(--v4-inverse);
+  --color-v4-sur-inverse: var(--v4-sur-inverse);
+  --color-v4-discret-inverse: var(--v4-discret-inverse);
+  --color-v4-depense: var(--v4-depense);
+  --color-v4-entree: var(--v4-entree);
+  --color-v4-accent: var(--v4-accent);
+  --color-v4-sur-accent: var(--v4-sur-accent);
+}
+
+/* Fond blanc cassé (noir en sombre) avec sa fine trame de points. */
+@utility v4-fond-points {
+  background-color: var(--v4-fond);
+  background-image: radial-gradient(var(--v4-points) 1px, transparent 1.2px);
+  background-size: 12px 12px;
+}
+
+/* Trois polices, trois rôles (chargées dans src/app/layout.tsx). */
+@utility v4-chiffres {
+  font-family: var(--font-archivo), sans-serif;
+  font-stretch: 70%;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+@utility v4-texte {
+  font-family: var(--font-geist), system-ui, sans-serif;
+}
+@utility v4-etiquette {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Coins « squircle » façon Apple là où le navigateur sait les faire, coins
+   arrondis classiques ailleurs (mêmes valeurs que les maquettes). */
+@utility squircle {
+  border-radius: 24px;
+  @supports (corner-shape: squircle) {
+    border-radius: 48px;
+    corner-shape: squircle;
+  }
+}
+@utility squircle-sm {
+  border-radius: 16px;
+  @supports (corner-shape: squircle) {
+    border-radius: 32px;
+    corner-shape: squircle;
+  }
+}

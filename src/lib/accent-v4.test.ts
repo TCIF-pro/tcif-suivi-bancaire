@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { contraste } from "./accent-colors";
+import { COULEURS_V4, couleurV4, styleAccentV4, texteSur } from "./accent-v4";
+
+describe("couleur V4 depuis le réglage actuel", () => {
+  it("les 6 couleurs actuelles (décisions de Tom)", () => {
+    expect(couleurV4("brass", null)).toBe("rouge-orange"); // Bleu = aussi la valeur par défaut
+    expect(couleurV4("olive", null)).toBe("violet");
+    expect(couleurV4("slate", null)).toBe("vert"); // Turquoise
+    expect(couleurV4("gold", null)).toBe("rouge-orange"); // Orange
+    expect(couleurV4("terracotta", null)).toBe("rouge-orange"); // Rose
+    expect(couleurV4("neon", null)).toBe("vert");
+  });
+
+  it("personnalisée : la couleur V4 à la teinte la plus proche", () => {
+    expect(couleurV4("custom", 0)).toBe("rouge-orange");
+    expect(couleurV4("custom", 350)).toBe("rouge-orange");
+    expect(couleurV4("custom", 360)).toBe("rouge-orange");
+    expect(couleurV4("custom", 140)).toBe("vert");
+    expect(couleurV4("custom", 220)).toBe("bleu");
+    expect(couleurV4("custom", 280)).toBe("violet");
+  });
+
+  it("jamais le Noir d'office, quelle que soit la teinte", () => {
+    for (let t = 0; t <= 360; t++) expect(couleurV4("custom", t)).not.toBe("noir");
+  });
+
+  it("réglage absent ou inconnu : Rouge-orange", () => {
+    expect(couleurV4(null, null)).toBe("rouge-orange");
+    expect(couleurV4("custom", null)).toBe("rouge-orange");
+    expect(couleurV4("rouge", null)).toBe("rouge-orange");
+    expect(couleurV4("constructor", null)).toBe("rouge-orange");
+  });
+});
+
+describe("texte posé sur la couleur", () => {
+  it("noir sur le rouge-orange, blanc sur le bleu", () => {
+    expect(texteSur("#ff5a36")).toBe("#141414");
+    expect(texteSur("#2f5bff")).toBe("#ffffff");
+  });
+
+  it("toujours le plus lisible des deux, pour les 10 nuances", () => {
+    for (const { light, dark } of Object.values(COULEURS_V4)) {
+      for (const fond of [light, dark]) {
+        const autre = texteSur(fond) === "#141414" ? "#ffffff" : "#141414";
+        expect(contraste(fond, texteSur(fond))).toBeGreaterThanOrEqual(contraste(fond, autre));
+      }
+    }
+  });
+
+  it("variables CSS : nuance claire puis sombre", () => {
+    expect(styleAccentV4("noir")).toEqual({
+      "--v4-accent": "light-dark(#141414, #f4f2ec)",
+      "--v4-sur-accent": "light-dark(#ffffff, #141414)",
+    });
+  });
+});

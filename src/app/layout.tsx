@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Figtree, IBM_Plex_Mono } from "next/font/google";
+import { Archivo, Bricolage_Grotesque, Figtree, Geist, Geist_Mono, IBM_Plex_Mono } from "next/font/google";
 import { createClient } from "@/lib/supabase/server";
 import { nuancesAccent } from "@/lib/accent-colors";
 import { voitInterfaceV4 } from "@/lib/auth/roles";
+import { couleurV4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -26,6 +27,29 @@ const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
   weight: ["400", "500", "600"],
   subsets: ["latin"],
+});
+
+// Polices de la V4 : Archivo condensé (chiffres), Geist (texte), Geist Mono
+// (petites étiquettes). Sans préchargement, et branchées sur <html> pour les
+// seuls comptes V4 : un navigateur ne télécharge une police que si un texte
+// l'utilise, l'ancienne interface n'en charge donc aucune.
+const archivo = Archivo({
+  variable: "--font-archivo",
+  subsets: ["latin"],
+  axes: ["wdth"],
+  preload: false,
+});
+
+const geist = Geist({
+  variable: "--font-geist",
+  subsets: ["latin"],
+  preload: false,
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+  preload: false,
 });
 
 // Texte de l'aperçu affiché quand on partage le lien (WhatsApp, Messages...),
@@ -78,7 +102,8 @@ export const viewport: Viewport = {
 async function getAppearance(): Promise<{
   theme: "light" | "dark";
   accent: { light: string; dark: string };
-  v4: boolean;
+  /** Couleur V4, seulement pour les comptes qui voient la V4. */
+  v4: CouleurV4Id | null;
 }> {
   const supabase = await createClient();
   const {
@@ -91,7 +116,7 @@ async function getAppearance(): Promise<{
     // c'est celui d'un compte neuf (valeur par défaut posée par la migration
     // 0019), la première connexion s'enchaîne donc sans à-coup, et un écran
     // sombre est plus confortable de nuit sur téléphone.
-    return { theme: "dark", accent: nuancesAccent("brass", null), v4: false };
+    return { theme: "dark", accent: nuancesAccent("brass", null), v4: null };
   }
 
   // La teinte (couleur personnalisée, migration 0031) est lue À PART : si la
@@ -106,7 +131,7 @@ async function getAppearance(): Promise<{
   return {
     theme,
     accent: nuancesAccent(settings?.accent_color, personnalisee?.accent_teinte),
-    v4: voitInterfaceV4(user),
+    v4: voitInterfaceV4(user) ? couleurV4(settings?.accent_color, personnalisee?.accent_teinte) : null,
   };
 }
 
@@ -122,13 +147,15 @@ export default async function RootLayout({
       lang="fr"
       // Nouvelle interface (V4) : ses couleurs et polices ne s'appliquent que
       // sous cet attribut. Sans le marqueur, l'attribut est absent et la page
-      // reste identique à l'actuelle.
+      // reste identique à l'actuelle. En V4 le thème est Auto (globals.css) :
+      // jamais de classe `dark`, le téléphone décide.
       data-interface={v4 ? "v4" : undefined}
-      className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} h-full antialiased ${theme === "dark" ? "dark" : ""}`}
+      className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} ${v4 ? `${archivo.variable} ${geist.variable} ${geistMono.variable}` : ""} h-full antialiased ${theme === "dark" && !v4 ? "dark" : ""}`}
       style={
         {
           "--accent-light": accent.light,
           "--accent-dark": accent.dark,
+          ...(v4 ? styleAccentV4(v4) : {}),
         } as React.CSSProperties
       }
     >
