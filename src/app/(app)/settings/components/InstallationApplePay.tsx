@@ -173,8 +173,8 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
       </ol>
 
       <p className="rounded-xl bg-background px-4 py-3 text-sm text-muted">
-        Si un achat ne peut pas être ajouté (montant illisible, autre devise…), ton iPhone
-        t&apos;affiche pourquoi : ajoute-le alors à la main.
+        Si un achat ne peut pas être ajouté (montant illisible, autre devise, pas de
+        réseau…), ton iPhone t&apos;affiche pourquoi : ajoute-le alors à la main.
       </p>
     </div>
   );

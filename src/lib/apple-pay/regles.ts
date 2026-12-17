@@ -21,8 +21,9 @@ export const MESSAGES = {
 export type Refus = keyof typeof MESSAGES;
 
 /**
- * Lien iCloud du raccourci « Ajouter à TCIF ». Vide tant que le raccourci
- * n'existe pas (étape 5) : le bouton copie alors la clé sans rien ouvrir.
+ * Lien iCloud du raccourci « Ajouter à TCIF » (fiche : docs/apple-pay-raccourci.md).
+ * Vide tant que le raccourci n'est pas partagé : le bouton copie alors la clé
+ * sans rien ouvrir.
  */
 export const LIEN_RACCOURCI = "";
 
