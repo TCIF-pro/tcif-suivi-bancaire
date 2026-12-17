@@ -22,10 +22,10 @@ export type Refus = keyof typeof MESSAGES;
 
 /**
  * Lien iCloud du raccourci « Ajouter à TCIF » (fiche : docs/apple-pay-raccourci.md).
- * Vide tant que le raccourci n'est pas partagé : le bouton copie alors la clé
- * sans rien ouvrir.
+ * Public : le raccourci partagé ne contient aucune clé, l'iPhone la demande à
+ * l'installation. Chaque modification du raccourci donne un nouveau lien.
  */
-export const LIEN_RACCOURCI = "";
+export const LIEN_RACCOURCI = "https://www.icloud.com/shortcuts/a5cfd27f33674e369257788d9660690d";
 
 /** Nouvelle clé Apple Pay : 32 octets aléatoires, montrée une seule fois. */
 export function nouvelleCle(): string {

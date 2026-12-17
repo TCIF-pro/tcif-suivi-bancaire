@@ -17,6 +17,13 @@ describe("lireMontantIphone", () => {
     ["12,50 EUR", 12.5],
     ["10 000 €", 10000],
     [12.5, 12.5],
+    // Autres formats possibles du champ « Montant » de l'iPhone.
+    ["12,50", 12.5], // sans symbole : des euros
+    ["12,5 €", 12.5],
+    ["12 €", 12],
+    ["€ 12,50", 12.5],
+    ["EUR 12,50", 12.5],
+    ["1\u202f234,56\u00a0€", 1234.56], // espace fine insécable (iOS en français)
   ])("%s → %s €", (envoye, attendu) => {
     expect(lireMontantIphone(envoye)).toBe(attendu);
   });
@@ -30,6 +37,11 @@ describe("lireMontantIphone", () => {
     ["$12.50", "devise"],
     ["12,50 USD", "devise"],
     ["£3", "devise"],
+    // Formats ambigus : refusés plutôt que mal lus.
+    ["1,234.56", "montant"],
+    ["1.234,56 €", "montant"],
+    ["12,505 €", "montant"],
+    ["+12,50 €", "montant"],
     ["-12,50 €", "inhabituel"],
     ["−12,50 €", "inhabituel"],
     ["10 000,01 €", "inhabituel"],

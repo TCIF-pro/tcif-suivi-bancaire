@@ -3,18 +3,22 @@
 import { useState } from "react";
 import { creerCleApplePay, desactiverApplePay } from "../apple-pay-actions";
 
+// Noms vus sur iOS 27.2.1 : l'automatisation fait partie du raccourci, et
+// elle arrive éteinte quand on l'installe par le lien.
 const ETAPES = [
   {
-    titre: "Ouvre Raccourcis, puis Automatisation",
-    texte: "Touche « + », puis choisis « Transaction ».",
+    titre: "Ouvre le raccourci",
+    texte: "Ouvre « Ajouter à TCIF » dans l'app Raccourcis. Son automatisation arrive éteinte.",
   },
   {
-    titre: "Choisis tes cartes",
-    texte: "Coche les cartes que tu utilises avec Apple Pay, puis « Exécuter immédiatement ».",
+    titre: "Allume l'automatisation",
+    texte:
+      "Sur la ligne « Lorsque N'importe quelle carte est présentée », touche la flèche ronde à droite. Allume « Automatisation », laisse « Notifier » éteint.",
   },
   {
-    titre: "Relie l'action TCIF",
-    texte: "Choisis « Ajouter à TCIF ». C'est tout.",
+    titre: "Vérifie le mode verrouillé",
+    texte:
+      "Touche ⓘ, puis « Confidentialité » : « Autoriser l'exécution en mode verrouillé » doit être activé. C'est tout.",
   },
 ];
 
@@ -112,7 +116,7 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
             </p>
             <p className="text-sm text-muted">
               Un appui : ta clé est copiée, et l&apos;iPhone ouvre le raccourci « Ajouter à
-              TCIF ». Colle la clé quand il te la demande.
+              TCIF ». Ajoute-le, et colle ta clé quand il te la demande.
             </p>
             {/* Une clé existe, et ce n'est pas celle qu'on vient de créer. */}
             {installe && !cle && (
