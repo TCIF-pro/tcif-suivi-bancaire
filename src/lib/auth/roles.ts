@@ -77,3 +77,14 @@ export function voitApplePay(user: Pick<User, "app_metadata"> | null): boolean {
   // Jamais pour le compte démo, partagé : sa clé servirait à tout le monde.
   return user?.app_metadata?.apple_pay === true && !estDemo(user);
 }
+
+/**
+ * Nouvelle interface (V4, chantier 2 et suivants). Mêmes adresses que
+ * l'interface actuelle : les mises en page choisissent l'habillage selon ce
+ * marqueur. Posé à la main en SQL ; retiré à la bascule V4, quand tout le
+ * monde y passe.
+ */
+export function voitInterfaceV4(user: Pick<User, "app_metadata"> | null): boolean {
+  // Jamais pour le compte démo : il montre l'app telle qu'elle est en ligne.
+  return user?.app_metadata?.interface_v4 === true && !estDemo(user);
+}

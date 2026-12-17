@@ -6,7 +6,7 @@ import { SideNav } from "./components/SideNav";
 import { SignOutButton } from "./components/SignOutButton";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { NavIcon } from "./components/NavIcon";
-import { doitChangerMotDePasse, estAdmin, estDemo, jamaisSuspendu } from "@/lib/auth/roles";
+import { doitChangerMotDePasse, estAdmin, estDemo, jamaisSuspendu, voitInterfaceV4 } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import {
   doitSouscrire,
@@ -185,6 +185,14 @@ export default async function AppLayout({
         <BottomNav />
 
         {afficherTutoriel && <TutorielBienvenue />}
+
+        {/* Témoin provisoire du marqueur interface_v4 (chantier 2, étape 1),
+            remplacé par le nouveau cadre à l'étape 4. */}
+        {voitInterfaceV4(user) && (
+          <span className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">
+            V4
+          </span>
+        )}
       </div>
     </div>
   );

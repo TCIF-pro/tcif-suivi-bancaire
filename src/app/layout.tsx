@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree, IBM_Plex_Mono } from "next/font/google";
 import { createClient } from "@/lib/supabase/server";
 import { nuancesAccent } from "@/lib/accent-colors";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -77,6 +78,7 @@ export const viewport: Viewport = {
 async function getAppearance(): Promise<{
   theme: "light" | "dark";
   accent: { light: string; dark: string };
+  v4: boolean;
 }> {
   const supabase = await createClient();
   const {
@@ -89,7 +91,7 @@ async function getAppearance(): Promise<{
     // c'est celui d'un compte neuf (valeur par défaut posée par la migration
     // 0019), la première connexion s'enchaîne donc sans à-coup, et un écran
     // sombre est plus confortable de nuit sur téléphone.
-    return { theme: "dark", accent: nuancesAccent("brass", null) };
+    return { theme: "dark", accent: nuancesAccent("brass", null), v4: false };
   }
 
   // La teinte (couleur personnalisée, migration 0031) est lue À PART : si la
@@ -101,7 +103,11 @@ async function getAppearance(): Promise<{
   ]);
 
   const theme = settings?.theme === "dark" ? "dark" : "light";
-  return { theme, accent: nuancesAccent(settings?.accent_color, personnalisee?.accent_teinte) };
+  return {
+    theme,
+    accent: nuancesAccent(settings?.accent_color, personnalisee?.accent_teinte),
+    v4: voitInterfaceV4(user),
+  };
 }
 
 export default async function RootLayout({
@@ -109,11 +115,15 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { theme, accent } = await getAppearance();
+  const { theme, accent, v4 } = await getAppearance();
 
   return (
     <html
       lang="fr"
+      // Nouvelle interface (V4) : ses couleurs et polices ne s'appliquent que
+      // sous cet attribut. Sans le marqueur, l'attribut est absent et la page
+      // reste identique à l'actuelle.
+      data-interface={v4 ? "v4" : undefined}
       className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} h-full antialiased ${theme === "dark" ? "dark" : ""}`}
       style={
         {
