@@ -66,3 +66,13 @@ export function estAccesSuspendu(user: Pick<User, "app_metadata"> | null): boole
 export function jamaisSuspendu(user: Pick<User, "app_metadata"> | null): boolean {
   return estGratuitAVie(user) || estAdmin(user) || estDemo(user);
 }
+
+/**
+ * Section « Apple Pay automatique » des Réglages (V4, chantier 1). Marqueur à
+ * part d'`interface_v4` : Apple Pay s'ouvre à Tom seul d'abord, la nouvelle
+ * interface ira aussi à son père, qui n'a pas d'iPhone. Posé à la main en
+ * SQL ; ouvert à tous à la bascule V4.
+ */
+export function voitApplePay(user: Pick<User, "app_metadata"> | null): boolean {
+  return user?.app_metadata?.apple_pay === true;
+}

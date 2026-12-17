@@ -360,6 +360,11 @@ export async function updateAlertes(formData: FormData) {
     .update({
       alerte_tresorerie: formData.get("alerte_tresorerie") === "on",
       rappel_saisie: formData.get("rappel_saisie") === "on",
+      // Seulement si la case était affichée (Apple Pay installé) : sinon on
+      // ne touche pas à ce réglage.
+      ...(formData.has("notif_apres_achat_affichee") && {
+        notif_apres_achat: formData.get("notif_apres_achat") === "on",
+      }),
     })
     .eq("user_id", user.id);
 

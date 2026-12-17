@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { estAdmin, estDemo, estGratuitAVie } from "@/lib/auth/roles";
+import { estAdmin, estDemo, estGratuitAVie, voitApplePay } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import { premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
 import { jourAParis } from "@/lib/dates";
@@ -15,6 +15,7 @@ import { QuickLabelsSection } from "./components/QuickLabelsSection";
 import { CategoriesSection } from "./components/CategoriesSection";
 import { DashboardCardsSection } from "./components/DashboardCardsSection";
 import { AlertesSection } from "./components/AlertesSection";
+import { ApplePaySection } from "./components/ApplePaySection";
 import { AbonnementSection } from "./components/AbonnementSection";
 import { SupprimerMonCompte } from "./components/SupprimerMonCompte";
 import { InstallationSection } from "./components/InstallationSection";
@@ -113,6 +114,19 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
     }
   }
 
+  // Apple Pay automatique : rien n'est lu, ni affiché, sans le marqueur.
+  const avecApplePay = Boolean(user) && !estDemo(user) && voitApplePay(user);
+  const [{ data: cleApplePay }, { data: cartesApplePay }, { data: notifAchat }] = avecApplePay
+    ? await Promise.all([
+        supabase.from("apple_pay_cles").select("dernier_achat_le").maybeSingle(),
+        supabase
+          .from("apple_pay_cartes")
+          .select("id, nom, account_id")
+          .order("cree_le", { ascending: true }),
+        supabase.from("user_settings").select("notif_apres_achat").maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }, { data: null }];
+
   const comptesVisibles = (accounts ?? []).filter((a) => !a.is_archived);
   const comptesMasques = (accounts ?? []).filter((a) => a.is_archived);
   const aUnLivret = (accounts ?? []).some((a) => a.kind === "savings");
@@ -155,6 +169,15 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         >
           {MESSAGES_ERREUR[erreur] ?? "L'opération a échoué."}
         </p>
+      )}
+
+      {avecApplePay && (
+        <ApplePaySection
+          installe={Boolean(cleApplePay)}
+          dernierAchat={cleApplePay?.dernier_achat_le ?? null}
+          cartes={cartesApplePay ?? []}
+          comptes={accounts ?? []}
+        />
       )}
 
       {avecAbonnement && (
@@ -334,6 +357,8 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           valeurs={{
             alerteTresorerie: alertes?.alerte_tresorerie !== false,
             rappelSaisie: rappel?.rappel_saisie !== false,
+            // La case n'existe que si Apple Pay est installé.
+            apresAchat: cleApplePay ? notifAchat?.notif_apres_achat !== false : undefined,
           }}
         />
       )}

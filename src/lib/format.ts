@@ -31,3 +31,26 @@ export function formatDateLong(date: string): string {
 export function formatDateShort(date: string): string {
   return premier(shortDateFormatter.format(new Date(`${date}T00:00:00Z`)));
 }
+
+// `instant` : un horodatage (« created_at »), affiché à l'heure de Paris
+// quel que soit le fuseau du serveur.
+const heureParis = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const jourMoisParis = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "numeric",
+  month: "long",
+});
+
+/** « 12:41 » */
+export function formatHeure(instant: string): string {
+  return heureParis.format(new Date(instant));
+}
+
+/** « 17 décembre » */
+export function formatJourMois(instant: string): string {
+  return premier(jourMoisParis.format(new Date(instant)));
+}

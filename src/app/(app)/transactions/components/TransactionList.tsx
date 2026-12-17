@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDateShort } from "@/lib/format";
+import { formatDateShort, formatHeure } from "@/lib/format";
 import { Montant, type MontantTon } from "../../components/Montant";
 import { parseTransactionType } from "@/lib/transactions/types";
 import { BOUTON_ICONE, PencilIcon } from "../../components/icons";
@@ -13,6 +13,8 @@ export interface TransactionRow {
   label: string;
   categoryName: string | null;
   accountName: string | null;
+  /** Horodatage d'un achat ajouté par Apple Pay : badge et heure. */
+  applePayLe?: string | null;
 }
 
 // Le type de la transaction décide de la couleur ET du signe affichés :
@@ -48,6 +50,7 @@ export function TransactionList({
       {rows.map((row) => {
         const details = [
           formatDateShort(row.occurred_on),
+          row.applePayLe && formatHeure(row.applePayLe),
           row.categoryName,
           row.accountName,
         ].filter(Boolean);
@@ -62,6 +65,11 @@ export function TransactionList({
                 {aVenir && (
                   <span className="shrink-0 rounded-full bg-pending-bg px-2 py-0.5 text-[0.625rem] font-semibold text-pending">
                     à venir
+                  </span>
+                )}
+                {row.applePayLe && (
+                  <span className="shrink-0 rounded-full bg-border px-2 py-0.5 text-[0.625rem] font-semibold text-muted">
+                    Apple Pay
                   </span>
                 )}
                 {parseTransactionType(row.type) === "savings" && (

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { lireMontant } from "@/lib/montant";
 
 // Règles d'Apple Pay automatique (V4, chantier 1), sans appel réseau :
@@ -19,6 +19,17 @@ export const MESSAGES = {
 } as const;
 
 export type Refus = keyof typeof MESSAGES;
+
+/**
+ * Lien iCloud du raccourci « Ajouter à TCIF ». Vide tant que le raccourci
+ * n'existe pas (étape 5) : le bouton copie alors la clé sans rien ouvrir.
+ */
+export const LIEN_RACCOURCI = "";
+
+/** Nouvelle clé Apple Pay : 32 octets aléatoires, montrée une seule fois. */
+export function nouvelleCle(): string {
+  return randomBytes(32).toString("base64url");
+}
 
 /** Au-delà, l'achat est refusé : une erreur de lecture plutôt qu'un vrai achat. */
 export const MONTANT_MAX = 10_000;

@@ -65,7 +65,7 @@ export default async function TransactionsPage({
   let query = supabase
     .from("transactions")
     .select(
-      "id, type, amount, occurred_on, label, categories(name), accounts!transactions_account_id_fkey(name)",
+      "id, type, amount, occurred_on, label, source, created_at, categories(name), accounts!transactions_account_id_fkey(name)",
     )
     .or(filtreComptesVisibles(comptesVisibles))
     .order(sort.column, { ascending: sort.ascending })
@@ -88,6 +88,7 @@ export default async function TransactionsPage({
     label: t.label,
     categoryName: relationName(t.categories),
     accountName: relationName(t.accounts),
+    applePayLe: t.source === "apple_pay" ? t.created_at : null,
   }));
 
   // Une transaction datée dans le futur n'est pas encore comptée dans le

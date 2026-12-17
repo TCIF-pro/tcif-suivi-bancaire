@@ -9,7 +9,8 @@ export function AlertesSection({
   valeurs,
   email,
 }: {
-  valeurs: { alerteTresorerie: boolean; rappelSaisie: boolean };
+  /** `apresAchat` absent : pas d'Apple Pay automatique, pas de case. */
+  valeurs: { alerteTresorerie: boolean; rappelSaisie: boolean; apresAchat?: boolean };
   email: string;
 }) {
   return (
@@ -56,6 +57,27 @@ export function AlertesSection({
             </span>
           </span>
         </label>
+
+        {valeurs.apresAchat !== undefined && (
+          <label className="flex items-start gap-3">
+            {/* Dit au serveur que la case était là : décochée, elle n'envoie rien. */}
+            <input type="hidden" name="notif_apres_achat_affichee" value="1" />
+            <input
+              type="checkbox"
+              name="notif_apres_achat"
+              defaultChecked={valeurs.apresAchat}
+              className="mt-1"
+            />
+            <span>
+              <span className="block text-sm font-medium text-foreground">
+                Après chaque achat Apple Pay
+              </span>
+              <span className="block text-xs text-muted">
+                Une notification avec ce qu&apos;il te reste.
+              </span>
+            </span>
+          </label>
+        )}
 
         <button
           type="submit"

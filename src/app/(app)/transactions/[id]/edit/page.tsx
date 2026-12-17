@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { formatHeure, formatJourMois } from "@/lib/format";
 import { TransactionForm } from "../../components/TransactionForm";
 import { updateTransaction } from "../../actions";
 
@@ -18,7 +19,7 @@ export default async function EditTransactionPage({
       supabase
         .from("transactions")
         .select(
-          "id, type, amount, occurred_on, label, category_id, account_id, notes, transfer_account_id",
+          "id, type, amount, occurred_on, label, category_id, account_id, notes, transfer_account_id, source, created_at",
         )
         .eq("id", id)
         .single(),
@@ -55,6 +56,12 @@ export default async function EditTransactionPage({
       <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
         Modifier la transaction
       </h1>
+      {transaction.source === "apple_pay" && (
+        <p className="-mt-4 text-sm text-muted">
+          Ajouté tout seul par Apple Pay, le {formatJourMois(transaction.created_at)} à{" "}
+          {formatHeure(transaction.created_at)}
+        </p>
+      )}
       <TransactionForm
         action={updateTransaction.bind(null, id)}
         categories={categories ?? []}
