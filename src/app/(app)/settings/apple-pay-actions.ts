@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { estDemo, voitApplePay } from "@/lib/auth/roles";
+import { voitApplePay } from "@/lib/auth/roles";
 import { empreinte, nouvelleCle } from "@/lib/apple-pay/regles";
 
 // Section « Apple Pay automatique » des Réglages. Client de l'utilisateur
@@ -16,7 +16,7 @@ export async function creerCleApplePay(): Promise<{ cle: string } | { erreur: tr
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user || estDemo(user) || !voitApplePay(user)) return { erreur: true };
+  if (!user || !voitApplePay(user)) return { erreur: true };
 
   const cle = nouvelleCle();
   const { error } = await supabase.from("apple_pay_cles").upsert(

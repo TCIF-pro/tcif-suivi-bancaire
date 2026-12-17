@@ -23,13 +23,21 @@ const ETAPES = [
 // « Actif »), la clé ou le message « copiée » restent affichés.
 export function InstallationApplePay({ installe, lien }: { installe: boolean; lien: string }) {
   const [ouvert, setOuvert] = useState(!installe);
-  // Avertissement seulement si une clé existait à l'ouverture de la page,
-  // pas juste après la toute première installation.
-  const [avaitUneCle] = useState(installe);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState(false);
   const [cle, setCle] = useState<string | null>(null);
   const [copiee, setCopiee] = useState(false);
+
+  // « Désactiver » sur cette même page : la clé affichée ne marche plus, on
+  // l'oublie.
+  const [etaitInstalle, setEtaitInstalle] = useState(installe);
+  if (etaitInstalle !== installe) {
+    setEtaitInstalle(installe);
+    if (!installe) {
+      setCle(null);
+      setCopiee(false);
+    }
+  }
 
   async function installer() {
     setEnCours(true);
@@ -88,7 +96,7 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
         onClick={() => setOuvert(true)}
         className="mt-4 self-start inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent"
       >
-        Revoir l&apos;installation
+        {installe ? "Revoir l'installation" : "Installer"}
       </button>
     );
   }
@@ -106,7 +114,8 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
               Un appui : ta clé est copiée, et l&apos;iPhone ouvre le raccourci « Ajouter à
               TCIF ». Colle la clé quand il te la demande.
             </p>
-            {avaitUneCle && (
+            {/* Une clé existe, et ce n'est pas celle qu'on vient de créer. */}
+            {installe && !cle && (
               <p className="text-sm font-medium text-warning">
                 L&apos;ancienne clé arrête de marcher : colle la nouvelle dans le raccourci.
               </p>

@@ -74,5 +74,6 @@ export function jamaisSuspendu(user: Pick<User, "app_metadata"> | null): boolean
  * SQL ; ouvert à tous à la bascule V4.
  */
 export function voitApplePay(user: Pick<User, "app_metadata"> | null): boolean {
-  return user?.app_metadata?.apple_pay === true;
+  // Jamais pour le compte démo, partagé : sa clé servirait à tout le monde.
+  return user?.app_metadata?.apple_pay === true && !estDemo(user);
 }

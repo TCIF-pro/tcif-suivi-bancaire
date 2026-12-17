@@ -115,7 +115,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   }
 
   // Apple Pay automatique : rien n'est lu, ni affiché, sans le marqueur.
-  const avecApplePay = Boolean(user) && !estDemo(user) && voitApplePay(user);
+  const avecApplePay = voitApplePay(user);
   const [{ data: cleApplePay }, { data: cartesApplePay }, { data: notifAchat }] = avecApplePay
     ? await Promise.all([
         supabase.from("apple_pay_cles").select("dernier_achat_le").maybeSingle(),
