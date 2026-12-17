@@ -475,3 +475,25 @@ depuis Réglages (abonnement résilié, PDF et données effacés).
 - [ ] **Avant la fusion** : lister les comptes existants (requête en lecture
       seule) et poser `gratuit_a_vie` sur ceux qui doivent rester libres :
       tous les autres seront bloqués dès le déploiement.
+
+## V4 - nouvelle interface et Apple Pay
+
+### Chantier 1 : Apple Pay automatique
+
+Les achats Apple Pay de l'iPhone arrivent tout seuls : l'automatisation
+« Transaction » de l'app Raccourcis envoie le montant, le commerçant et le nom
+de la carte à `/api/apple-pay`, avec la clé personnelle de l'utilisateur.
+L'app en fait une dépense, sur le compte de la carte (Perso par défaut).
+
+- [ ] `0033_apple_pay.sql` sur TEST, puis sur la prod **avant** de pousser
+      `main` : `/api/apple-pay` et Réglages lisent ses tables et sa colonne.
+      Les écrans existants ne les lisent pas, rien d'autre ne dépend de
+      l'ordre.
+- [ ] Vérification, SQL Editor (lecture seule) : la réponse doit contenir
+      `apple_pay`.
+
+      ```sql
+      select pg_get_constraintdef(oid)
+      from pg_constraint
+      where conname = 'transactions_source_check';
+      ```
