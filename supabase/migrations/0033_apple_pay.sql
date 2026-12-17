@@ -115,6 +115,14 @@ create table if not exists public.apple_pay_cartes (
   unique (user_id, nom)
 );
 
+-- Dernier achat reçu sur la carte, pour reconnaître un doublon : même
+-- montant, même commerçant, même carte en moins de 2 minutes.
+-- `derniere_signature` : empreinte de « montant|commerçant », calculée par
+-- /api/apple-pay. Écrites par le serveur seulement (voir les droits plus bas).
+alter table public.apple_pay_cartes
+  add column if not exists dernier_achat_le timestamptz,
+  add column if not exists derniere_signature text;
+
 alter table public.apple_pay_cartes enable row level security;
 
 drop policy if exists "apple_pay_cartes_select_own" on public.apple_pay_cartes;
