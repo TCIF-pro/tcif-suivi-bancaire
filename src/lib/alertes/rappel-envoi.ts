@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { prevenir } from "./prevenir";
 import { adresseDeLApp } from "@/lib/app-url";
 import { peutRecevoirEmails } from "./destinataires";
-import { deciderRappel, emailRappel, notificationRappel } from "./rappel";
+import { deciderRappel, emailRappel, JOURS_AVANT_RAPPEL, notificationRappel } from "./rappel";
+import { addDaysToDateString } from "@/lib/dates";
 
 // Étape « rappels de saisie » de la tâche du matin. `admin` : client
 // service_role, qui voit les réglages et les opérations de tout le monde.
@@ -26,6 +27,17 @@ export async function envoyerRappelsSaisie(admin: SupabaseClient, today: string)
   if (erreurReglages) throw erreurReglages;
 
   const base = adresseDeLApp();
+
+  // Qui utilise Apple Pay : au moins un achat reçu dans les 7 derniers jours.
+  // Une clé installée mais muette (raccourci cassé) garde le rappel habituel.
+  // Ces achats ne comptent PAS comme une saisie : ils ne changent que le texte.
+  // Lecture impossible (migration 0033 absente) : texte habituel pour tous.
+  const { data: applePay, error: erreurApplePay } = await admin
+    .from("apple_pay_cles")
+    .select("user_id")
+    .gte("dernier_achat_le", addDaysToDateString(today, -JOURS_AVANT_RAPPEL));
+  if (erreurApplePay) console.error("[rappel] achats Apple Pay illisibles", erreurApplePay);
+  const avecApplePay = new Set((applePay ?? []).map((a) => a.user_id as string));
 
   for (const r of reglages ?? []) {
     // Coupé dans Réglages → Alertes.
@@ -71,12 +83,14 @@ export async function envoyerRappelsSaisie(admin: SupabaseClient, today: string)
             joursSansSaisie: decision.joursSansSaisie,
             numero: decision.numero,
             url: lienAjout,
+            avecApplePay: avecApplePay.has(r.user_id),
           }),
           email: emailRappel({
             joursSansSaisie: decision.joursSansSaisie,
             numero: decision.numero,
             lienAjout,
             lienReglages: `${base}/settings`,
+            avecApplePay: avecApplePay.has(r.user_id),
           }),
         },
       );

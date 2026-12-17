@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { jourAParis } from "@/lib/dates";
+import { notifierAchat } from "@/lib/apple-pay/notifier";
 import {
   ACHATS_PAR_JOUR,
   FENETRE_DOUBLON_MS,
@@ -22,6 +23,8 @@ import {
 //   { "montant": "12,50 €", "commercant": "Boulangerie", "carte": "Visa" }
 //
 // Réponse : { ok: true }, ou { ok: false, message } que le raccourci affiche.
+// Puis, après la réponse, la notification « -23,40 € · Supermarché »
+// (src/lib/apple-pay/notifier.ts).
 //
 // Hors du proxy (`/api/` n'y passe pas) : pas de session, la personne est
 // reconnue à sa clé. La clé service_role ignore la RLS : CHAQUE requête
@@ -109,16 +112,21 @@ export async function POST(request: Request) {
     const actives = new Set((categories ?? []).map((c) => c.id as string));
     const categorie = (precedents ?? []).find((p) => actives.has(p.category_id as string));
 
-    const { error: erreurAjout } = await supabase.from("transactions").insert({
-      user_id: userId,
-      type: "expense",
-      source: "apple_pay",
-      amount: montant,
-      occurred_on: aujourdhui,
-      label: commercant,
-      category_id: categorie?.category_id ?? null,
-      account_id: choisirCompte(fiche.account_id as string | null, comptes ?? []),
-    });
+    const accountId = choisirCompte(fiche.account_id as string | null, comptes ?? []);
+    const { data: ajout, error: erreurAjout } = await supabase
+      .from("transactions")
+      .insert({
+        user_id: userId,
+        type: "expense",
+        source: "apple_pay",
+        amount: montant,
+        occurred_on: aujourdhui,
+        label: commercant,
+        category_id: categorie?.category_id ?? null,
+        account_id: accountId,
+      })
+      .select("id")
+      .single();
     if (erreurAjout) {
       // Achat non enregistré : on oublie la signature, pour qu'un nouvel
       // essai ne passe pas pour un doublon.
@@ -130,6 +138,18 @@ export async function POST(request: Request) {
       .from("apple_pay_cles")
       .update({ dernier_achat_le: maintenant.toISOString() })
       .eq("user_id", userId);
+
+    // Après la réponse : le raccourci de l'iPhone n'attend pas l'envoi.
+    after(() =>
+      notifierAchat(supabase, {
+        userId,
+        transactionId: ajout.id as string,
+        accountId,
+        montant,
+        commercant,
+        aujourdhui,
+      }),
+    );
 
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (erreur) {

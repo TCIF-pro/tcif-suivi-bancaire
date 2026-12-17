@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDaysToDateString } from "@/lib/dates";
-import { deciderRappel, emailRappel, RAPPELS_MAX } from "./rappel";
+import { deciderRappel, emailRappel, notificationRappel, RAPPELS_MAX } from "./rappel";
 
 const J0 = "2026-10-01";
 const jour = (n: number) => addDaysToDateString(J0, n);
@@ -86,5 +86,42 @@ describe("emailRappel", () => {
     const e = emailRappel({ joursSansSaisie: 21, numero: 3, ...liens });
     expect(e.subject + e.text).not.toContain("—");
     expect(e.text).toContain("\n--\nTCIF");
+  });
+});
+
+describe("rappel quand la personne utilise Apple Pay", () => {
+  const liens = { lienAjout: "https://app.tcif-pro.fr/transactions/new", lienReglages: "https://app.tcif-pro.fr/settings" };
+  const titre = "Pense à tes espèces et à tes virements de la semaine";
+
+  it("email : objet et texte validés par Tom", () => {
+    const e = emailRappel({ joursSansSaisie: 9, numero: 1, ...liens, avecApplePay: true });
+    expect(e.subject).toBe(titre);
+    expect(e.text).toContain(
+      "Tes achats Apple Pay arrivent tout seuls sur TCIF. Les espèces, les virements et les chèques, eux, il faut les noter : deux minutes, et tu sais exactement où t'en es.",
+    );
+    expect(e.text).toContain(`Noter mes dépenses : ${liens.lienAjout}`);
+    expect(e.text).not.toContain("dernier rappel");
+  });
+
+  it("email : le 3e rappel annonce toujours que c'est le dernier", () => {
+    expect(emailRappel({ joursSansSaisie: 21, numero: 3, ...liens, avecApplePay: true }).text).toContain(
+      "C'est le dernier rappel : après, on te laisse tranquille.",
+    );
+  });
+
+  it("notification : titre et texte, 3e rappel compris", () => {
+    const url = liens.lienAjout;
+    expect(notificationRappel({ joursSansSaisie: 9, numero: 1, url, avecApplePay: true })).toEqual({
+      title: titre,
+      body: "Tes achats Apple Pay arrivent tout seuls, le reste prend deux minutes.",
+      url,
+    });
+    expect(notificationRappel({ joursSansSaisie: 21, numero: RAPPELS_MAX, url, avecApplePay: true }).body).toBe(
+      "Tes achats Apple Pay arrivent tout seuls, le reste prend deux minutes. Dernier rappel : après, on te laisse tranquille.",
+    );
+  });
+
+  it("sans Apple Pay : le rappel habituel ne change pas", () => {
+    expect(notificationRappel({ joursSansSaisie: 9, numero: 1, url: "/x" }).title).toBe("Ça fait 9 jours... 👀");
   });
 });

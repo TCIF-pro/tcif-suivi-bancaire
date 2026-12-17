@@ -50,6 +50,7 @@ export default function ApercuEmails() {
       }),
     },
     { groupe: "Alertes", nom: "Rappel de saisie (3e et dernier)", ...emailRappel({ joursSansSaisie: 21, numero: 3, lienAjout: `${APP}/transactions/new`, lienReglages: `${APP}/settings` }) },
+    { groupe: "Alertes", nom: "Rappel de saisie (avec Apple Pay)", ...emailRappel({ joursSansSaisie: 9, numero: 1, lienAjout: `${APP}/transactions/new`, lienReglages: `${APP}/settings`, avecApplePay: true }) },
     { groupe: "Abonnement", nom: "Abonnement confirmé", ...emailAbonnementConfirme("2026-12-01", `${APP}/dashboard`) },
     { groupe: "Abonnement", nom: "Abonnement résilié", ...emailAbonnementResilie(`${APP}/settings`) },
     { groupe: "Abonnement", nom: "Prélèvement échoué", ...emailImpaye("paiement", `${APP}/abonnement-impaye`, "2026-12-10") },

@@ -50,25 +50,44 @@ export function deciderRappel({ today, derniereActivite, dernierRappelLe, nombre
   return { reinitialiser, numero: envoyer ? nombre + 1 : null, joursSansSaisie };
 }
 
+// Texte de la version Apple Pay du rappel (V4, chantier 1) : quand la
+// personne a reçu au moins un achat Apple Pay dans les 7 derniers jours, ses
+// achats arrivent tout seuls ; le rappel parle de ce qui reste à noter.
+const TITRE_APPLE_PAY = "Pense à tes espèces et à tes virements de la semaine";
+
 export function emailRappel({
   joursSansSaisie,
   numero,
   lienAjout,
   lienReglages,
+  avecApplePay = false,
 }: {
   joursSansSaisie: number;
   numero: number;
   lienAjout: string;
   lienReglages: string;
+  avecApplePay?: boolean;
 }): Email {
+  const commun = {
+    bouton: { libelle: "Noter mes dépenses", url: lienAjout },
+    apres: numero >= RAPPELS_MAX ? ["C'est le dernier rappel : après, on te laisse tranquille."] : [],
+    raison: `les rappels de saisie sont activés. Pour les couper : Réglages → Alertes, ${lienReglages}`,
+  };
+  if (avecApplePay) {
+    return email(TITRE_APPLE_PAY, {
+      titre: TITRE_APPLE_PAY,
+      paragraphes: [
+        "Tes achats Apple Pay arrivent tout seuls sur TCIF. Les espèces, les virements et les chèques, eux, il faut les noter : deux minutes, et tu sais exactement où t'en es.",
+      ],
+      ...commun,
+    });
+  }
   return email(`Ça fait ${joursSansSaisie} jours... tes dépenses t'attendent sur TCIF`, {
     titre: "Tes dépenses t'attendent",
     paragraphes: [
       `Ça fait ${joursSansSaisie} jours que t'as rien noté sur TCIF. Deux minutes pour rentrer tes dépenses, et tu sais exactement où t'en es, pour éviter les mauvaises surprises en fin de mois.`,
     ],
-    bouton: { libelle: "Noter mes dépenses", url: lienAjout },
-    apres: numero >= RAPPELS_MAX ? ["C'est le dernier rappel : après, on te laisse tranquille."] : [],
-    raison: `les rappels de saisie sont activés. Pour les couper : Réglages → Alertes, ${lienReglages}`,
+    ...commun,
   });
 }
 
@@ -77,17 +96,28 @@ export function notificationRappel({
   joursSansSaisie,
   numero,
   url,
+  avecApplePay = false,
 }: {
   joursSansSaisie: number;
   numero: number;
   url: string;
+  avecApplePay?: boolean;
 }): NotificationPush {
+  const dernier = numero >= RAPPELS_MAX;
+  if (avecApplePay) {
+    return {
+      title: TITRE_APPLE_PAY,
+      body: dernier
+        ? "Tes achats Apple Pay arrivent tout seuls, le reste prend deux minutes. Dernier rappel : après, on te laisse tranquille."
+        : "Tes achats Apple Pay arrivent tout seuls, le reste prend deux minutes.",
+      url,
+    };
+  }
   return {
     title: `Ça fait ${joursSansSaisie} jours... 👀`,
-    body:
-      numero >= RAPPELS_MAX
-        ? "Tes dépenses t'attendent. Dernier rappel : après, on te laisse tranquille."
-        : "Tes dépenses t'attendent. Deux minutes pour les rentrer, et tu sais où t'en es.",
+    body: dernier
+      ? "Tes dépenses t'attendent. Dernier rappel : après, on te laisse tranquille."
+      : "Tes dépenses t'attendent. Deux minutes pour les rentrer, et tu sais où t'en es.",
     url,
   };
 }
