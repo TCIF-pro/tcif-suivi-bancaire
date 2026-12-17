@@ -35,6 +35,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skills d'outils installés en local (pas partie de l'app, pas suivis par git).
+    ".agents/**",
   ]),
 ]);
 

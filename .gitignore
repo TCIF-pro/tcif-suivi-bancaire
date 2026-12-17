@@ -47,3 +47,8 @@ next-env.d.ts
 
 # Graphe de connaissances du code (graphify), généré en local
 graphify-out/
+
+# Skills d'outils installés en local (pas partie de l'app)
+.agents/
+.aider-desk/
+skills-lock.json
