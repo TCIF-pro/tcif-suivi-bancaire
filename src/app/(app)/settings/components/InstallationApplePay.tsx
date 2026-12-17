@@ -16,9 +16,9 @@ const ETAPES = [
       "Sur la ligne « Lorsque N'importe quelle carte est présentée », touche la flèche ronde à droite. Allume « Automatisation », laisse « Notifier » éteint.",
   },
   {
-    titre: "Vérifie le mode verrouillé",
+    titre: "Autorise TCIF",
     texte:
-      "Touche ⓘ, puis « Confidentialité » : « Autoriser l'exécution en mode verrouillé » doit être activé. C'est tout.",
+      "Touche ⓘ, puis « Confidentialité » : « Autoriser l'exécution en mode verrouillé » doit être activé. Puis lance le raccourci une fois à la main : iOS demande de se connecter à app.tcif-pro.fr, puis d'envoyer des notifications. Touche « Autoriser » les deux fois. TCIF répond « Montant manquant » : c'est normal, c'était un essai. C'est tout.",
   },
 ];
 
@@ -117,6 +117,10 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
             <p className="text-sm text-muted">
               Un appui : ta clé est copiée, et l&apos;iPhone ouvre le raccourci « Ajouter à
               TCIF ». Ajoute-le, et colle ta clé quand il te la demande.
+            </p>
+            <p className="text-sm text-muted">
+              Si l&apos;iPhone propose de remplacer « Ajouter à TCIF », choisis « Remplacer » :
+              l&apos;ancien avait l&apos;ancienne clé.
             </p>
             {/* Une clé existe, et ce n'est pas celle qu'on vient de créer. */}
             {installe && !cle && (

@@ -110,37 +110,51 @@ Puis partage le raccourci et copie son lien iCloud. Il va dans
 ## 10. Ce que voit la personne qui installe
 
 1. Le bouton des Réglages copie sa clé et ouvre le lien.
-2. L'iPhone lui demande « Colle ta clé TCIF ».
-3. Le raccourci arrive avec son automatisation éteinte. Les étapes 2 à 4 de
+2. Si elle a déjà un raccourci « Ajouter à TCIF », l'iPhone propose
+   « Remplacer / Garder les deux / Annuler ». Elle choisit « Remplacer » :
+   l'ancien avait l'ancienne clé, et il se lancerait encore à chaque achat.
+3. L'iPhone lui demande « Colle ta clé TCIF ».
+4. Le raccourci arrive avec son automatisation éteinte. Les étapes 2 à 4 de
    la section Apple Pay des Réglages lui disent comment l'allumer.
+5. Elle lance le raccourci une fois à la main. iOS demande « Autoriser à se
+   connecter à app.tcif-pro.fr ? », puis d'autoriser les notifications de
+   Raccourcis. Elle touche « Autoriser » les deux fois. TCIF répond
+   « Montant manquant » : c'est normal, c'était un essai.
 
-## 11. La copie de test (étape 6)
+**Toi, tu gardes le modèle.** Quand tu installes le raccourci depuis les
+Réglages, choisis « Garder les deux » : ton modèle reste intact pour le
+prochain partage. Laisse son automatisation éteinte : il n'a pas de clé.
+
+## 11. La copie de test (aperçu Vercel)
 
 1. Appui long sur « Ajouter à TCIF », puis « Dupliquer ».
 2. Appelle la copie : `Ajouter à TCIF (test)`
-3. À l'étape 6, je te donne l'adresse de test et une ligne d'en-tête en
-   plus.
-4. Ne partage jamais cette copie.
-5. N'allume jamais l'automatisation de deux raccourcis TCIF en même temps.
+3. Adresse : celle de l'aperçu de la branche, suivie de `/api/apple-pay`.
+4. Ajoute un 2e en-tête, **seulement pour l'aperçu** :
+   - Clé : `x-vercel-protection-bypass`
+   - Texte : le secret de Vercel → le projet → Settings → Deployment
+     Protection → Protection Bypass for Automation.
 
-## 12. À vérifier à l'étape 6 (premier vrai achat)
+   Jamais pour `app.tcif-pro.fr`, qui n'en a pas besoin.
+5. Colle ta clé de l'aperçu (base TEST) dans son action « Texte ».
+6. Ne partage jamais cette copie : elle contient ta clé et le secret.
+7. N'allume jamais l'automatisation de deux raccourcis TCIF en même temps.
 
-**Le format du montant.** Ajoute pour un temps, à la fin de la copie de
-test, une action « Afficher la notification » avec Transaction, puis
-Montant. Tu verras exactement ce que l'iPhone envoie. Note-le.
+## 12. Vérifié à l'étape 6 (décembre 2026)
 
-- TCIF comprend : `12,50 €`, `12,50`, `12.50`, `12 €`, `€12,50`,
-  `12,50 EUR`, `1 234,56 €` (avec n'importe quel espace).
-- TCIF refuse, avec un message, plutôt que de mal lire : `1,234.56`,
-  `1.234,56 €`, `12,505 €`, et toute autre devise écrite (`$`, `USD`, `£`).
-- **Signe moins** : si le montant arrive en `-12,50 €`, TCIF refusera tous
-  les achats (« Montant inhabituel »). Il faudra le corriger.
-- **Sans symbole** : si le montant arrive sans `€`, un achat payé dans une
-  autre devise serait compté en euros.
+Achat réel Apple Pay de 7,90 €, sur l'aperçu (base TEST), iOS 27.2.1 :
+arrivé sur Perso, avec le badge Apple Pay.
 
-**Ouvrir le raccourci installé.** Note comment on l'ouvre pour le modifier
-sans le lancer. Lancé à la main, il affiche « Montant manquant » : c'est
-sans danger.
+**Le format du montant : `7,90 €`**, avec une virgule et le symbole €.
 
-**Titre de transport.** Si tu as un titre de transport dans Cartes, note si
-un passage au portique lance le raccourci.
+- TCIF le comprend.
+- Un achat dans une autre devise devrait donc arriver avec son propre
+  symbole (`$`, `£`…), et TCIF le refuserait avec « Achat en devise
+  étrangère, ajoute-le à la main ». Pas encore vu en vrai.
+- TCIF refuse aussi, plutôt que de mal lire : `1,234.56`, `1.234,56 €`,
+  `12,505 €`, et un montant négatif.
+
+**Encore à regarder un jour :**
+
+- comment ouvrir le raccourci installé pour le modifier sans le lancer ;
+- si un titre de transport dans Cartes lance le raccourci au portique.

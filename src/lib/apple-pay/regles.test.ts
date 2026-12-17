@@ -11,6 +11,7 @@ import {
 describe("lireMontantIphone", () => {
   it.each([
     ["12,50 €", 12.5],
+    ["7,90 €", 7.9], // format réel envoyé par iOS 27.2.1 (étape 6)
     ["1 234,56 €", 1234.56], // espaces insécables, comme l'iPhone en français
     ["12.50", 12.5],
     ["€12,50", 12.5],
