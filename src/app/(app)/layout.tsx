@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { BottomNav } from "./components/BottomNav";
 import { SideNav } from "./components/SideNav";
 import { SignOutButton } from "./components/SignOutButton";
@@ -33,9 +33,7 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await utilisateurConnecte();
 
   if (!user) {
     redirect("/login");

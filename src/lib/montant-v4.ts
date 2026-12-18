@@ -3,8 +3,10 @@ import { formatCurrency } from "./format";
 // Montants de la V4 (components/v4/MontantV4.tsx) : rouge avec « − » pour une
 // dépense, vert avec « + » pour une entrée, gris à zéro. La couleur n'est
 // jamais seule à porter l'information : le signe est toujours là.
+// Un solde (option `solde`) n'est ni une entrée ni une dépense : en noir et
+// sans « + » s'il est positif, rouge avec « − » s'il est à découvert.
 
-export type SensMontant = "depense" | "entree" | "zero";
+export type SensMontant = "depense" | "entree" | "solde" | "zero";
 
 export interface MontantV4 {
   sens: SensMontant;
@@ -14,11 +16,12 @@ export interface MontantV4 {
   chiffres: string;
 }
 
-export function montantV4(valeur: number): MontantV4 {
+export function montantV4(valeur: number, { solde = false } = {}): MontantV4 {
   // Le sens se lit sur le montant arrondi au centime : -0,004 € s'affiche
   // « 0,00 », il doit être gris, pas rouge.
   const centimes = Math.round(valeur * 100);
-  const sens: SensMontant = centimes < 0 ? "depense" : centimes > 0 ? "entree" : "zero";
+  const sens: SensMontant =
+    centimes < 0 ? "depense" : centimes > 0 ? (solde ? "solde" : "entree") : "zero";
   return {
     sens,
     signe: sens === "depense" ? "−" : sens === "entree" ? "+" : "",

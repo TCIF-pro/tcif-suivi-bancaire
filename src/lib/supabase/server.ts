@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -28,3 +29,16 @@ export async function createClient() {
     },
   );
 }
+
+/**
+ * L'utilisateur connecté, vérifié par Supabase Auth (`getUser()`), demandé
+ * une seule fois par affichage : la mise en page de l'app et la page qui en
+ * ont besoin toutes les deux partagent la même réponse.
+ */
+export const utilisateurConnecte = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});

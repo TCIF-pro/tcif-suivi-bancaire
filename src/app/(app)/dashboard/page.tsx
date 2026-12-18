@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { updateUpcomingHorizon } from "../settings/actions";
 import { soldeDuCompte, tresorerieDuCompte, type CompteBrut } from "@/lib/runway/compte";
 import {
@@ -18,6 +19,7 @@ import { StatTile } from "./components/BalanceCard";
 import { EtatTresorerie } from "./components/EtatTresorerie";
 import { CategoryChart, type CategoryComparisonRow } from "./components/CategoryChart";
 import { UpcomingSubscriptions } from "./components/UpcomingSubscriptions";
+import { AccueilV4 } from "./AccueilV4";
 
 const BOUTON_EPARGNE =
   "inline-flex h-10 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:bg-background";
@@ -222,6 +224,10 @@ interface DashboardPageProps {
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
+  // Nouvel accueil (V4), même adresse, seulement avec le marqueur. L'utilisateur
+  // est celui déjà lu par la mise en page : pas de requête de plus.
+  if (voitInterfaceV4(await utilisateurConnecte())) return <AccueilV4 />;
+
   const { account: selectedAccountId } = await searchParams;
   const today = todayDateString();
   const supabase = await createClient();

@@ -19,6 +19,12 @@ describe("montant V4", () => {
     expect(montantV4(0.004).sens).toBe("zero");
   });
 
+  it("solde : en noir sans « + », rouge avec « − » à découvert", () => {
+    expect(montantV4(1284.5, { solde: true })).toEqual({ sens: "solde", signe: "", chiffres: `1${FINE}284,50` });
+    expect(montantV4(-12, { solde: true })).toEqual({ sens: "depense", signe: "−", chiffres: "12,00" });
+    expect(montantV4(0, { solde: true }).sens).toBe("zero");
+  });
+
   it("arrondi au centime", () => {
     expect(montantV4(-0.005).sens).toBe("zero"); // Math.round(-0.5) = -0
     expect(montantV4(0.006)).toEqual({ sens: "entree", signe: "+", chiffres: "0,01" });

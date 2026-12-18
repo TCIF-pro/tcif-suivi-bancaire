@@ -1,0 +1,179 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseAccountKind, type AccountKind } from "./accounts/balance";
+import { filtreComptesVisibles } from "./accounts/visible";
+import { soldeDuCompte, tresorerieDuCompte, type CompteBrut } from "./runway/compte";
+import { daysBetween } from "./dates";
+import { formatHeure } from "./format";
+
+// Données de l'accueil V4 (chantier 3). Les soldes et les jours restants
+// viennent des calculs existants (runway/compte.ts), sans changement. Le
+// reste est lu sur les mêmes tables et avec les mêmes filtres que l'ancien
+// accueil : comptes visibles, rien de daté dans le futur.
+
+// ---------------------------------------------------------------------------
+// Petits calculs, testés (accueil-v4.test.ts)
+// ---------------------------------------------------------------------------
+
+const JOURS = ["DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"];
+
+/** « 05.01 », ou « MAR 05.01 » avec le jour de la semaine. */
+export function dateCourte(date: string, avecJour = false): string {
+  const [annee, mois, jour] = date.split("-").map(Number);
+  const texte = `${String(jour).padStart(2, "0")}.${String(mois).padStart(2, "0")}`;
+  return avecJour ? `${JOURS[new Date(Date.UTC(annee, mois - 1, jour)).getUTCDay()]} ${texte}` : texte;
+}
+
+/** Jour d'une opération passée : « AUJ. », « HIER », « LUN 14 » cette semaine, sinon « 05.12 ». */
+export function jourCourt(date: string, today: string): string {
+  const ecart = daysBetween(date, today);
+  if (ecart <= 0) return "AUJ.";
+  if (ecart === 1) return "HIER";
+  if (ecart < 7) return `${dateCourte(date, true).slice(0, 3)} ${Number(date.slice(8))}`;
+  return dateCourte(date);
+}
+
+export interface LigneOperation {
+  type: string;
+  amount: number | string;
+  source?: string | null;
+  account_id?: string | null;
+  transfer_account_id?: string | null;
+}
+
+/**
+ * Montant signé d'une opération sur l'accueil : une dépense sort (−), un
+ * revenu entre (+). Un virement d'épargne sort s'il part d'un compte courant,
+ * entre s'il y arrive (retrait du livret vers Perso) ; entre deux livrets, il
+ * est compté comme une sortie.
+ */
+export function montantOperation(op: LigneOperation, natures: Map<string, AccountKind>): number {
+  const montant = Number(op.amount);
+  if (op.type === "income") return montant;
+  if (op.type !== "savings") return -montant;
+  const courant = (id?: string | null) => Boolean(id) && natures.get(id as string) === "checking";
+  return !courant(op.account_id) && courant(op.transfer_account_id) ? montant : -montant;
+}
+
+export type GenreOperation = "apple_pay" | "epargne" | "abonnement" | "entree" | "depense";
+
+/** D'où vient l'opération : choisit l'icône et le début de la ligne grise. */
+export function genreOperation(op: LigneOperation): GenreOperation {
+  if (op.source === "apple_pay") return "apple_pay";
+  if (op.type === "savings") return "epargne";
+  if (op.source === "subscription") return "abonnement";
+  return op.type === "income" ? "entree" : "depense";
+}
+
+const NOMS_GENRE: Record<GenreOperation, string> = {
+  apple_pay: "Apple Pay",
+  epargne: "Épargne",
+  abonnement: "Prélèvement",
+  entree: "Entrée",
+  depense: "Dépense",
+};
+
+/**
+ * Ligne grise sous le nom : « APPLE PAY · AUJ. 12:41 », « COURSES · HIER ».
+ * L'heure seulement pour Apple Pay, et seulement le jour même (chantier 1).
+ * Une saisie à la main montre sa catégorie quand elle en a une.
+ */
+export function metaOperation(
+  op: LigneOperation & { occurred_on: string; created_at: string; categorie?: string | null },
+  today: string,
+): string {
+  const genre = genreOperation(op);
+  const origine = genre === "entree" || genre === "depense" ? (op.categorie ?? NOMS_GENRE[genre]) : NOMS_GENRE[genre];
+  const jour = jourCourt(op.occurred_on, today);
+  const heure = genre === "apple_pay" && jour === "AUJ." ? ` ${formatHeure(op.created_at)}` : "";
+  return `${origine} · ${jour}${heure}`.toUpperCase();
+}
+
+// ---------------------------------------------------------------------------
+// Lecture en base
+// ---------------------------------------------------------------------------
+
+export interface DonneesAccueilV4 {
+  comptes: { id: string; nom: string; nature: AccountKind; solde: number }[];
+  /** Jours restants du compte principal (Perso, sinon le premier compte courant). */
+  tresorerie: { nom: string; jours: number | null; jusquau: string | null } | null;
+  prelevements: { id: string; nom: string; montant: number; date: string }[];
+  operations: { id: string; libelle: string; montant: number; meta: string; genre: GenreOperation }[];
+}
+
+export async function chargerAccueilV4(supabase: SupabaseClient, today: string): Promise<DonneesAccueilV4> {
+  const { data: lignesComptes } = await supabase
+    .from("accounts")
+    .select("id, name, kind, starting_balance, starting_balance_date")
+    .eq("is_archived", false)
+    .order("created_at", { ascending: true });
+
+  const comptes: CompteBrut[] = (lignesComptes ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    kind: parseAccountKind(a.kind),
+    starting_balance: a.starting_balance,
+    starting_balance_date: a.starting_balance_date,
+  }));
+  const ids = comptes.map((c) => c.id);
+  const natures = new Map(comptes.map((c) => [c.id, c.kind]));
+  const filtre = filtreComptesVisibles(ids);
+  // Les opérations d'un compte affiché, y compris les virements qui y
+  // arrivent depuis un compte qui ne l'est pas.
+  const filtreOperations = ids.length ? `${filtre},transfer_account_id.in.(${ids.join(",")})` : filtre;
+
+  const [soldes, { data: abonnements }, { data: transactions }] = await Promise.all([
+    Promise.all(comptes.map((c) => soldeDuCompte(supabase, c, today))),
+    supabase
+      .from("subscriptions")
+      .select("id, name, amount, next_billing_date")
+      .eq("is_active", true)
+      .gte("next_billing_date", today)
+      .or(filtre)
+      .order("next_billing_date", { ascending: true })
+      .limit(3),
+    supabase
+      .from("transactions")
+      .select("id, type, amount, label, occurred_on, created_at, source, account_id, transfer_account_id, categories(name)")
+      .lte("occurred_on", today)
+      .or(filtreOperations)
+      .order("occurred_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ]);
+
+  const principal =
+    comptes.find((c) => c.kind === "checking" && c.name.toLowerCase() === "perso") ??
+    comptes.find((c) => c.kind === "checking");
+  const runway = principal
+    ? await tresorerieDuCompte(supabase, principal, today, soldes[comptes.indexOf(principal)])
+    : null;
+
+  return {
+    comptes: comptes.map((c, i) => ({ id: c.id, nom: c.name, nature: c.kind, solde: soldes[i] })),
+    tresorerie:
+      principal && runway
+        ? {
+            nom: principal.name,
+            jours: runway.jamaisAZero ? null : runway.daysRemaining,
+            jusquau: runway.jamaisAZero ? null : runway.zeroDate,
+          }
+        : null,
+    prelevements: (abonnements ?? []).map((s) => ({
+      id: s.id,
+      nom: s.name,
+      montant: Number(s.amount),
+      date: s.next_billing_date,
+    })),
+    operations: (transactions ?? []).map((t) => {
+      // Relation simple (transactions → categories) : un objet, ou rien.
+      const categorie = (t.categories as unknown as { name: string } | null)?.name ?? null;
+      return {
+        id: t.id,
+        libelle: t.label,
+        montant: montantOperation(t, natures),
+        meta: metaOperation({ ...t, categorie }, today),
+        genre: genreOperation(t),
+      };
+    }),
+  };
+}

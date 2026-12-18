@@ -567,3 +567,8 @@ le Mac et sur l'iPhone.
   `LIEN_RACCOURCI` (`src/lib/apple-pay/regles.ts`), puis déploiement.
 - Bascule V4 : ouvrir la section à tous (aujourd'hui réservée au marqueur
   `apple_pay`, voir `voitApplePay` dans `src/lib/auth/roles.ts`).
+
+### Chantiers 2 et 3 : nouvelle interface
+
+- [ ] `0034_cache_accueil.sql` (l'œil qui cache un compte de l'accueil) à
+      passer sur la PROD **avant** la mise en ligne de la V4.
