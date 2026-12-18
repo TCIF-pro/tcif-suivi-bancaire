@@ -7,6 +7,7 @@ import { Trace } from "@/components/v4/Icone";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
 import { ListeIndisponible } from "../../components/ListeIndisponible";
 import { ChoixCompteV4, ListeOperationsV4 } from "./ListeOperationsV4";
+import { CourbeV4 } from "./CourbeV4";
 
 // Page Opérations de la V4 (chantier 5, maquettes « Opérations » et « PC 2 »),
 // affichée par page.tsx aux seuls comptes V4. Un compte et un mois à la fois,
@@ -24,6 +25,8 @@ const CARTE_MOIS =
 const NAVIGATION_MOIS =
   "-mx-2 -mt-1 flex items-center justify-between gap-2 lg:squircle lg:m-0 lg:bg-v4-carte lg:px-4 lg:py-3.5";
 const TOTAUX = "grid grid-cols-2 gap-2.5 lg:squircle lg:flex lg:gap-[30px] lg:bg-v4-carte lg:px-[22px] lg:py-3.5";
+// Téléphone : dans la carte du mois. PC : sa carte « Ton argent », pleine largeur.
+const COURBE = "flex flex-col gap-2 lg:squircle lg:col-span-2 lg:gap-3 lg:bg-v4-carte lg:px-[22px] lg:py-4";
 
 const FLECHE = "squircle-sm flex h-9 w-9 shrink-0 items-center justify-center lg:h-10 lg:w-10";
 
@@ -93,6 +96,13 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
           <Total valeur={donnees.entrees} nom={livret ? "Versé" : "Entrées"} />
           <Total valeur={donnees.sorties} nom={livret ? "Retiré" : "Sorties"} />
         </div>
+        <section aria-labelledby="ton-argent" className={COURBE}>
+          <h2 id="ton-argent" className="v4-etiquette sr-only text-v4-discret lg:not-sr-only">
+            Ton argent
+          </h2>
+          {/* Nouvelle à chaque compte et à chaque mois : retour sur 1M. */}
+          <CourbeV4 key={`${compte.id}-${mois}`} serie={donnees.serie} mois={mois} today={today} />
+        </section>
       </section>
 
       {donnees.indisponible ? (
@@ -128,6 +138,16 @@ export function SqueletteOperationsV4({ className = "" }: { className?: string }
               <Bloc className="h-2.5 w-14" />
             </span>
           ))}
+        </div>
+        <div className={COURBE}>
+          <span className="v4-etiquette hidden text-v4-discret lg:block">Ton argent</span>
+          <Bloc className="squircle-sm h-[38px] w-full" />
+          <div className="flex justify-between">
+            <Bloc className="h-2.5 w-24" />
+            <Bloc className="h-5 w-20" />
+          </div>
+          <Bloc className="h-16 w-full lg:h-[120px]" />
+          <Bloc className="h-2.5 w-full" />
         </div>
       </div>
       <div className="-mx-4 flex gap-1.5 overflow-hidden px-4 lg:mx-0 lg:px-0">

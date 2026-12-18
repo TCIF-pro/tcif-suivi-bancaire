@@ -472,6 +472,28 @@ html[data-interface="v4"] {
   }
 }
 
+/* Courbe des Opérations : le tracé se dévoile de gauche à droite, puis le
+   trait du jour regardé et son point apparaissent. Rejoué à chaque durée. */
+.v4-trace {
+  animation: v4-trace 1.7s cubic-bezier(0.65, 0, 0.35, 1) 0.25s backwards;
+}
+@keyframes v4-trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.v4-apres {
+  animation: v4-apparait 0.7s ease 1.5s both;
+}
+@keyframes v4-apparait {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Feuille qui sort du bas (components/v4/Feuille.tsx), sur l'élément
    <dialog> natif. Entrée : animation au passage à l'affichage. Sortie :
    data-ferme, posé 0,6 s avant la vraie fermeture (même durée dans
@@ -555,6 +577,8 @@ dialog.v4-feuille[data-ferme]::backdrop {
   .v4-monte,
   .v4-roue > span,
   .v4-remplit,
+  .v4-trace,
+  .v4-apres,
   dialog.v4-feuille,
   dialog.v4-feuille::backdrop {
     animation: none;

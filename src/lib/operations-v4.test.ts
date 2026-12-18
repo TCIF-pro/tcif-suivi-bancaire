@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { deltaPourCompte, netPourCompte } from "./accounts/balance";
 import {
+  courbeDe,
   estEspeces,
   garde,
   moisAffiche,
@@ -7,6 +9,7 @@ import {
   operationV4,
   parJour,
   prelevementsAVenir,
+  soldeJourParJour,
   titreJour,
   totauxDuMois,
   type AbonnementPrevu,
@@ -204,5 +207,76 @@ describe("prélèvements à venir", () => {
     const versement = abo({ is_savings: true, transfer_account_id: "livret", categorie: null });
     const [prevu] = prelevementsAVenir([versement], "livret", TODAY);
     expect([prevu.montant, prevu.type, prevu.icone]).toEqual([29.99, "savings", "virement"]);
+  });
+});
+
+describe("courbe : solde jour par jour", () => {
+  // Un compte parti le 28 novembre avec 1 000 €.
+  const depart = { date: "2026-11-28", solde: 1000 };
+  const lignes = [
+    { type: "expense", amount: "23.40", account_id: "perso", transfer_account_id: null, occurred_on: "2026-11-28" }, // jour de départ : déjà dans le solde de départ
+    { type: "expense", amount: "0.10", account_id: "perso", transfer_account_id: null, occurred_on: "2026-11-30" },
+    { type: "expense", amount: "0.20", account_id: "perso", transfer_account_id: null, occurred_on: "2026-11-30" },
+    { type: "income", amount: 35, account_id: "perso", transfer_account_id: null, occurred_on: "2026-12-14" },
+    { type: "savings", amount: 50, account_id: "perso", transfer_account_id: "livret", occurred_on: "2026-12-17" },
+    { type: "savings", amount: 20, account_id: "livret", transfer_account_id: "perso", occurred_on: TODAY },
+  ];
+  const passees = lignes.map((t) => ({ date: t.occurred_on, montant: deltaPourCompte(t, "perso") }));
+  const prevues = [
+    { date: "2026-12-20", montant: -29.99 },
+    { date: "2027-01-05", montant: -120 }, // après la fin du mois : hors courbe
+  ];
+  const soldes = soldeJourParJour(depart, [...passees, ...prevues], "2026-12-31");
+  const serie = { debut: depart.date, soldes };
+
+  it("le point « aujourd'hui » vaut le solde affiché (même règle que soldeDuCompte), au centime", () => {
+    const apresDepart = lignes.filter((t) => t.occurred_on > depart.date && t.occurred_on <= TODAY);
+    const soldeAffiche = depart.solde + netPourCompte(apresDepart, "perso");
+    expect(soldes[20]).toBe(Math.round(soldeAffiche * 100) / 100); // 18 décembre
+    expect(soldes[20]).toBe(1004.7);
+  });
+
+  it("un solde par jour, de la date de départ à la fin du mois, prévu compris", () => {
+    expect(soldes).toHaveLength(34);
+    expect(soldes[0]).toBe(1000);
+    expect(soldes[2]).toBe(999.7);
+    expect(soldes.at(-1)).toBe(974.71);
+  });
+
+  it("1M du mois en cours : passé jusqu'à aujourd'hui, prévu ensuite, variation du passé seulement", () => {
+    const c = courbeDe(serie, "1M", "2026-12-01", TODAY)!;
+    expect(c.points).toHaveLength(31);
+    expect(c.dernierPasse).toBe(17);
+    expect(c.points[17]).toEqual({ date: TODAY, solde: 1004.7, mouvement: 20, prevu: false });
+    expect(c.points[19]).toEqual({ date: "2026-12-20", solde: 974.71, mouvement: -29.99, prevu: true });
+    expect(c.avant).toBe(999.7);
+    expect(c.variation).toBe(5);
+  });
+
+  it("1M d'un mois passé : tout est passé ; il commence à la date de départ", () => {
+    const c = courbeDe(serie, "1M", "2026-11-01", TODAY)!;
+    expect(c.points.map((p) => p.date)).toEqual(["2026-11-28", "2026-11-29", "2026-11-30"]);
+    expect(c.points.every((p) => !p.prevu)).toBe(true);
+    expect(c.variation).toBe(-0.3);
+  });
+
+  it("1S, 3M : jour par jour jusqu'à aujourd'hui, sans prévu", () => {
+    const s = courbeDe(serie, "1S", "2026-12-01", TODAY)!;
+    expect(s.points.map((p) => p.date)).toEqual(["2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"]);
+    expect(s.dernierPasse).toBe(6);
+    expect(courbeDe(serie, "3M", "2026-12-01", TODAY)!.points).toHaveLength(21);
+  });
+
+  it("1A et TOUT : une semaine par point, la dernière finit aujourd'hui", () => {
+    const c = courbeDe(serie, "TOUT", "2026-12-01", TODAY)!;
+    expect(c.semaine).toBe(true);
+    // De 7 en 7 jours en remontant depuis aujourd'hui ; le trait part du solde de départ.
+    expect(c.points.map((p) => p.date)).toEqual(["2026-12-04", "2026-12-11", TODAY]);
+    expect(c.avant).toBe(1000);
+    expect(c.points[2].mouvement).toBe(5); // 11 → 18 décembre : +35, −50, +20
+  });
+
+  it("mois d'avant la date de départ : rien à dessiner", () => {
+    expect(courbeDe(serie, "1M", "2026-10-01", TODAY)).toBeNull();
   });
 });

@@ -267,6 +267,99 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
 }
 
 // ---------------------------------------------------------------------------
+// Courbe de l'argent sur le compte (étape B)
+// ---------------------------------------------------------------------------
+
+/**
+ * Solde à la fin de chaque jour, de la date de départ (index 0) à `jusquau`.
+ * Même règle que le solde affiché (soldeDuCompte) : le solde de départ, puis
+ * chaque mouvement daté APRÈS la date de départ. Calcul en centimes.
+ */
+export function soldeJourParJour(
+  depart: { date: string; solde: number },
+  mouvements: { date: string; montant: number }[],
+  jusquau: string,
+): number[] {
+  const jours = daysBetween(depart.date, jusquau) + 1;
+  if (jours <= 0) return [];
+  const parJour = new Array<number>(jours).fill(0);
+  for (const m of mouvements) {
+    const i = daysBetween(depart.date, m.date);
+    if (i >= 1 && i < jours) parJour[i] += Math.round(m.montant * 100);
+  }
+  let centimes = Math.round(depart.solde * 100);
+  return parJour.map((c) => (centimes += c) / 100);
+}
+
+export type Duree = "1S" | "1M" | "3M" | "1A" | "TOUT";
+export const DUREES: Duree[] = ["1S", "1M", "3M", "1A", "TOUT"];
+
+export interface SerieSoldes {
+  /** Date du premier solde : la date de départ du compte. */
+  debut: string;
+  soldes: number[];
+}
+
+export interface PointCourbe {
+  date: string;
+  solde: number;
+  /** Ce qui a bougé ce jour-là (cette semaine-là en 1A et TOUT). */
+  mouvement: number;
+  prevu: boolean;
+}
+
+export interface Courbe {
+  points: PointCourbe[];
+  /** Solde juste avant la période : le départ du trait. */
+  avant: number;
+  /** Index du dernier point passé (aujourd'hui, ou la fin d'un mois passé). */
+  dernierPasse: number;
+  semaine: boolean;
+  /** Passé seulement : dernier point passé moins le solde d'avant. */
+  variation: number;
+}
+
+const ecart = (a: number, b: number) => Math.round((a - b) * 100) / 100;
+
+/**
+ * Les points d'une durée. 1M : le mois affiché, jusqu'à sa fin (prévu en
+ * pointillés pour le mois en cours). 1S, 3M : jour par jour jusqu'à
+ * aujourd'hui. 1A, TOUT : une semaine par point. Null : rien à dessiner
+ * (mois d'avant la date de départ).
+ */
+export function courbeDe(serie: SerieSoldes, duree: Duree, mois: string, today: string): Courbe | null {
+  const index = (date: string) => daysBetween(serie.debut, date);
+  const dernier = serie.soldes.length - 1;
+  const aujourdhui = Math.min(index(today), dernier);
+  const semaine = duree === "1A" || duree === "TOUT";
+  const pas = semaine ? 7 : 1;
+
+  let a: number;
+  let b = aujourdhui;
+  if (duree === "1M") {
+    a = index(mois);
+    b = Math.min(index(addDaysToDateString(addMonthsToDateString(mois, 1), -1)), dernier);
+  } else {
+    a = duree === "TOUT" ? 0 : aujourdhui - { "1S": 6, "3M": 90, "1A": 364 }[duree];
+  }
+  a = Math.max(a, 0);
+  if (b < a || aujourdhui < 0) return null;
+
+  const indices: number[] = [];
+  for (let i = b; i >= a; i -= pas) indices.unshift(i);
+  const solde = (i: number) => serie.soldes[Math.max(i, 0)];
+  const points = indices.map((i) => ({
+    date: addDaysToDateString(serie.debut, i),
+    solde: solde(i),
+    mouvement: ecart(solde(i), solde(i - pas)),
+    prevu: i > aujourdhui,
+  }));
+  const avant = solde(indices[0] - pas);
+  const dernierPasse = points.findLastIndex((p) => !p.prevu);
+  return { points, avant, dernierPasse, semaine, variation: ecart(points[dernierPasse].solde, avant) };
+}
+
+// ---------------------------------------------------------------------------
 // Lecture en base
 // ---------------------------------------------------------------------------
 
@@ -282,6 +375,8 @@ export interface DonneesOperationsV4 {
   sorties: number;
   /** À venir d'abord (date croissante), puis le passé (le plus récent en haut). */
   operations: OperationV4[];
+  /** Soldes jour par jour pour la courbe ; null si la lecture a échoué. */
+  serie: SerieSoldes | null;
   /** La lecture a échoué : ne pas afficher « aucune opération ». */
   indisponible: boolean;
 }
@@ -328,7 +423,7 @@ export async function chargerOperationsV4(
     .order("created_at", { ascending: false });
   if (!enCours) lecture = lecture.lt("occurred_on", addMonthsToDateString(mois, 1));
 
-  const [{ data: lignes, error }, abonnements] = await Promise.all([
+  const [{ data: lignes, error }, abonnements, historique] = await Promise.all([
     lecture,
     enCours
       ? supabase
@@ -338,8 +433,18 @@ export async function chargerOperationsV4(
           .or(filtre)
           .then(({ data }) => data ?? [])
       : [],
+    // La courbe : toutes les lignes comptées dans le solde, avec les mêmes
+    // filtres que soldeDuCompte (après la date de départ, jusqu'à aujourd'hui).
+    // Pas de lecture par paquets, comme le solde : docs/v4-a-reprendre.md.
+    supabase
+      .from("transactions")
+      .select("type, amount, account_id, transfer_account_id, occurred_on")
+      .or(filtre)
+      .gt("occurred_on", compte.starting_balance_date)
+      .lte("occurred_on", today),
   ]);
   if (error) console.error("[operations-v4] lecture impossible", error);
+  if (historique.error) console.error("[operations-v4] courbe impossible", historique.error);
 
   const toutes = (lignes ?? []).map((t) => operationV4({ ...t, categorie: relationName(t.categories) }, compte.id, today));
   const prevus = prelevementsAVenir(
@@ -350,6 +455,22 @@ export async function chargerOperationsV4(
   const aVenir = [...toutes.filter((o) => o.aVenir), ...prevus].sort((a, b) => a.date.localeCompare(b.date));
   const passees = toutes.filter((o) => !o.aVenir);
   const plusAncien = startOfMonthDateString(premier < today ? premier : today);
+  // Mois en cours : la courbe va jusqu'à la fin du mois, avec ce qui est prévu
+  // après aujourd'hui (pointillés).
+  const prevu = enCours ? aVenir.filter((o) => o.date > today) : [];
+  const serie = historique.error
+    ? null
+    : {
+        debut: compte.starting_balance_date,
+        soldes: soldeJourParJour(
+          { date: compte.starting_balance_date, solde: Number(compte.starting_balance) },
+          [
+            ...(historique.data ?? []).map((t) => ({ date: t.occurred_on, montant: deltaPourCompte(t, compte.id) })),
+            ...prevu.map((o) => ({ date: o.date, montant: o.montant })),
+          ],
+          enCours ? addDaysToDateString(addMonthsToDateString(courant, 1), -1) : today,
+        ),
+      };
 
   return {
     compte: { id: compte.id, nom: compte.name, nature: compte.kind },
@@ -359,6 +480,7 @@ export async function chargerOperationsV4(
     suivant: mois < courant ? addMonthsToDateString(mois, 1).slice(0, 7) : null,
     ...totauxDuMois(passees, compte.kind),
     operations: [...aVenir, ...passees],
+    serie,
     indisponible: Boolean(error),
   };
 }
