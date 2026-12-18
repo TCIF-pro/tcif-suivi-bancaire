@@ -312,8 +312,13 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   --color-v4-inverse: light-dark(#141414, #f4f2ec);
   --color-v4-sur-inverse: light-dark(#f6f4ef, #0b0b0b);
   --color-v4-discret-inverse: light-dark(#a5a39b, #6a6862);
+  /* Gros montants (24 px et plus : un contraste de 3:1 suffit). */
   --color-v4-depense: light-dark(#e5482a, #ff6b4a);
   --color-v4-entree: light-dark(#1f8a4c, #3ddc84);
+  /* Petits montants : plus foncés en clair, pour tenir 4,5:1 sur tous les
+     fonds clairs (5,4:1 au pire). En sombre, les nuances vives suffisent. */
+  --color-v4-depense-petit: light-dark(#b13419, #ff6b4a);
+  --color-v4-entree-petit: light-dark(#1f6e40, #3ddc84);
   /* La couleur de la personne : posée en style sur <html> (lib/accent-v4.ts).
      Un style posé dans la page n'est pas traduit par Tailwind : son
      light-dark() reste celui du navigateur et suit bien chaque élément. */
@@ -360,5 +365,154 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   @supports (corner-shape: squircle) {
     border-radius: 32px;
     corner-shape: squircle;
+  }
+}
+
+/* ---------------------------------------------------------
+   Briques V4 (chantier 2, étape 3)
+   --------------------------------------------------------- */
+
+@utility v4-carte {
+  @apply squircle bg-v4-carte p-5;
+}
+@utility v4-carte-noire {
+  @apply squircle bg-v4-inverse p-5 text-v4-sur-inverse;
+}
+
+/* Bouton principal : la couleur d'accentuation (rouge-orange par défaut). */
+@utility v4-bouton {
+  @apply squircle-sm inline-flex min-h-12 items-center justify-center gap-2 bg-v4-accent px-5 text-[15px] font-semibold text-v4-sur-accent;
+  transition: transform 0.15s ease;
+  &:active {
+    transform: scale(0.96);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-accent);
+    outline-offset: 3px;
+  }
+}
+
+/* Cartes qui montent l'une après l'autre : style="--rang: 0, 1, 2..." */
+.v4-monte {
+  animation: v4-monte 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--rang, 0) * 0.1s);
+}
+@keyframes v4-monte {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* Chiffres qui roulent (components/v4/MontantV4.tsx) : chaque chiffre est une
+   colonne 0 à 9 deux fois, qui part de 0 et s'arrête sur le bon chiffre du
+   second tour. La courbe freine sur la fin. */
+.v4-roue {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+  vertical-align: top;
+}
+.v4-roue > span {
+  display: block;
+  white-space: pre-line;
+  line-height: 1;
+  animation: v4-roule 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes v4-roule {
+  from {
+    transform: translateY(0);
+  }
+}
+
+/* Feuille qui sort du bas (components/v4/Feuille.tsx), sur l'élément
+   <dialog> natif. Entrée : animation au passage à l'affichage. Sortie :
+   data-ferme, posé 0,6 s avant la vraie fermeture (même durée dans
+   Feuille.tsx). */
+dialog.v4-feuille {
+  @apply v4-fond-points v4-texte text-v4-encre;
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 38px 38px 0 0;
+  box-shadow: 0 -6px 30px rgb(0 0 0 / 0.25);
+  /* Le contour de focus va sur les boutons de la feuille, pas sur elle. */
+  outline: none;
+  animation: v4-sort 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+dialog.v4-feuille::backdrop {
+  background: rgb(0 0 0 / 0.3);
+  animation: v4-voile 0.6s ease both;
+}
+dialog.v4-feuille[data-ferme] {
+  animation: v4-rentre 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+/* Autre nom d'animation que l'entrée : changer seulement le sens d'une
+   animation terminée la sauterait d'un coup à la fin. */
+dialog.v4-feuille[data-ferme]::backdrop {
+  animation: v4-voile-sort 0.6s ease both;
+}
+@media (min-width: 48rem) {
+  dialog.v4-feuille {
+    max-width: 36rem;
+  }
+}
+@keyframes v4-sort {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes v4-rentre {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes v4-voile {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes v4-voile-sort {
+  to {
+    opacity: 0;
+  }
+}
+
+/* L'écran derrière recule (classe v4-recule sur le cadre de l'app), depuis le
+   haut de ce qui est à l'écran (--v4-defile, posé à l'ouverture). La page ne
+   défile plus tant que la feuille est ouverte. */
+[data-interface="v4"] .v4-recule {
+  transform-origin: 50% var(--v4-defile, 0px);
+  transition:
+    transform 0.6s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.6s cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-interface="v4"]:has(dialog.v4-feuille[open]) {
+  overflow: hidden;
+}
+[data-interface="v4"]:has(dialog.v4-feuille[open]) body {
+  background: #000;
+}
+[data-interface="v4"]:has(dialog.v4-feuille[open]:not([data-ferme])) .v4-recule {
+  transform: scale(0.92) translateY(14px);
+  border-radius: 40px;
+  overflow: hidden;
+}
+
+/* Le téléphone demande moins d'animations : tout s'affiche directement à sa
+   place, sans mouvement. */
+@media (prefers-reduced-motion: reduce) {
+  .v4-monte,
+  .v4-roue > span,
+  dialog.v4-feuille,
+  dialog.v4-feuille::backdrop {
+    animation: none;
+  }
+  .v4-bouton,
+  [data-interface="v4"] .v4-recule {
+    transition: none;
   }
 }

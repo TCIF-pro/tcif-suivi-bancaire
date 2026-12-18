@@ -98,7 +98,9 @@ export default async function AppLayout({
     // Une seule mise en page pour tous les écrans, deux bascules seulement :
     // - sous 768 px (`md`) : en-tête léger en haut, barre de navigation en bas
     // - à partir de 768 px : menu latéral à gauche, plus de barre du bas
-    <div className="flex min-h-full flex-1 bg-background">
+    // `v4-recule` : l'écran qui recule derrière une feuille V4 (globals.css),
+    // sans effet hors V4.
+    <div className="v4-recule flex min-h-full flex-1 bg-background">
       <SideNav
         themeToggle={<ThemeToggle theme={theme} />}
         signOutButton={<SignOutButton />}

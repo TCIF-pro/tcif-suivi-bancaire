@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { decouperChiffres, montantV4 } from "./montant-v4";
+
+// Espaces de Intl en français : fine insécable entre milliers.
+const FINE = " ";
+
+describe("montant V4", () => {
+  it("dépense : rouge, vrai signe moins", () => {
+    expect(montantV4(-42.9)).toEqual({ sens: "depense", signe: "−", chiffres: "42,90" });
+  });
+
+  it("entrée : vert, signe plus, milliers séparés", () => {
+    expect(montantV4(1284.5)).toEqual({ sens: "entree", signe: "+", chiffres: `1${FINE}284,50` });
+  });
+
+  it("zéro : gris, sans signe, même s'il reste moins d'un demi-centime", () => {
+    expect(montantV4(0)).toEqual({ sens: "zero", signe: "", chiffres: "0,00" });
+    expect(montantV4(-0.004)).toEqual({ sens: "zero", signe: "", chiffres: "0,00" });
+    expect(montantV4(0.004).sens).toBe("zero");
+  });
+
+  it("arrondi au centime", () => {
+    expect(montantV4(-0.005).sens).toBe("zero"); // Math.round(-0.5) = -0
+    expect(montantV4(0.006)).toEqual({ sens: "entree", signe: "+", chiffres: "0,01" });
+  });
+});
+
+describe("chiffres qui roulent", () => {
+  it("chaque chiffre a son rang, le reste ne bouge pas", () => {
+    expect(decouperChiffres(`1${FINE}284,50`)).toEqual([
+      { chiffre: 1, rang: 0 },
+      { texte: FINE },
+      { chiffre: 2, rang: 1 },
+      { chiffre: 8, rang: 2 },
+      { chiffre: 4, rang: 3 },
+      { texte: "," },
+      { chiffre: 5, rang: 4 },
+      { chiffre: 0, rang: 5 },
+    ]);
+  });
+});
