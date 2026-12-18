@@ -33,3 +33,14 @@ export function Trace({ d, epaisseur = 1.6, taille = 20 }: { d: string; epaisseu
     </svg>
   );
 }
+
+/** Petit rond qui tourne : une attente en cours. Fixe si le téléphone demande moins d'animations. */
+export function Tourne({ taille = 16 }: { taille?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+      style={{ width: taille, height: taille }}
+    />
+  );
+}

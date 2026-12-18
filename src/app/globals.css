@@ -429,6 +429,20 @@ html[data-interface="v4"] {
   }
 }
 
+/* Petit appui : un bouton s'enfonce sous le doigt ou la souris, tout de
+   suite, avant toute réponse du serveur. Ses couleurs changent en douceur. */
+@utility v4-appui {
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
 /* Cartes qui montent l'une après l'autre : style="--rang: 0, 1, 2..." */
 .v4-monte {
   animation: v4-monte 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -622,6 +636,7 @@ dialog.v4-feuille[data-ferme]::backdrop {
     animation: none;
   }
   .v4-bouton,
+  .v4-appui,
   [data-interface="v4"] .v4-recule {
     transition: none;
   }

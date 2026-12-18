@@ -39,7 +39,7 @@ export function DetailCategoriesV4({ detail, mois, className = "" }: { detail: D
     <Feuille
       titre={`${nomMois(mois).split(" ")[0]} en détail`}
       droite
-      classeBouton={`squircle-sm flex h-10 shrink-0 items-center justify-center gap-2 bg-v4-tuile text-sm font-semibold lg:h-[38px] lg:px-4 ${className}`}
+      classeBouton={`v4-appui squircle-sm flex h-10 shrink-0 items-center justify-center gap-2 bg-v4-tuile text-sm font-semibold lg:h-[38px] lg:px-4 ${className}`}
       bouton={
         <>
           Détail par catégorie

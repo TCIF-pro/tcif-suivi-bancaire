@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { comptesV4, createClient, donneesAjoutV4 } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerOperationsV4, detailParCategorie, MAX_RESULTATS, nomMois } from "@/lib/operations-v4";
 import { MontantV4 } from "@/components/v4/MontantV4";
-import { Trace } from "@/components/v4/Icone";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
 import { ListeIndisponible } from "../../components/ListeIndisponible";
-import { ChoixCompteV4, ListeOperationsV4, RechercheV4 } from "./ListeOperationsV4";
+import { ChoixCompteV4, ListeOperationsV4, RechercheV4, SqueletteListeV4 } from "./ListeOperationsV4";
+import { AttenteOperationsV4, FlecheMois, SiAttente, TitreMois } from "./AttenteOperationsV4";
 import { CourbeV4 } from "./CourbeV4";
 import { DetailCategoriesV4 } from "./DetailCategoriesV4";
 
@@ -18,6 +17,9 @@ import { DetailCategoriesV4 } from "./DetailCategoriesV4";
 // de résultats ; les filtres restent et trient les résultats.
 // - téléphone : le compte, la carte du mois, les filtres, la liste par jour ;
 // - 1024 px : le titre, deux cartes côte à côte, le tableau.
+// Changer de mois ou de compte : le nom du mois change tout de suite, les
+// totaux, la courbe et la liste passent en squelette jusqu'à la nouvelle page
+// (AttenteOperationsV4.tsx).
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
@@ -37,22 +39,25 @@ const BOUTON_DETAIL = "order-last lg:order-none";
 
 const FLECHE = "squircle-sm flex h-9 w-9 shrink-0 items-center justify-center lg:h-10 lg:w-10";
 
-function FlecheMois({ vers, sens }: { vers: string | null; sens: "precedent" | "suivant" }) {
-  const nom = sens === "precedent" ? "Mois précédent" : "Mois suivant";
-  const trace = <Trace d={sens === "precedent" ? "M12.5 4L6.5 10l6 6" : "M7.5 4l6 6-6 6"} epaisseur={2} taille={14} />;
-  if (!vers) {
-    return (
-      <span aria-hidden="true" className={`${FLECHE} text-v4-trait`}>
-        {trace}
-      </span>
-    );
-  }
-  return (
-    <Link href={vers} scroll={false} aria-label={nom} className={`${FLECHE} bg-v4-tuile`}>
-      {trace}
-    </Link>
-  );
-}
+// Squelettes partagés : écran de chargement et attente d'un autre mois.
+const SQUELETTE_TOTAUX = [0, 1].map((i) => (
+  <span key={i} className="flex flex-col gap-1.5">
+    <Bloc className="h-8 w-28" />
+    <Bloc className="h-2.5 w-14" />
+  </span>
+));
+const SQUELETTE_BOUTON_DETAIL = <Bloc className={`squircle-sm h-10 w-full lg:h-[38px] lg:w-48 ${BOUTON_DETAIL}`} />;
+const SQUELETTE_COURBE = (
+  <>
+    <Bloc className="squircle-sm h-[38px] w-full" />
+    <div className="flex justify-between">
+      <Bloc className="h-2.5 w-24" />
+      <Bloc className="h-5 w-20" />
+    </div>
+    <Bloc className="h-16 w-full lg:h-[120px]" />
+    <Bloc className="h-2.5 w-full" />
+  </>
+);
 
 function Total({ valeur, nom }: { valeur: number; nom: string }) {
   return (
@@ -85,7 +90,7 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
   const livret = compte.nature === "savings";
 
   return (
-    <div className={PAGE}>
+    <AttenteOperationsV4 className={PAGE}>
       {/* Le compte ; sur PC, au-dessus du titre, la recherche sur sa ligne. */}
       <div className="flex items-center justify-between gap-3 lg:items-end lg:px-1 lg:pt-1.5">
         <div className="flex min-w-0 flex-col gap-1">
@@ -106,15 +111,17 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
       ) : (
         <section aria-label={`Mois de ${nomMois(mois)}`} className={`v4-monte ${CARTE_MOIS}`} style={rang(0)}>
           <div className={NAVIGATION_MOIS}>
-            <FlecheMois vers={lien(donnees.precedent)} sens="precedent" />
+            <FlecheMois vers={lien(donnees.precedent)} mois={donnees.precedent} sens="precedent" className={FLECHE} />
             <h2 className="v4-etiquette text-xs" aria-live="polite">
-              {nomMois(mois)}
+              <TitreMois mois={mois} />
             </h2>
-            <FlecheMois vers={lien(donnees.suivant)} sens="suivant" />
+            <FlecheMois vers={lien(donnees.suivant)} mois={donnees.suivant} sens="suivant" className={FLECHE} />
           </div>
           <div className={TOTAUX}>
-            <Total valeur={donnees.entrees} nom={livret ? "Versé" : "Entrées"} />
-            <Total valeur={donnees.sorties} nom={livret ? "Retiré" : "Sorties"} />
+            <SiAttente squelette={SQUELETTE_TOTAUX}>
+              <Total valeur={donnees.entrees} nom={livret ? "Versé" : "Entrées"} />
+              <Total valeur={donnees.sorties} nom={livret ? "Retiré" : "Sorties"} />
+            </SiAttente>
           </div>
           <section aria-labelledby="ton-argent" className={COURBE}>
             <div className={ENTETE_COURBE}>
@@ -123,11 +130,15 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
               </h2>
               {/* Livret : ni dépenses ni catégories. */}
               {!livret && !donnees.indisponible && (
-                <DetailCategoriesV4 detail={detailParCategorie(donnees.operations, mois, today)} mois={mois} className={BOUTON_DETAIL} />
+                <SiAttente squelette={SQUELETTE_BOUTON_DETAIL}>
+                  <DetailCategoriesV4 detail={detailParCategorie(donnees.operations, mois, today)} mois={mois} className={BOUTON_DETAIL} />
+                </SiAttente>
               )}
             </div>
-            {/* Nouvelle à chaque compte et à chaque mois : retour sur 1M. */}
-            <CourbeV4 key={`${compte.id}-${mois}`} serie={donnees.serie} mois={mois} today={today} />
+            <SiAttente squelette={SQUELETTE_COURBE}>
+              {/* Nouvelle à chaque compte et à chaque mois : retour sur 1M. */}
+              <CourbeV4 key={`${compte.id}-${mois}`} serie={donnees.serie} mois={mois} today={today} />
+            </SiAttente>
           </section>
         </section>
       )}
@@ -147,7 +158,7 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
           recherche={Boolean(recherche)}
         />
       )}
-    </div>
+    </AttenteOperationsV4>
   );
 }
 
@@ -171,26 +182,13 @@ export function SqueletteOperationsV4({ className = "" }: { className?: string }
           <Bloc className="h-3 w-32" />
           <Bloc className={FLECHE} />
         </div>
-        <div className={TOTAUX}>
-          {[0, 1].map((i) => (
-            <span key={i} className="flex flex-col gap-1.5">
-              <Bloc className="h-8 w-28" />
-              <Bloc className="h-2.5 w-14" />
-            </span>
-          ))}
-        </div>
+        <div className={TOTAUX}>{SQUELETTE_TOTAUX}</div>
         <div className={COURBE}>
           <div className={ENTETE_COURBE}>
             <span className="v4-etiquette hidden text-v4-discret lg:block">Ton argent</span>
-            <Bloc className={`squircle-sm h-10 w-full lg:h-[38px] lg:w-48 ${BOUTON_DETAIL}`} />
+            {SQUELETTE_BOUTON_DETAIL}
           </div>
-          <Bloc className="squircle-sm h-[38px] w-full" />
-          <div className="flex justify-between">
-            <Bloc className="h-2.5 w-24" />
-            <Bloc className="h-5 w-20" />
-          </div>
-          <Bloc className="h-16 w-full lg:h-[120px]" />
-          <Bloc className="h-2.5 w-full" />
+          {SQUELETTE_COURBE}
         </div>
       </div>
       <div className="-mx-4 flex gap-1.5 overflow-hidden px-4 lg:mx-0 lg:px-0">
@@ -198,20 +196,7 @@ export function SqueletteOperationsV4({ className = "" }: { className?: string }
           <Bloc key={i} className={`squircle-sm h-[38px] shrink-0 ${largeur}`} />
         ))}
       </div>
-      <div className="flex flex-col gap-1.5 lg:squircle lg:bg-v4-carte lg:px-[18px] lg:py-3">
-        <Bloc className="mx-1 mt-3 mb-1 h-2.5 w-36 lg:hidden" />
-        {["w-32", "w-24", "w-40", "w-28", "w-36", "w-24"].map((largeur, i) => (
-          // Clé = rang : deux lignes ont la même largeur.
-          <div key={i} className="squircle-sm flex min-h-[58px] items-center gap-3 bg-v4-carte py-2 pr-3.5 pl-2.5 lg:min-h-[52px] lg:px-1.5">
-            <Bloc className="h-10 w-10 shrink-0 lg:hidden" />
-            <span className="flex flex-1 flex-col gap-1.5">
-              <Bloc className={`h-4 ${largeur}`} />
-              <Bloc className="h-2.5 w-20 lg:hidden" />
-            </span>
-            <Bloc className="h-5 w-16" />
-          </div>
-        ))}
-      </div>
+      <SqueletteListeV4 />
     </EcranDeChargement>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { ICONES_OPERATION, Trace } from "@/components/v4/Icone";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { ICONES_OPERATION, Tourne, Trace } from "@/components/v4/Icone";
 import { jourAffiche, libelleParDefaut, montantSaisi } from "@/lib/ajout-v4";
 import { formatHeure } from "@/lib/format";
 import { montantV4 } from "@/lib/montant-v4";
@@ -17,8 +17,11 @@ import { CHAMP, ChampDate, Choix, ChoixCategorie, SAISIE_TEXTE } from "../../com
 // - Apple Pay : montant et date bloqués, compte modifiable ;
 // - Supprimer : un second appui confirme, pendant quelques secondes.
 // Si l'enregistrement échoue, le détail reste ouvert avec un message.
+// Le bouton répond tout de suite : « Enregistrement… », puis « Enregistré ✓ »
+// un court instant avant de fermer.
 
 const CONFIRMATION_MS = 6000;
+const ENREGISTRE_MS = 600;
 const ECLAIR = "M11 2.5L4.5 11H10l-1 6.5L15.5 9H10z";
 
 const enTexte = (montant: number) => montant.toFixed(2).replace(".", ",");
@@ -56,6 +59,16 @@ export function DetailOperationV4({
   const [erreur, setErreur] = useState<string | null>(null);
   const [confirmer, setConfirmer] = useState(false);
   const [enCours, demarrer] = useTransition();
+  const [quoi, setQuoi] = useState<"enregistrer" | "supprimer" | null>(null);
+  const [fait, setFait] = useState(false);
+  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const occupe = enCours || fait;
+
+  // Détail fermé pendant « Enregistré ✓ » : la minuterie part avec lui.
+  useEffect(() => {
+    const m = minuterie;
+    return () => clearTimeout(m.current);
+  }, []);
 
   // « Confirmer la suppression » redevient « Supprimer » au bout de quelques secondes.
   useEffect(() => {
@@ -77,8 +90,9 @@ export function DetailOperationV4({
   const signe = op.montant < 0 ? "−" : "+";
   const couleur = virement ? "text-v4-encre" : op.montant < 0 ? "text-v4-depense" : "text-v4-entree";
 
-  function reponse(action: () => Promise<{ erreur?: string }>, horsLigne: string) {
+  function reponse(action: () => Promise<{ erreur?: string }>, horsLigne: string, enregistrer: boolean) {
     setErreur(null);
+    setQuoi(enregistrer ? "enregistrer" : "supprimer");
     demarrer(async () => {
       let r: { erreur?: string };
       try {
@@ -87,21 +101,25 @@ export function DetailOperationV4({
         r = { erreur: horsLigne };
       }
       if (r.erreur) setErreur(r.erreur);
-      else onFerme();
+      else if (!enregistrer) onFerme();
+      else {
+        setFait(true);
+        minuterie.current = setTimeout(onFerme, ENREGISTRE_MS);
+      }
     });
   }
 
   function enregistrer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!pret || enCours) return;
+    if (!pret || occupe) return;
     const donnees = new FormData(e.currentTarget);
-    reponse(() => modifierOperation(op.id, donnees), "Pas de connexion : les changements n'ont pas été enregistrés.");
+    reponse(() => modifierOperation(op.id, donnees), "Pas de connexion : les changements n'ont pas été enregistrés.", true);
   }
 
   function supprimer() {
-    if (enCours) return;
+    if (occupe) return;
     if (!confirmer) return setConfirmer(true);
-    reponse(() => supprimerOperation(op.id), "Pas de connexion : l'opération n'a pas été supprimée.");
+    reponse(() => supprimerOperation(op.id), "Pas de connexion : l'opération n'a pas été supprimée.", false);
   }
 
   return (
@@ -238,25 +256,46 @@ export function DetailOperationV4({
         </p>
       )}
 
+      {/* Le bouton qui travaille reste net ; l'autre se grise. */}
       <div className="grid grid-cols-2 gap-2 pt-1">
         <button
           type="button"
           onClick={supprimer}
-          disabled={enCours}
+          disabled={occupe && quoi !== "supprimer"}
+          aria-busy={enCours && quoi === "supprimer"}
           aria-live="polite"
-          className={`squircle-sm min-h-[52px] px-3 text-[15px] leading-tight font-semibold transition-colors disabled:opacity-40 ${
+          className={`v4-appui squircle-sm inline-flex min-h-[52px] items-center justify-center gap-2 px-3 text-[15px] leading-tight font-semibold disabled:opacity-40 ${
             confirmer ? "bg-v4-depense text-[#141414]" : "bg-v4-carte text-v4-depense-petit"
           }`}
         >
-          {confirmer ? "Confirmer la suppression" : "Supprimer"}
+          {enCours && quoi === "supprimer" ? (
+            <>
+              <Tourne />
+              Suppression…
+            </>
+          ) : confirmer ? (
+            "Confirmer la suppression"
+          ) : (
+            "Supprimer"
+          )}
         </button>
         <button
           type="submit"
-          disabled={!pret || enCours}
-          aria-busy={enCours}
-          className="squircle-sm min-h-[52px] bg-v4-inverse px-3 text-[15px] font-semibold text-v4-sur-inverse disabled:opacity-40"
+          disabled={!pret || (occupe && quoi !== "enregistrer")}
+          aria-busy={enCours && !fait && quoi === "enregistrer"}
+          aria-live="polite"
+          className="v4-appui squircle-sm inline-flex min-h-[52px] items-center justify-center gap-2 bg-v4-inverse px-3 text-[15px] font-semibold text-v4-sur-inverse disabled:opacity-40"
         >
-          {enCours ? "Un instant…" : "Enregistrer"}
+          {fait ? (
+            "Enregistré ✓"
+          ) : enCours && quoi === "enregistrer" ? (
+            <>
+              <Tourne />
+              Enregistrement…
+            </>
+          ) : (
+            "Enregistrer"
+          )}
         </button>
       </div>
 

@@ -67,7 +67,9 @@ type Categorie = { id: string; name: string };
 /**
  * Catégories en vignettes qui glissent, dans l'ordre des Réglages ; un second
  * appui enlève la catégorie. « + Nouvelle » crée la catégorie tout de suite
- * (décision de Tom) et la choisit.
+ * (décision de Tom) et la choisit : sa vignette s'allume aussitôt, avant la
+ * réponse du serveur ; si la création échoue, elle s'efface et le champ du
+ * nom revient avec le message.
  */
 export function ChoixCategorie({
   categories: lues,
@@ -86,6 +88,8 @@ export function ChoixCategorie({
   const [nom, setNom] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [ajoutees, setAjoutees] = useState<Categorie[]>([]);
+  // Nom de la catégorie en cours de création : sa vignette, allumée, en attendant.
+  const [enAttente, setEnAttente] = useState<string | null>(null);
   const [creation, demarrerCreation] = useTransition();
   const rangee = useRef<HTMLDivElement>(null);
 
@@ -116,13 +120,15 @@ export function ChoixCategorie({
 
   function creer() {
     const propre = nom.trim();
-    if (!propre || creation) return;
+    if (!propre || creation || enAttente) return;
     // Nom déjà dans la rangée : on la choisit, sans rien créer.
     const deja = categories.find((c) => c.name.toLocaleLowerCase("fr") === propre.toLocaleLowerCase("fr"));
     if (deja) {
       onChoisir(deja);
       return fermerNouvelle();
     }
+    setEnAttente(propre);
+    setNouvelle(false);
     demarrerCreation(async () => {
       let reponse: Awaited<ReturnType<typeof creerCategorie>>;
       try {
@@ -130,8 +136,13 @@ export function ChoixCategorie({
       } catch {
         reponse = { erreur: "Pas de connexion : la catégorie n'a pas été créée." };
       }
+      setEnAttente(null);
       const creee = reponse.categorie;
-      if (!creee) return setErreur(reponse.erreur ?? "La catégorie n'a pas été créée.");
+      if (!creee) {
+        // Le champ revient, le nom tapé toujours là.
+        setNouvelle(true);
+        return setErreur(reponse.erreur ?? "La catégorie n'a pas été créée.");
+      }
       setAjoutees((a) => [...a, creee]);
       onChoisir(creee);
       fermerNouvelle();
@@ -173,10 +184,10 @@ export function ChoixCategorie({
           <button
             type="button"
             onClick={creer}
-            disabled={!nom.trim() || creation}
-            className="squircle-sm h-12 shrink-0 bg-v4-inverse px-4 text-sm font-semibold text-v4-sur-inverse disabled:opacity-40"
+            disabled={!nom.trim()}
+            className="v4-appui squircle-sm h-12 shrink-0 bg-v4-inverse px-4 text-sm font-semibold text-v4-sur-inverse disabled:opacity-40"
           >
-            {creation ? "…" : "Créer"}
+            Créer
           </button>
           <button
             type="button"
@@ -199,7 +210,7 @@ export function ChoixCategorie({
   return (
     <div ref={rangee} role="group" aria-label="Catégorie" className={enGrille ? "grid grid-cols-4 gap-2" : RANGEE_QUI_GLISSE}>
       {categories.map((c) => {
-        const estChoisie = c.id === choisie?.id;
+        const estChoisie = !enAttente && c.id === choisie?.id;
         return (
           <button
             key={c.id}
@@ -207,7 +218,7 @@ export function ChoixCategorie({
             aria-pressed={estChoisie}
             title={c.name}
             onClick={() => onChoisir(estChoisie ? null : c)}
-            className={`squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
+            className={`v4-appui squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
               estChoisie ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
             }`}
           >
@@ -216,10 +227,23 @@ export function ChoixCategorie({
           </button>
         );
       })}
+      {enAttente && (
+        <button
+          type="button"
+          aria-pressed="true"
+          aria-disabled="true"
+          aria-busy="true"
+          title={enAttente}
+          className={`squircle-sm flex h-[72px] ${largeur} animate-pulse cursor-default flex-col items-center justify-center gap-1.5 bg-v4-inverse px-1.5 text-xs font-semibold text-v4-sur-inverse motion-reduce:animate-none`}
+        >
+          <Trace d={ICONES_CATEGORIE[iconeCategorie(enAttente)]} />
+          <span className="w-full truncate text-center">{enAttente}</span>
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setNouvelle(true)}
-        className={`squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret`}
+        className={`v4-appui squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret`}
       >
         <Trace d="M10 4v12M4 10h12" epaisseur={1.8} />
         Nouvelle

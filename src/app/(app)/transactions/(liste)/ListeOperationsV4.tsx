@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
 import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
+import { Bloc } from "@/components/Squelette";
 import { dateCourte } from "@/lib/accueil-v4";
 import { montantV4, type SensMontant } from "@/lib/montant-v4";
 import { FILTRES, garde, parJour, type FiltreOperations, type OperationV4 } from "@/lib/operations-v4";
-import { ICONES_OPERATION, Trace } from "@/components/v4/Icone";
+import { ICONES_OPERATION, Tourne, Trace } from "@/components/v4/Icone";
 import { DetailOperationV4 } from "./DetailOperationV4";
+import { SiAttente, useAttente } from "./AttenteOperationsV4";
 
 // Partie vivante de la page Opérations V4 (OperationsV4.tsx) : le choix du
 // compte, la recherche, les filtres, la liste et le détail d'une opération. Les filtres
@@ -54,7 +55,7 @@ export function ChoixCompteV4({
   mois: string;
   q?: string;
 }) {
-  const router = useRouter();
+  const { aller } = useAttente();
   const plusieurs = comptes.length > 1;
 
   return (
@@ -67,7 +68,7 @@ export function ChoixCompteV4({
           <select
             aria-label="Compte affiché"
             value={compte}
-            onChange={(e) => router.push(adresse(e.target.value, mois, q))}
+            onChange={(e) => aller(adresse(e.target.value, mois, q), "mois")}
             className="absolute inset-0 cursor-pointer text-base opacity-0"
           >
             {comptes.map((c) => (
@@ -85,14 +86,18 @@ export function ChoixCompteV4({
 const LOUPE = "M8.5 3.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12.2 12.2L16.5 16.5";
 const CROIX = "M5 5l10 10M15 5L5 15";
 
+/** Ce qui part dans l'adresse : 2 caractères au moins, sinon rien (retour au mois). */
+const cherche = (valeur: string) => (valeur.trim().length >= 2 ? valeur.trim() : "");
+
 /**
  * Recherche : une loupe qui ouvre le champ (téléphone), le champ toujours là
  * (PC). Le texte part dans l'adresse (?q=…) 0,3 s après la dernière touche,
  * dès 2 caractères ; la page garde le champ (même page, autre adresse). ✕ ou
- * Échap reviennent au mois.
+ * Échap reviennent au mois. Tant que la réponse n'est pas là, un rond tourne
+ * à la place de la loupe du champ.
  */
 export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: string; mois: string }) {
-  const router = useRouter();
+  const { attente, aller } = useAttente();
   const champ = useRef<HTMLInputElement>(null);
   const loupe = useRef<HTMLButtonElement>(null);
   const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -119,10 +124,10 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
 
   function envoyer(valeur: string) {
     clearTimeout(minuterie.current);
-    const voulu = valeur.trim().length >= 2 ? valeur.trim() : "";
+    const voulu = cherche(valeur);
     if (voulu === envoye) return;
     setEnvoye(voulu);
-    router.replace(adresse(compte, mois, voulu), { scroll: false });
+    aller(adresse(compte, mois, voulu), "recherche", { remplacer: true });
   }
 
   function changer(valeur: string) {
@@ -140,6 +145,9 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
     // PC : le champ reste, le focus aussi ; téléphone : retour sur la loupe.
     (champ.current?.offsetParent ? champ.current : loupe.current)?.focus();
   }
+
+  // Pendant la pause de 0,3 s, puis jusqu'à la réponse.
+  const enRoute = cherche(texte) !== envoye || attente?.type === "recherche";
 
   return (
     <form
@@ -160,7 +168,7 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
           flushSync(() => setOuverte(true));
           champ.current?.focus();
         }}
-        className={`squircle-sm h-11 w-11 shrink-0 items-center justify-center bg-v4-carte lg:hidden ${ouverte ? "hidden" : "flex"}`}
+        className={`v4-appui squircle-sm h-11 w-11 shrink-0 items-center justify-center bg-v4-carte lg:hidden ${ouverte ? "hidden" : "flex"}`}
       >
         <Trace d={LOUPE} epaisseur={1.8} taille={18} />
       </button>
@@ -169,7 +177,7 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
           ouverte ? "flex" : "hidden"
         }`}
       >
-        <Trace d={LOUPE} epaisseur={1.8} taille={16} />
+        {enRoute ? <Tourne taille={16} /> : <Trace d={LOUPE} epaisseur={1.8} taille={16} />}
         {/* 16 px sur téléphone : en dessous, l'iPhone zoome. */}
         <input
           ref={champ}
@@ -187,7 +195,7 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
             type="button"
             onClick={fermer}
             aria-label="Fermer la recherche"
-            className="flex h-11 w-10 shrink-0 items-center justify-center text-v4-encre lg:h-9 lg:w-9"
+            className="v4-appui flex h-11 w-10 shrink-0 items-center justify-center text-v4-encre lg:h-9 lg:w-9"
           >
             <Trace d={CROIX} epaisseur={2} taille={14} />
           </button>
@@ -242,6 +250,8 @@ export function ListeOperationsV4({
   recherche?: boolean;
 }) {
   const [filtre, setFiltre] = useState<FiltreOperations>("tout");
+  // Recherche en route : l'ancienne liste s'estompe jusqu'aux résultats.
+  const estompe = useAttente().attente?.type === "recherche" ? "opacity-40" : "";
   const large = useFenetreLarge();
   const [choisie, setChoisie] = useState<Choisie | null>(() =>
     ouverte && operations.some((o) => o.id === ouverte && o.detail) ? { id: ouverte, ou: "lien" } : null,
@@ -302,7 +312,7 @@ export function ListeOperationsV4({
               type="button"
               aria-pressed={actif}
               onClick={() => setFiltre(f.id)}
-              className={`squircle-sm h-[38px] shrink-0 border-[1.5px] px-3.5 text-[13px] font-semibold transition-colors lg:px-4 lg:text-sm ${
+              className={`squircle-sm h-[38px] shrink-0 border-[1.5px] px-3.5 text-[13px] font-semibold v4-appui lg:px-4 lg:text-sm ${
                 actif
                   ? "border-transparent bg-v4-inverse text-v4-sur-inverse"
                   : f.id === "avenir"
@@ -316,159 +326,182 @@ export function ListeOperationsV4({
         })}
       </div>
 
-      {visibles.length === 0 ? (
-        <p className="v4-monte v4-carte text-[15px] text-v4-discret" style={rang(2)}>
-          {vide}
-        </p>
-      ) : (
-        <>
-          {/* Téléphone et fenêtre moyenne : par jour, « À venir » en tête. */}
-          <div className="v4-monte flex flex-col lg:hidden" style={rang(2)}>
-            {parJour(visibles, today, recherche).map((g) => (
-              <section key={g.cle} aria-labelledby={`jour-${g.cle}`}>
-                <div className="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-v4-discret">
-                  <h2 id={`jour-${g.cle}`} className="v4-etiquette">
-                    {g.titre}
-                  </h2>
-                  {g.total !== 0 && (
-                    <span className="font-[family-name:var(--font-geist-mono)] text-[11px] tracking-[0.06em] tabular-nums">
-                      {texteMontant(g.total)}
-                    </span>
-                  )}
-                </div>
-                <ul className="flex flex-col gap-1.5">
-                  {g.operations.map((o) => {
-                    const Ligne = o.detail ? "button" : "div";
-                    return (
-                    <li key={o.id}>
-                      <Ligne
-                      {...(o.detail && { type: "button" as const, onClick: () => ouvrir(o, false) })}
-                      className={`squircle-sm flex min-h-[58px] w-full items-center gap-3 border-[1.5px] py-2 pr-3.5 pl-2.5 text-left ${
-                        o.aVenir ? "border-dashed border-v4-trait" : "border-transparent bg-v4-carte"
-                      }`}
-                    >
-                      <span
-                        className={`squircle-sm flex h-10 w-10 shrink-0 items-center justify-center ${
-                          o.aVenir ? "text-v4-discret" : "bg-v4-tuile"
+      {/* Autre mois ou autre compte en route : le squelette, les filtres restent. */}
+      <SiAttente squelette={<SqueletteListeV4 />}>
+        {visibles.length === 0 ? (
+          <p className={`v4-monte v4-carte text-[15px] text-v4-discret transition-opacity ${estompe}`} style={rang(2)}>
+            {vide}
+          </p>
+        ) : (
+          <>
+            {/* Téléphone et fenêtre moyenne : par jour, « À venir » en tête. */}
+            <div className={`v4-monte flex flex-col transition-opacity lg:hidden ${estompe}`} style={rang(2)}>
+              {parJour(visibles, today, recherche).map((g) => (
+                <section key={g.cle} aria-labelledby={`jour-${g.cle}`}>
+                  <div className="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-v4-discret">
+                    <h2 id={`jour-${g.cle}`} className="v4-etiquette">
+                      {g.titre}
+                    </h2>
+                    {g.total !== 0 && (
+                      <span className="font-[family-name:var(--font-geist-mono)] text-[11px] tracking-[0.06em] tabular-nums">
+                        {texteMontant(g.total)}
+                      </span>
+                    )}
+                  </div>
+                  <ul className="flex flex-col gap-1.5">
+                    {g.operations.map((o) => {
+                      const Ligne = o.detail ? "button" : "div";
+                      return (
+                      <li key={o.id}>
+                        <Ligne
+                        {...(o.detail && { type: "button" as const, onClick: () => ouvrir(o, false) })}
+                        className={`squircle-sm flex min-h-[58px] w-full items-center gap-3 border-[1.5px] py-2 pr-3.5 pl-2.5 text-left ${
+                          o.aVenir ? "border-dashed border-v4-trait" : "border-transparent bg-v4-carte"
                         }`}
                       >
-                        <Trace d={ICONES_OPERATION[o.icone]} taille={19} />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                        <span className={`truncate text-[15px] font-semibold ${o.aVenir ? "text-v4-discret" : ""}`}>
-                          {o.libelle}
-                        </span>
-                        <span className="v4-etiquette truncate text-[10px] tracking-[0.1em] text-v4-discret">{o.meta}</span>
-                      </span>
-                      <Montant op={o} className="text-[19px]" />
-                      </Ligne>
-                    </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-
-          {/* PC : le tableau, et le panneau du détail à sa droite. */}
-          <div className="v4-monte hidden items-start gap-4 lg:flex" style={rang(2)}>
-          <div className="squircle min-w-0 flex-1 bg-v4-carte px-[18px] pt-2 pb-2.5">
-            <table className="w-full table-fixed border-separate border-spacing-y-1 text-left">
-              <thead className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">
-                <tr>
-                  <th scope="col" className="w-[90px] px-1.5 py-2.5 font-normal">
-                    Date
-                  </th>
-                  <th scope="col" className="px-1.5 py-2.5 font-normal">
-                    Libellé
-                  </th>
-                  <th scope="col" className="w-[20%] px-1.5 py-2.5 font-normal">
-                    Catégorie
-                  </th>
-                  <th scope="col" className="w-[17%] px-1.5 py-2.5 font-normal">
-                    Source
-                  </th>
-                  <th scope="col" className="w-[120px] px-1.5 py-2.5 text-right font-normal">
-                    Montant
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibles.map((o) => (
-                  <tr
-                    key={o.id}
-                    onClick={() => ouvrir(o, true)}
-                    className={`[&>td]:h-[52px] [&>td]:truncate [&>td]:px-1.5 ${o.detail ? "cursor-pointer" : ""} ${
-                      opPanneau?.id === o.id
-                        ? "[&>td]:bg-v4-tuile [&>td:first-child]:rounded-l-2xl [&>td:last-child]:rounded-r-2xl"
-                        : ""
-                    } ${
-                      o.aVenir
-                        ? "text-v4-discret [&>td]:border-y-[1.5px] [&>td]:border-dashed [&>td]:border-v4-trait [&>td:first-child]:rounded-l-2xl [&>td:first-child]:border-l-[1.5px] [&>td:last-child]:rounded-r-2xl [&>td:last-child]:border-r-[1.5px]"
-                        : ""
-                    }`}
-                  >
-                    <td className="font-[family-name:var(--font-geist-mono)] text-xs">
-                      {dateCourte(o.date)}
-                      {recherche && o.date.slice(0, 4) !== today.slice(0, 4) && `.${o.date.slice(2, 4)}`}
-                    </td>
-                    <td className="text-[15px] font-semibold">
-                      {/* Le libellé est le bouton (clavier, lecteur d'écran) ; un clic n'importe où sur la ligne suffit. */}
-                      {o.detail ? (
-                        <button
-                          type="button"
-                          aria-pressed={opPanneau?.id === o.id}
-                          className="max-w-full truncate text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-v4-accent"
+                        <span
+                          className={`squircle-sm flex h-10 w-10 shrink-0 items-center justify-center ${
+                            o.aVenir ? "text-v4-discret" : "bg-v4-tuile"
+                          }`}
                         >
-                          {o.libelle}
-                        </button>
-                      ) : (
-                        o.libelle
-                      )}
-                    </td>
-                    <td className="text-sm text-v4-discret">{o.categorie ?? (o.type === "savings" ? "Virement" : "—")}</td>
-                    <td className="v4-etiquette text-[11px] tracking-[0.08em] text-v4-discret">{o.source}</td>
-                    <td className="text-right">
-                      <Montant op={o} className="text-[19px]" />
-                    </td>
+                          <Trace d={ICONES_OPERATION[o.icone]} taille={19} />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                          <span className={`truncate text-[15px] font-semibold ${o.aVenir ? "text-v4-discret" : ""}`}>
+                            {o.libelle}
+                          </span>
+                          <span className="v4-etiquette truncate text-[10px] tracking-[0.1em] text-v4-discret">{o.meta}</span>
+                        </span>
+                        <Montant op={o} className="text-[19px]" />
+                        </Ligne>
+                      </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+
+            {/* PC : le tableau, et le panneau du détail à sa droite. */}
+            <div className={`v4-monte hidden items-start gap-4 transition-opacity lg:flex ${estompe}`} style={rang(2)}>
+            <div className="squircle min-w-0 flex-1 bg-v4-carte px-[18px] pt-2 pb-2.5">
+              <table className="w-full table-fixed border-separate border-spacing-y-1 text-left">
+                <thead className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">
+                  <tr>
+                    <th scope="col" className="w-[90px] px-1.5 py-2.5 font-normal">
+                      Date
+                    </th>
+                    <th scope="col" className="px-1.5 py-2.5 font-normal">
+                      Libellé
+                    </th>
+                    <th scope="col" className="w-[20%] px-1.5 py-2.5 font-normal">
+                      Catégorie
+                    </th>
+                    <th scope="col" className="w-[17%] px-1.5 py-2.5 font-normal">
+                      Source
+                    </th>
+                    <th scope="col" className="w-[120px] px-1.5 py-2.5 text-right font-normal">
+                      Montant
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {/* Collé à 24 px du haut de l'écran, il défile à l'intérieur. Sa
-              hauteur laisse aussi les 64 px du bas de la page (marges du
-              cadre) : sinon, en bas d'une liste courte, il remonterait sous le
-              haut de l'écran. Neuf à chaque opération : il repart du haut. */}
-          {opPanneau && (
-            <aside
-              key={opPanneau.id}
-              aria-label={`Opération ${opPanneau.libelle}`}
-              className="squircle sticky top-6 flex max-h-[calc(100dvh-5.5rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="v4-etiquette text-v4-discret">Détail</h2>
-                <button
-                  type="button"
-                  onClick={fermerDetail}
-                  aria-label="Fermer le détail"
-                  className="squircle-sm flex h-9 w-9 items-center justify-center bg-v4-tuile"
-                >
-                  <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
-                </button>
-              </div>
-              {detail(opPanneau, fermerDetail, true)}
-            </aside>
-          )}
-          </div>
-        </>
-      )}
+                </thead>
+                <tbody>
+                  {visibles.map((o) => (
+                    <tr
+                      key={o.id}
+                      onClick={() => ouvrir(o, true)}
+                      className={`[&>td]:h-[52px] [&>td]:truncate [&>td]:px-1.5 ${o.detail ? "cursor-pointer" : ""} ${
+                        opPanneau?.id === o.id
+                          ? "[&>td]:bg-v4-tuile [&>td:first-child]:rounded-l-2xl [&>td:last-child]:rounded-r-2xl"
+                          : ""
+                      } ${
+                        o.aVenir
+                          ? "text-v4-discret [&>td]:border-y-[1.5px] [&>td]:border-dashed [&>td]:border-v4-trait [&>td:first-child]:rounded-l-2xl [&>td:first-child]:border-l-[1.5px] [&>td:last-child]:rounded-r-2xl [&>td:last-child]:border-r-[1.5px]"
+                          : ""
+                      }`}
+                    >
+                      <td className="font-[family-name:var(--font-geist-mono)] text-xs">
+                        {dateCourte(o.date)}
+                        {recherche && o.date.slice(0, 4) !== today.slice(0, 4) && `.${o.date.slice(2, 4)}`}
+                      </td>
+                      <td className="text-[15px] font-semibold">
+                        {/* Le libellé est le bouton (clavier, lecteur d'écran) ; un clic n'importe où sur la ligne suffit. */}
+                        {o.detail ? (
+                          <button
+                            type="button"
+                            aria-pressed={opPanneau?.id === o.id}
+                            className="max-w-full truncate text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-v4-accent"
+                          >
+                            {o.libelle}
+                          </button>
+                        ) : (
+                          o.libelle
+                        )}
+                      </td>
+                      <td className="text-sm text-v4-discret">{o.categorie ?? (o.type === "savings" ? "Virement" : "—")}</td>
+                      <td className="v4-etiquette text-[11px] tracking-[0.08em] text-v4-discret">{o.source}</td>
+                      <td className="text-right">
+                        <Montant op={o} className="text-[19px]" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Collé à 24 px du haut de l'écran, il défile à l'intérieur. Sa
+                hauteur laisse aussi les 64 px du bas de la page (marges du
+                cadre) : sinon, en bas d'une liste courte, il remonterait sous le
+                haut de l'écran. Neuf à chaque opération : il repart du haut. */}
+            {opPanneau && (
+              <aside
+                key={opPanneau.id}
+                aria-label={`Opération ${opPanneau.libelle}`}
+                className="squircle sticky top-6 flex max-h-[calc(100dvh-5.5rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="v4-etiquette text-v4-discret">Détail</h2>
+                  <button
+                    type="button"
+                    onClick={fermerDetail}
+                    aria-label="Fermer le détail"
+                    className="squircle-sm flex h-9 w-9 items-center justify-center bg-v4-tuile"
+                  >
+                    <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
+                  </button>
+                </div>
+                {detail(opPanneau, fermerDetail, true)}
+              </aside>
+            )}
+            </div>
+          </>
+        )}
+      </SiAttente>
 
       {/* Téléphone, fenêtre moyenne, ou tableau sans la place du panneau. */}
       <Feuille titre={opFeuille ? NOMS_TYPE[opFeuille.type] : "Opération"} evenement={EVENEMENT_DETAIL} onFerme={fermerDetail}>
         {opFeuille && <DansLaFeuille>{(fermer) => detail(opFeuille, fermer)}</DansLaFeuille>}
       </Feuille>
     </>
+  );
+}
+
+/** La liste en squelette : écran de chargement, et attente d'un autre mois. */
+export function SqueletteListeV4() {
+  return (
+    <div className="flex flex-col gap-1.5 lg:squircle lg:bg-v4-carte lg:px-[18px] lg:py-3">
+      <Bloc className="mx-1 mt-3 mb-1 h-2.5 w-36 lg:hidden" />
+      {["w-32", "w-24", "w-40", "w-28", "w-36", "w-24"].map((largeur, i) => (
+        // Clé = rang : deux lignes ont la même largeur.
+        <div key={i} className="squircle-sm flex min-h-[58px] items-center gap-3 bg-v4-carte py-2 pr-3.5 pl-2.5 lg:min-h-[52px] lg:px-1.5">
+          <Bloc className="h-10 w-10 shrink-0 lg:hidden" />
+          <span className="flex flex-1 flex-col gap-1.5">
+            <Bloc className={`h-4 ${largeur}`} />
+            <Bloc className="h-2.5 w-20 lg:hidden" />
+          </span>
+          <Bloc className="h-5 w-16" />
+        </div>
+      ))}
+    </div>
   );
 }
 
