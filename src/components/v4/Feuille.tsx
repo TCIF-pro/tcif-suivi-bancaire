@@ -22,6 +22,7 @@ export const useFermerFeuille = () => useContext(FermerContexte);
  * ouvrent la même feuille. À l'ouverture, le focus va sur l'élément marqué
  * `data-focus-initial` s'il y en a un. Le contenu se ferme avec
  * useFermerFeuille() ; `onFerme` est appelé une fois la feuille fermée.
+ * `droite` : sur PC (1 024 px), panneau qui glisse depuis la droite.
  */
 export function Feuille({
   titre,
@@ -29,6 +30,7 @@ export function Feuille({
   classeBouton = "v4-bouton",
   evenement,
   onFerme,
+  droite = false,
   children,
 }: {
   titre: string;
@@ -37,6 +39,7 @@ export function Feuille({
   classeBouton?: string;
   evenement?: string;
   onFerme?: () => void;
+  droite?: boolean;
   children: React.ReactNode;
 }) {
   const dialogue = useRef<HTMLDialogElement>(null);
@@ -76,7 +79,7 @@ export function Feuille({
       <dialog
         ref={dialogue}
         aria-labelledby={idTitre}
-        className="v4-feuille"
+        className={droite ? "v4-feuille v4-feuille-droite" : "v4-feuille"}
         onCancel={(e) => {
           e.preventDefault();
           fermer();
@@ -89,8 +92,12 @@ export function Feuille({
         // contenu le recouvre entièrement partout ailleurs.
         onClick={(e) => e.target === e.currentTarget && fermer()}
       >
-        <div className="flex max-h-[92dvh] flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-          <span aria-hidden="true" className="h-[5px] w-[38px] shrink-0 self-center rounded-full bg-v4-trait" />
+        <div
+          className={`flex max-h-[92dvh] flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${
+            droite ? "lg:h-full lg:max-h-none lg:gap-3 lg:p-5" : ""
+          }`}
+        >
+          <span aria-hidden="true" className={`h-[5px] w-[38px] shrink-0 self-center rounded-full bg-v4-trait ${droite ? "lg:hidden" : ""}`} />
           {/* En-tête des maquettes : ✕ à gauche, titre au centre. */}
           <div className="flex items-center justify-between gap-3">
             <button

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deltaPourCompte, netPourCompte } from "./accounts/balance";
 import {
   courbeDe,
+  detailParCategorie,
   estEspeces,
   garde,
   moisAffiche,
@@ -164,6 +165,50 @@ describe("carte du mois", () => {
       operationV4({ ...ops[4], id: "b", type: "savings", amount: 20, label: "", occurred_on: TODAY, created_at: "", source: null, account_id: "livret", transfer_account_id: "perso", categorie: null }, "livret", TODAY),
     ];
     expect(totauxDuMois(livret, "savings")).toEqual({ entrees: 50, sorties: -20 });
+  });
+});
+
+describe("détail par catégorie", () => {
+  const ops = [
+    ligne({ id: "a", amount: 23.4, categorie: "Courses", label: "Carrefour", occurred_on: "2026-12-03" }),
+    ligne({ id: "b", amount: 186, categorie: "Courses", label: "Drive", occurred_on: "2026-12-11" }),
+    ligne({ id: "c", amount: 40, categorie: "Espèces", label: "Retrait" }),
+    ligne({ id: "d", amount: 9.99, label: "Sans rien" }),
+    ligne({ id: "e", type: "income", amount: 35, categorie: "Salaire" }),
+    ligne({ id: "f", type: "savings", amount: 50, transfer_account_id: "livret" }),
+    ligne({ id: "g", amount: 100, categorie: "Courses", occurred_on: "2026-12-20" }),
+    ...prelevementsAVenir([{ id: "x", name: "Box", amount: 30, frequency: "monthly", next_billing_date: "2026-12-22", jour_prelevement: null, is_savings: false, account_id: "perso", transfer_account_id: null, categorie: "Abonnements" }], "perso", TODAY),
+  ];
+
+  it("le total est égal aux « Sorties » de la carte du mois", () => {
+    const detail = detailParCategorie(ops, "2026-12-01", TODAY);
+    expect(detail.total).toBe(totauxDuMois(ops, "checking").sorties);
+    expect(detail.total).toBe(-259.39);
+    expect(detail.categories.reduce((s, c) => s + Math.round(c.montant * 100), 0) / 100).toBe(detail.total);
+  });
+
+  it("toutes les catégories, de la plus grosse à la plus petite", () => {
+    const { categories, nombre, plusGrosse } = detailParCategorie(ops, "2026-12-01", TODAY);
+    expect(categories).toEqual([
+      { nom: "Courses", montant: -209.4, nombre: 2, part: 81 },
+      { nom: "Espèces", montant: -40, nombre: 1, part: 15 },
+      { nom: "Sans catégorie", montant: -9.99, nombre: 1, part: 4 },
+    ]);
+    expect(nombre).toBe(4);
+    expect(plusGrosse).toEqual({ montant: -186, libelle: "Drive", jour: 11 });
+  });
+
+  it("par jour : jusqu'à aujourd'hui, ou tout un mois passé", () => {
+    const enCours = detailParCategorie(ops, "2026-12-01", TODAY);
+    expect(enCours.periode).toBe("Dépensé du 1er au 18 déc.");
+    expect(enCours.parJour).toBe(-14.41);
+    const passe = detailParCategorie([ligne({ amount: 60, occurred_on: "2026-11-04" })], "2026-11-01", TODAY);
+    expect(passe.periode).toBe("Dépensé du 1er au 30 nov.");
+    expect(passe.parJour).toBe(-2);
+  });
+
+  it("rien de dépensé", () => {
+    expect(detailParCategorie([], "2026-12-01", TODAY)).toMatchObject({ total: 0, nombre: 0, plusGrosse: null, categories: [] });
   });
 });
 

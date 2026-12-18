@@ -571,6 +571,42 @@ dialog.v4-feuille[data-ferme]::backdrop {
   overflow: hidden;
 }
 
+/* Panneau à droite sur PC (Feuille droite, « Détail par catégorie ») : il
+   glisse depuis la droite, l'écran derrière s'assombrit sans reculer. */
+@media (min-width: 64rem) {
+  dialog.v4-feuille-droite {
+    margin: 1rem 1rem 1rem auto;
+    width: 460px;
+    max-width: calc(100% - 2rem);
+    height: calc(100dvh - 2rem);
+    max-height: none;
+    border-radius: 32px;
+    box-shadow: 0 10px 40px rgb(0 0 0 / 0.25);
+    animation-name: v4-glisse;
+  }
+  dialog.v4-feuille-droite[data-ferme] {
+    animation-name: v4-glisse-sort;
+  }
+  [data-interface="v4"]:has(dialog.v4-feuille-droite[open]) body {
+    background: var(--color-background);
+  }
+  [data-interface="v4"]:has(dialog.v4-feuille-droite[open]:not([data-ferme])) .v4-recule {
+    transform: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+}
+@keyframes v4-glisse {
+  from {
+    transform: translateX(calc(100% + 1rem));
+  }
+}
+@keyframes v4-glisse-sort {
+  to {
+    transform: translateX(calc(100% + 1rem));
+  }
+}
+
 /* Le téléphone demande moins d'animations : tout s'affiche directement à sa
    place, sans mouvement. */
 @media (prefers-reduced-motion: reduce) {

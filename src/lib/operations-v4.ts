@@ -139,6 +139,52 @@ export function totauxDuMois(ops: OperationV4[], nature: AccountKind): { entrees
   return { entrees: entrees / 100, sorties: sorties / 100 };
 }
 
+export interface DetailCategories {
+  /** « Dépensé du 1er au 18 déc. » */
+  periode: string;
+  /** Dépensé (négatif) : les « Sorties » de la carte du mois. */
+  total: number;
+  parJour: number;
+  nombre: number;
+  plusGrosse: { montant: number; libelle: string; jour: number } | null;
+  /** De la plus grosse à la plus petite ; `part` en % du total. */
+  categories: { nom: string; montant: number; nombre: number; part: number }[];
+}
+
+/**
+ * « Détail par catégorie » d'un compte courant : les mêmes lignes que les
+ * « Sorties » de la carte du mois (totauxDuMois : passé, hors virements),
+ * toutes les catégories. Par jour : jusqu'à aujourd'hui pour le mois en
+ * cours, sur tout le mois sinon. Calcul en centimes.
+ */
+export function detailParCategorie(ops: OperationV4[], mois: string, today: string): DetailCategories {
+  const fin = mois === startOfMonthDateString(today) ? today : addDaysToDateString(addMonthsToDateString(mois, 1), -1);
+  const jours = Number(fin.slice(8));
+  const parNom = new Map<string, { centimes: number; nombre: number }>();
+  let total = 0;
+  let plusGrosse: OperationV4 | null = null;
+  for (const op of ops) {
+    const centimes = Math.round(op.montant * 100);
+    if (op.aVenir || op.type === "savings" || centimes >= 0) continue;
+    total += centimes;
+    const nom = op.categorie ?? "Sans catégorie";
+    const c = parNom.get(nom) ?? { centimes: 0, nombre: 0 };
+    parNom.set(nom, { centimes: c.centimes + centimes, nombre: c.nombre + 1 });
+    if (!plusGrosse || op.montant < plusGrosse.montant) plusGrosse = op;
+  }
+  const moisCourt = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" }).format(new Date(`${mois}T00:00:00Z`));
+  return {
+    periode: `Dépensé du 1er au ${jours} ${moisCourt}`,
+    total: total / 100,
+    parJour: Math.round(total / jours) / 100,
+    nombre: [...parNom.values()].reduce((n, c) => n + c.nombre, 0),
+    plusGrosse: plusGrosse && { montant: plusGrosse.montant, libelle: plusGrosse.libelle, jour: Number(plusGrosse.date.slice(8)) },
+    categories: [...parNom]
+      .sort((a, b) => a[1].centimes - b[1].centimes || a[0].localeCompare(b[0], "fr"))
+      .map(([nom, c]) => ({ nom, montant: c.centimes / 100, nombre: c.nombre, part: Math.round((c.centimes / total) * 100) })),
+  };
+}
+
 /**
  * Mois affiché (son 1er jour) : celui de l'adresse (« 2026-11 »), ramené entre
  * le premier mois du compte et le mois en cours. Le mois en cours sinon.
