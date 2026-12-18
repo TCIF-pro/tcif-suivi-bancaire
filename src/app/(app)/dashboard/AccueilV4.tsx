@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { comptesV4, createClient } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
@@ -91,7 +91,11 @@ const nomDuMois = (date: string) =>
 export async function AccueilV4() {
   const supabase = await createClient();
   const today = todayDateString();
-  const { comptes, tresorerie, prelevements, operations, depenses } = await chargerAccueilV4(supabase, today);
+  const { comptes, tresorerie, prelevements, operations, depenses } = await chargerAccueilV4(
+    supabase,
+    today,
+    await comptesV4(today),
+  );
   const plusGrosse = Math.max(0, ...depenses.categories.map((c) => c.montant));
 
   return (

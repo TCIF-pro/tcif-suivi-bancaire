@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { comptesV4, createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { BottomNav } from "./components/BottomNav";
 import { SideNav } from "./components/SideNav";
 import { SignOutButton } from "./components/SignOutButton";
@@ -18,7 +18,7 @@ import {
   type LigneAbonnement,
   type StatutAbonnement,
 } from "@/lib/abonnement/regles";
-import { daysBetween, jourAParis } from "@/lib/dates";
+import { daysBetween, jourAParis, todayDateString } from "@/lib/dates";
 import { formatDateLong } from "@/lib/format";
 import { TutorielBienvenue } from "./components/TutorielBienvenue";
 import { BandeauInstallation } from "./components/installation/BandeauInstallation";
@@ -106,7 +106,9 @@ export default async function AppLayout({
     // sans effet hors V4.
     <div className={`v4-recule flex min-h-full flex-1 ${v4 ? "v4-fond-points md:gap-5 md:p-6" : "bg-background"}`}>
       {v4 ? (
-        <MenuV4 deconnexion={<SignOutButton />} />
+        // Comptes du menu : lus seulement pour la V4, sans attendre (le menu
+        // les affiche dès qu'ils arrivent).
+        <MenuV4 deconnexion={<SignOutButton />} comptes={comptesV4(todayDateString())} />
       ) : (
         <SideNav
           themeToggle={<ThemeToggle theme={theme} />}

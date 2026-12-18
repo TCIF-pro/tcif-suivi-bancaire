@@ -8,7 +8,8 @@ import { formatHeure } from "./format";
 // Données de l'accueil V4 (chantier 3). Les soldes et les jours restants
 // viennent des calculs existants (runway/compte.ts), sans changement. Le
 // reste est lu sur les mêmes tables et avec les mêmes filtres que l'ancien
-// accueil : comptes visibles, rien de daté dans le futur.
+// accueil : comptes visibles, rien de daté dans le futur. En plus, l'accueil
+// laisse de côté les comptes cachés par l'œil du menu (`cache_accueil`).
 
 // ---------------------------------------------------------------------------
 // Petits calculs, testés (accueil-v4.test.ts)
@@ -126,6 +127,33 @@ const nomCategorie = (t: { categories?: unknown }) => (t.categories as { name: s
 // Lecture en base
 // ---------------------------------------------------------------------------
 
+/** Un compte non masqué dans les Réglages, avec son solde : le menu V4 et l'accueil. */
+export interface CompteV4 extends CompteBrut {
+  /** Caché par l'œil du menu : absent de l'accueil, présent partout ailleurs. */
+  cacheAccueil: boolean;
+  solde: number;
+}
+
+/** À lire via `comptesV4` (supabase/server.ts) : une seule fois par requête. */
+export async function chargerComptesV4(supabase: SupabaseClient, today: string): Promise<CompteV4[]> {
+  const { data } = await supabase
+    .from("accounts")
+    .select("id, name, kind, starting_balance, starting_balance_date, cache_accueil")
+    .eq("is_archived", false)
+    .order("created_at", { ascending: true });
+
+  const comptes = (data ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    kind: parseAccountKind(a.kind),
+    starting_balance: a.starting_balance,
+    starting_balance_date: a.starting_balance_date,
+    cacheAccueil: a.cache_accueil === true,
+  }));
+  const soldes = await Promise.all(comptes.map((c) => soldeDuCompte(supabase, c, today)));
+  return comptes.map((c, i) => ({ ...c, solde: soldes[i] }));
+}
+
 export interface DonneesAccueilV4 {
   comptes: { id: string; nom: string; nature: AccountKind; solde: number }[];
   /** Jours restants du compte principal (Perso, sinon le premier compte courant). */
@@ -145,29 +173,22 @@ export interface DonneesAccueilV4 {
   depenses: ReturnType<typeof depensesParCategorie>;
 }
 
-export async function chargerAccueilV4(supabase: SupabaseClient, today: string): Promise<DonneesAccueilV4> {
-  const { data: lignesComptes } = await supabase
-    .from("accounts")
-    .select("id, name, kind, starting_balance, starting_balance_date")
-    .eq("is_archived", false)
-    .order("created_at", { ascending: true });
-
-  const comptes: CompteBrut[] = (lignesComptes ?? []).map((a) => ({
-    id: a.id,
-    name: a.name,
-    kind: parseAccountKind(a.kind),
-    starting_balance: a.starting_balance,
-    starting_balance_date: a.starting_balance_date,
-  }));
+export async function chargerAccueilV4(
+  supabase: SupabaseClient,
+  today: string,
+  tous: CompteV4[],
+): Promise<DonneesAccueilV4> {
+  const comptes = tous.filter((c) => !c.cacheAccueil);
   const ids = comptes.map((c) => c.id);
-  const natures = new Map(comptes.map((c) => [c.id, c.kind]));
+  // Tous les comptes, cachés compris : le sens d'un virement d'épargne dépend
+  // de la nature des deux comptes, même si l'un des deux est caché.
+  const natures = new Map(tous.map((c) => [c.id, c.kind]));
   const filtre = filtreComptesVisibles(ids);
   // Les opérations d'un compte affiché, y compris les virements qui y
   // arrivent depuis un compte qui ne l'est pas.
   const filtreOperations = ids.length ? `${filtre},transfer_account_id.in.(${ids.join(",")})` : filtre;
 
-  const [soldes, { data: abonnements }, { data: transactions }, { data: depensesDuMois }] = await Promise.all([
-    Promise.all(comptes.map((c) => soldeDuCompte(supabase, c, today))),
+  const [{ data: abonnements }, { data: transactions }, { data: depensesDuMois }] = await Promise.all([
     supabase
       .from("subscriptions")
       .select("id, name, amount, next_billing_date")
@@ -197,11 +218,11 @@ export async function chargerAccueilV4(supabase: SupabaseClient, today: string):
     comptes.find((c) => c.kind === "checking" && c.name.toLowerCase() === "perso") ??
     comptes.find((c) => c.kind === "checking");
   const runway = principal
-    ? await tresorerieDuCompte(supabase, principal, today, soldes[comptes.indexOf(principal)])
+    ? await tresorerieDuCompte(supabase, principal, today, principal.solde)
     : null;
 
   return {
-    comptes: comptes.map((c, i) => ({ id: c.id, nom: c.name, nature: c.kind, solde: soldes[i] })),
+    comptes: comptes.map((c) => ({ id: c.id, nom: c.name, nature: c.kind, solde: c.solde })),
     tresorerie:
       principal && runway
         ? {

@@ -57,3 +57,24 @@ export async function marquerTutorielVu() {
   // Le layout, qui décide d'afficher le tutoriel, relit ce réglage.
   revalidatePath("/", "layout");
 }
+
+// L'œil du menu V4 : cacher un compte de l'accueil, ou l'y remontrer
+// (colonne `cache_accueil`, migration 0034). Le compte reste partout ailleurs.
+export async function cacherDeLAccueil(accountId: string, cache: boolean) {
+  if (typeof accountId !== "string" || typeof cache !== "boolean") return;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const { error } = await supabase
+    .from("accounts")
+    .update({ cache_accueil: cache })
+    .eq("id", accountId)
+    .eq("user_id", user.id);
+  if (error) console.error("[œil] compte non mis à jour", error);
+
+  // Le menu (mise en page) et l'accueil relisent les comptes.
+  revalidatePath("/", "layout");
+}

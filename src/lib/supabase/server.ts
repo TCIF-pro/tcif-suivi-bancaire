@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { chargerComptesV4 } from "@/lib/accueil-v4";
 
 // Client Supabase utilisé côté serveur (Server Components, Server Actions,
 // Route Handlers). Lit/écrit la session via les cookies de la requête Next.js.
@@ -42,3 +43,9 @@ export const utilisateurConnecte = cache(async () => {
   } = await supabase.auth.getUser();
   return user;
 });
+
+/**
+ * Comptes et soldes de la V4, lus une seule fois par affichage : le menu de
+ * gauche (mise en page) et l'accueil partagent la même réponse.
+ */
+export const comptesV4 = cache(async (today: string) => chargerComptesV4(await createClient(), today));

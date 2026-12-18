@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense, use, useOptimistic } from "react";
+import type { CompteV4 } from "@/lib/accueil-v4";
+import { montantV4 } from "@/lib/montant-v4";
+import { Bloc } from "@/components/Squelette";
+import { cacherDeLAccueil } from "../actions";
 
 // Navigation de la V4 (chantier 2, étape 4), choisie par la mise en page
 // (app)/layout.tsx pour les comptes V4 seulement. Icônes et mesures des
@@ -133,16 +138,93 @@ export function LigneDuHautV4({ deconnexion }: { deconnexion: React.ReactNode })
   );
 }
 
+const OEIL = "M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+const OEIL_BARRE =
+  "M3 3l14 14M8.2 5a8 8 0 0 1 1.8-.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.4 3M5.6 6.6C3.4 8 2 10 2 10s3 5.5 8 5.5a8 8 0 0 0 3.4-.8";
+const LIGNE_COMPTE = "flex h-12 items-center gap-2 pr-1 pl-3";
+
+/**
+ * Les comptes du menu PC, chacun avec son solde et son œil. Un compte caché
+ * reste ici, en gris, mais disparaît de l'accueil. L'œil change tout de
+ * suite au clic (useOptimistic), puis le menu et l'accueil sont relus.
+ */
+function ComptesV4({ comptes }: { comptes: Promise<CompteV4[]> }) {
+  const [liste, basculer] = useOptimistic(use(comptes), (etat, id: string) =>
+    etat.map((c) => (c.id === id ? { ...c, cacheAccueil: !c.cacheAccueil } : c)),
+  );
+
+  return (
+    <ul className="flex flex-col gap-1">
+      {liste.map((c) => {
+        const { sens, signe, chiffres } = montantV4(c.solde, { solde: true });
+        const action = c.cacheAccueil ? `Montrer ${c.name} sur l'accueil` : `Cacher ${c.name} de l'accueil`;
+        return (
+          <li key={c.id} className={`${LIGNE_COMPTE} ${c.cacheAccueil ? "text-v4-discret" : ""}`}>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.name}</span>
+            {/* Sans « € » à l'écran, comme la maquette ; rouge à découvert. */}
+            <span
+              className={`v4-chiffres text-[18px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
+                sens === "depense" && !c.cacheAccueil ? "text-v4-depense-petit" : ""
+              }`}
+            >
+              {signe}
+              {chiffres}
+              <span className="sr-only"> €</span>
+            </span>
+            <form
+              action={async () => {
+                basculer(c.id);
+                await cacherDeLAccueil(c.id, !c.cacheAccueil);
+              }}
+            >
+              <button
+                type="submit"
+                aria-label={action}
+                title={action}
+                className="squircle-sm flex h-8 w-8 items-center justify-center hover:bg-v4-carte"
+              >
+                <Icone d={c.cacheAccueil ? OEIL_BARRE : OEIL} taille={18} epaisseur={1.6} />
+              </button>
+            </form>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** PC : menu à gauche, une carte blanche comme dans les maquettes. */
-export function MenuV4({ deconnexion }: { deconnexion: React.ReactNode }) {
+export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode; comptes: Promise<CompteV4[]> }) {
   const pathname = usePathname();
 
   return (
-    <aside className="squircle sticky top-6 hidden h-[calc(100dvh-3rem)] w-60 shrink-0 flex-col gap-6 bg-v4-carte px-4 py-6 text-v4-encre md:flex lg:w-64">
+    // Défile dans sa carte si l'écran est bas (portable 13 pouces).
+    <aside className="squircle sticky top-6 hidden h-[calc(100dvh-3rem)] w-60 shrink-0 flex-col gap-6 overflow-y-auto bg-v4-carte px-4 py-6 text-v4-encre md:flex lg:w-64">
       <div className="flex flex-col gap-1 px-1.5">
         <span className="v4-chiffres text-[44px] leading-[0.9] [font-stretch:72%]">TCIF</span>
         <span className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">Suivi financier</span>
       </div>
+
+      <section aria-labelledby="menu-comptes" className="flex flex-col gap-1 rounded-[18px] bg-v4-tuile p-1.5">
+        <h2 id="menu-comptes" className="v4-etiquette px-2 pt-1.5 pb-1 text-[10px] tracking-[0.12em] text-v4-discret">
+          Comptes
+        </h2>
+        {/* Les soldes arrivent juste après le reste du menu, sans le retarder. */}
+        <Suspense
+          fallback={[0, 1, 2].map((i) => (
+            <div key={i} className={LIGNE_COMPTE}>
+              <Bloc className="h-4 w-16" />
+              <Bloc className="ml-auto h-4 w-14" />
+              <span className="w-8" />
+            </div>
+          ))}
+        >
+          <ComptesV4 comptes={comptes} />
+        </Suspense>
+        <p className="v4-etiquette px-2 pt-1.5 pb-0.5 text-[10px] leading-normal tracking-[0.12em] text-v4-discret">
+          L&apos;œil cache un compte de l&apos;accueil
+        </p>
+      </section>
 
       <nav aria-label="Navigation principale" className="flex flex-col gap-1">
         {LIENS.map(({ href, label, icone }) => {
