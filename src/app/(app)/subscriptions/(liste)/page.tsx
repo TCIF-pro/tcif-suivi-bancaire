@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { relationName } from "@/lib/supabase/relations";
 import {
   idsDesComptesVisibles,
@@ -9,8 +10,19 @@ import { todayDateString } from "@/lib/dates";
 import { formatCurrency } from "@/lib/format";
 import { ListeIndisponible } from "../../components/ListeIndisponible";
 import { SubscriptionList, type SubscriptionRow } from "../components/SubscriptionList";
+import { AbonnementsV4 } from "./AbonnementsV4";
 
-export default async function SubscriptionsPage() {
+export default async function SubscriptionsPage({
+  searchParams,
+}: {
+  // V4 seulement (AbonnementsV4.tsx) : le compte affiché.
+  searchParams: Promise<{ compte?: string }>;
+}) {
+  // Comptes V4 : la nouvelle page. Sans le marqueur, rien ne change.
+  if (voitInterfaceV4(await utilisateurConnecte())) {
+    return <AbonnementsV4 compte={(await searchParams).compte} />;
+  }
+
   const supabase = await createClient();
   const today = todayDateString();
 

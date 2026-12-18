@@ -6,15 +6,27 @@ import {
   ListeSquelette,
   TitreDePage,
 } from "@/components/Squelette";
+import { SqueletteAbonnementsV4 } from "./AbonnementsV4";
 
 // Même disposition que page.tsx : le coût mensuel par compte, puis la liste.
 //
 // Rangé dans « (liste) », invisible dans l'adresse, pour ne couvrir que la
 // liste : placé plus haut, il s'afficherait aussi pendant le chargement des
 // formulaires d'ajout et de modification.
+// Les deux squelettes sont dans la page : le CSS montre celui de l'interface
+// affichée (variante « v4: », globals.css), sans lire qui est connecté.
 export default function ChargementAbonnements() {
   return (
-    <EcranDeChargement quoi="des abonnements">
+    <>
+      <SqueletteAbonnementsV4 className="hidden v4:flex" />
+      <ChargementAncien />
+    </>
+  );
+}
+
+function ChargementAncien() {
+  return (
+    <EcranDeChargement quoi="des abonnements" className="flex flex-col gap-6 v4:hidden">
       <div className="flex items-center justify-between">
         <TitreDePage>Abonnements</TitreDePage>
         <Link
