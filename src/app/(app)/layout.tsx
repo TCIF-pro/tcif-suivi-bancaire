@@ -7,6 +7,7 @@ import { SignOutButton } from "./components/SignOutButton";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { NavIcon } from "./components/NavIcon";
 import { BarreV4, LigneDuHautV4, MenuV4 } from "./components/NavigationV4";
+import { AjoutV4 } from "./components/AjoutV4";
 import { doitChangerMotDePasse, estAdmin, estDemo, jamaisSuspendu, voitInterfaceV4 } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import {
@@ -198,7 +199,16 @@ export default async function AppLayout({
           <div className="mx-auto w-full max-w-5xl">{children}</div>
         </main>
 
-        {v4 ? <BarreV4 /> : <BottomNav />}
+        {v4 ? (
+          <>
+            <BarreV4 />
+            {/* Feuille « Ajouter une dépense », ouverte par le « + », le menu
+                et l'accueil. Mêmes comptes que le menu (lus une fois). */}
+            <AjoutV4 comptes={comptesV4(todayDateString())} />
+          </>
+        ) : (
+          <BottomNav />
+        )}
 
         {afficherTutoriel && <TutorielBienvenue />}
       </div>

@@ -7,6 +7,7 @@ import type { CompteV4 } from "@/lib/accueil-v4";
 import { montantV4 } from "@/lib/montant-v4";
 import { Bloc } from "@/components/Squelette";
 import { cacherDeLAccueil } from "../actions";
+import { ouvrirAjout } from "./AjoutV4";
 
 // Navigation de la V4 (chantier 2, étape 4), choisie par la mise en page
 // (app)/layout.tsx pour les comptes V4 seulement. Icônes et mesures des
@@ -26,10 +27,6 @@ const LIENS = [
 ] as const;
 
 type Lien = (typeof LIENS)[number];
-
-// Le « + » mène au formulaire d'ajout actuel, en attendant la feuille
-// « Ajouter une dépense » (chantier 4).
-const AJOUTER = "/transactions/new";
 
 function Icone({ d, taille = 20, epaisseur = 1.8 }: { d: string; taille?: number; epaisseur?: number }) {
   return (
@@ -98,13 +95,15 @@ export function BarreV4() {
     >
       {lien(accueil)}
       {lien(operations)}
-      <Link
-        href={AJOUTER}
+      {/* Ouvre la feuille « Ajouter une dépense » (AjoutV4). */}
+      <button
+        type="button"
+        onClick={ouvrirAjout}
         aria-label="Ajouter une opération"
         className="squircle-sm flex h-12 w-12 items-center justify-center bg-v4-accent text-v4-sur-accent"
       >
         <Icone d={PLUS} epaisseur={2.2} />
-      </Link>
+      </button>
       {lien(abonnements)}
       {lien(factures)}
     </nav>
@@ -245,10 +244,10 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
         })}
       </nav>
 
-      <Link href={AJOUTER} className="v4-bouton min-h-14">
+      <button type="button" onClick={ouvrirAjout} className="v4-bouton min-h-14">
         <Icone d={PLUS} taille={18} epaisseur={2.2} />
         Ajouter une dépense
-      </Link>
+      </button>
 
       <div className="mt-auto flex flex-col gap-1">
         <Link

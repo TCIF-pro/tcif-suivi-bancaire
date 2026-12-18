@@ -1,0 +1,313 @@
+"use client";
+
+import { Suspense, use, useRef, useState, useTransition } from "react";
+import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
+import type { CompteV4 } from "@/lib/accueil-v4";
+import { jourAffiche, libelleParDefaut, montantSaisi, saisieAffichee, taperTouche } from "@/lib/ajout-v4";
+import { todayDateString } from "@/lib/dates";
+import { montantV4 } from "@/lib/montant-v4";
+import type { TransactionType } from "@/lib/transactions/types";
+import { ajouterOperation } from "../transactions/actions";
+
+// Feuille « Ajouter une dépense » de la V4 (chantier 4, maquette « Ajout »),
+// posée une seule fois par la mise en page V4. Le « + » de la barre du bas,
+// le bouton du menu PC et celui de l'accueil l'ouvrent avec ouvrirAjout().
+// Même enregistrement que l'ancien formulaire (transactions/actions.ts), qui
+// reste celui de l'adresse /transactions/new.
+// Étape A : montant, pavé, type, comptes, date. Étape B : catégories et libellé.
+
+const EVENEMENT = "v4:ajouter";
+
+/** Ouvre la feuille d'ajout. */
+export function ouvrirAjout() {
+  window.dispatchEvent(new Event(EVENEMENT));
+}
+
+/** Bouton qui ouvre la feuille, pour les pages rendues côté serveur (accueil). */
+export function BoutonAjout(props: React.ComponentProps<"button">) {
+  return <button type="button" onClick={ouvrirAjout} {...props} />;
+}
+
+const ORDRE: TransactionType[] = ["expense", "income", "savings"];
+// Bouton du bas : texte noir sur le rouge et le vert (le blanc n'y est pas
+// assez lisible, décision de Tom), blanc sur le noir du virement.
+const TYPES: Record<
+  TransactionType,
+  { nom: string; titre: string; verbe: string; signe: string; couleur: string; bouton: string }
+> = {
+  expense: {
+    nom: "Dépense",
+    titre: "Nouvelle dépense",
+    verbe: "Ajouter la dépense",
+    signe: "−",
+    couleur: "text-v4-depense",
+    bouton: "bg-v4-depense text-[#141414]",
+  },
+  income: {
+    nom: "Entrée",
+    titre: "Nouvelle entrée",
+    verbe: "Ajouter l'entrée",
+    signe: "+",
+    couleur: "text-v4-entree",
+    bouton: "bg-v4-entree text-[#141414]",
+  },
+  savings: {
+    nom: "Virement",
+    titre: "Nouveau virement",
+    verbe: "Faire le virement",
+    signe: "",
+    couleur: "text-v4-encre",
+    bouton: "bg-v4-inverse text-v4-sur-inverse",
+  },
+};
+
+const TOUCHES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "effacer"];
+
+export function AjoutV4({ comptes }: { comptes: Promise<CompteV4[]> }) {
+  const [type, setType] = useState<TransactionType>("expense");
+  // Chaque fermeture repart d'une feuille vide : le formulaire est recréé.
+  const [tour, setTour] = useState(0);
+
+  return (
+    <Feuille
+      titre={TYPES[type].titre}
+      evenement={EVENEMENT}
+      onFerme={() => {
+        setType("expense");
+        setTour((t) => t + 1);
+      }}
+    >
+      <Suspense fallback={<p className="py-16 text-center text-sm text-v4-discret">Chargement…</p>}>
+        <Formulaire key={tour} comptes={comptes} type={type} setType={setType} />
+      </Suspense>
+    </Feuille>
+  );
+}
+
+function Formulaire({
+  comptes: promesse,
+  type,
+  setType,
+}: {
+  comptes: Promise<CompteV4[]>;
+  type: TransactionType;
+  setType: (type: TransactionType) => void;
+}) {
+  const comptes = use(promesse);
+  const fermer = useFermerFeuille();
+  const [saisie, setSaisie] = useState("");
+  const [choixCompte, setChoixCompte] = useState<string | null>(null);
+  const [choixVers, setChoixVers] = useState<string | null>(null);
+  const [date, setDate] = useState<string | null>(null); // null : aujourd'hui
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [enCours, demarrer] = useTransition();
+  const montantAffiche = useRef<HTMLOutputElement>(null);
+  const appuiLong = useRef<number | undefined>(undefined);
+
+  const today = todayDateString();
+  // Par défaut : Perso, sinon le premier compte courant (comme l'ancien
+  // formulaire) ; pour un virement, vers le premier livret.
+  const compte =
+    comptes.find((c) => c.id === choixCompte) ??
+    comptes.find((c) => c.kind === "checking" && c.name.toLowerCase() === "perso") ??
+    comptes.find((c) => c.kind === "checking") ??
+    comptes[0];
+  const autres = comptes.filter((c) => c.id !== compte?.id);
+  const vers = autres.find((c) => c.id === choixVers) ?? autres.find((c) => c.kind === "savings") ?? autres[0];
+
+  const t = TYPES[type];
+  const montant = montantSaisi(saisie);
+  const pret = montant > 0 && Boolean(compte) && (type !== "savings" || Boolean(vers));
+  const affiche = saisieAffichee(saisie);
+
+  function taper(touche: string) {
+    setErreur(null);
+    setSaisie((s) => taperTouche(s, touche));
+  }
+
+  function envoyer(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!pret || enCours) return;
+    const donnees = new FormData(e.currentTarget);
+    demarrer(async () => {
+      let reponse: { erreur?: string };
+      try {
+        reponse = await ajouterOperation(donnees);
+      } catch {
+        reponse = { erreur: "Pas de connexion : l'opération n'a pas été enregistrée." };
+      }
+      if (reponse.erreur) setErreur(reponse.erreur);
+      else fermer();
+    });
+  }
+
+  // Au clavier (PC) : chiffres, virgule ou point, Effacer, et Entrée pour
+  // ajouter quand le focus est sur le montant. Les touches du pavé ne
+  // prennent pas le focus au clic : Entrée ajoute, au lieu de retaper le
+  // dernier chiffre.
+  function auClavier(e: React.KeyboardEvent<HTMLFormElement>) {
+    const cible = e.target as HTMLElement;
+    if (cible.closest("input, select, textarea")) return;
+    if (/^[0-9]$/.test(e.key)) taper(e.key);
+    else if (e.key === "," || e.key === ".") taper(",");
+    else if (e.key === "Backspace") taper("effacer");
+    else if (e.key === "Enter" && cible === montantAffiche.current) e.currentTarget.requestSubmit();
+    else return;
+    e.preventDefault();
+  }
+
+  return (
+    <form onSubmit={envoyer} onKeyDown={auClavier} className="flex flex-col gap-2">
+      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="amount" value={saisie.replace(/,$/, "")} />
+      <input type="hidden" name="occurred_on" value={date ?? today} />
+      <input type="hidden" name="account_id" value={compte?.id ?? ""} />
+      {type === "savings" && <input type="hidden" name="transfer_account_id" value={vers?.id ?? ""} />}
+      <input type="hidden" name="label" value={libelleParDefaut(type, null, vers?.name ?? null)} />
+
+      {/* Gros montant : rouge dépense, vert entrée, noir virement, gris à 0. */}
+      <output
+        ref={montantAffiche}
+        data-focus-initial
+        tabIndex={-1}
+        className={`v4-chiffres flex h-[84px] items-center justify-center whitespace-nowrap tabular-nums outline-none ${
+          montant > 0 ? t.couleur : "text-v4-discret"
+        } ${affiche.length > 9 ? "text-[44px]" : affiche.length > 6 ? "text-[56px]" : "text-[70px]"}`}
+      >
+        {montant > 0 && t.signe}
+        {affiche}
+        <span className="text-[0.48em] text-v4-discret">&nbsp;€</span>
+      </output>
+
+      <div role="group" aria-label="Type d'opération" className="squircle-sm grid grid-cols-3 gap-1 bg-v4-carte p-1">
+        {ORDRE.map((choix) => (
+          <button
+            key={choix}
+            type="button"
+            aria-pressed={type === choix}
+            onClick={() => {
+              setErreur(null);
+              setType(choix);
+            }}
+            className={`squircle-sm h-10 text-sm font-semibold ${
+              type === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
+            }`}
+          >
+            {TYPES[choix].nom}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Choix etiquette={type === "savings" ? "De" : "Compte"} valeur={`${compte?.name ?? "Aucun"} ⌄`}>
+          <select value={compte?.id ?? ""} onChange={(e) => setChoixCompte(e.target.value)}>
+            {comptes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Choix>
+        {type === "savings" && (
+          <Choix etiquette="Vers" valeur={`${vers?.name ?? "Aucun"} ⌄`}>
+            <select value={vers?.id ?? ""} onChange={(e) => setChoixVers(e.target.value)}>
+              {autres.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Choix>
+        )}
+        <Choix etiquette="Date" valeur={jourAffiche(date ?? today, today)} large={type === "savings"}>
+          <input
+            type="date"
+            required
+            value={date ?? today}
+            onChange={(e) => setDate(e.target.value || null)}
+            // Sur ordinateur, un clic n'importe où ouvre le calendrier.
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                // Navigateur sans showPicker : le champ s'ouvre comme d'habitude.
+              }
+            }}
+          />
+        </Choix>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        {TOUCHES.map((touche) => (
+          <button
+            key={touche}
+            type="button"
+            aria-label={touche === "effacer" ? "Effacer (appui long : tout effacer)" : touche === "," ? "Virgule" : undefined}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => taper(touche)}
+            onPointerDown={() => {
+              if (touche !== "effacer") return;
+              appuiLong.current = window.setTimeout(() => taper("tout"), 500);
+            }}
+            onPointerUp={() => clearTimeout(appuiLong.current)}
+            onPointerLeave={() => clearTimeout(appuiLong.current)}
+            onPointerCancel={() => clearTimeout(appuiLong.current)}
+            onContextMenu={(e) => e.preventDefault()}
+            className="squircle-sm v4-chiffres flex h-12 items-center justify-center bg-v4-carte text-[28px] font-extrabold select-none [-webkit-touch-callout:none] [font-stretch:75%] transition-transform duration-100 active:scale-[0.94] motion-reduce:transition-none"
+          >
+            {touche === "effacer" ? "⌫" : touche}
+          </button>
+        ))}
+      </div>
+
+      {erreur && (
+        <p role="alert" className="text-center text-sm font-semibold text-v4-depense-petit">
+          {erreur}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={!pret || enCours}
+        aria-busy={enCours}
+        className={`squircle flex h-[62px] shrink-0 items-center justify-between gap-3 px-6 disabled:opacity-40 ${t.bouton}`}
+      >
+        <span className="text-[17px] font-semibold">{enCours ? "Enregistrement…" : t.verbe}</span>
+        {montant > 0 && (
+          <span className="v4-chiffres text-[22px] font-extrabold whitespace-nowrap [font-stretch:75%]">
+            {t.signe}
+            {montantV4(montant).chiffres}&nbsp;€
+          </span>
+        )}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Case « COMPTE Perso ⌄ » ou « DATE Aujourd'hui » : le vrai champ (liste ou
+ * date) est posé dessus, invisible, et ouvre le sélecteur du téléphone.
+ */
+function Choix({
+  etiquette,
+  valeur,
+  large = false,
+  children,
+}: {
+  etiquette: string;
+  valeur: string;
+  large?: boolean;
+  children: React.ReactElement;
+}) {
+  return (
+    <label
+      className={`squircle-sm relative flex h-12 min-w-0 items-center justify-between gap-2 bg-v4-carte px-3.5 outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent ${
+        large ? "col-span-2" : ""
+      }`}
+    >
+      <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">{etiquette}</span>
+      <span className="truncate text-sm font-semibold">{valeur}</span>
+      <span className="absolute inset-0 opacity-0 [&>*]:h-full [&>*]:w-full [&>*]:cursor-pointer">{children}</span>
+    </label>
+  );
+}

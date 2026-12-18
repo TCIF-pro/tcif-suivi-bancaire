@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { lireMontant } from "@/lib/montant";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { parseTransactionType } from "@/lib/transactions/types";
+import { TRANSACTION_TYPE_LABELS, parseTransactionType } from "@/lib/transactions/types";
 
 function parseTransactionFormData(formData: FormData) {
   const categoryId = formData.get("category_id");
@@ -48,6 +48,45 @@ export async function createTransaction(formData: FormData) {
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
   redirect("/transactions");
+}
+
+// Feuille « Ajouter une dépense » de la V4 (chantier 4) : même lecture et
+// même enregistrement que createTransaction, mais sans changer de page. Elle
+// répond `{ erreur }` pour que la feuille reste ouverte avec un message si
+// l'opération n'est pas enregistrée.
+export async function ajouterOperation(formData: FormData): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const operation = parseTransactionFormData(formData);
+  if (!operation.amount || operation.amount <= 0) return { erreur: "Tape un montant." };
+  if (!operation.account_id) return { erreur: "Choisis un compte." };
+  if (
+    operation.type === "savings" &&
+    (!operation.transfer_account_id || operation.transfer_account_id === operation.account_id)
+  ) {
+    return { erreur: "Choisis deux comptes différents pour le virement." };
+  }
+
+  const { error } = await supabase.from("transactions").insert({
+    user_id: user.id,
+    source: "manual",
+    ...operation,
+    // La feuille envoie toujours un libellé (libelleParDefaut) : ceci ne sert
+    // qu'à ne jamais enregistrer un libellé vide.
+    label: operation.label.trim() || TRANSACTION_TYPE_LABELS[operation.type],
+  });
+  if (error) {
+    console.error("[ajout] opération non enregistrée", error);
+    return { erreur: "L'opération n'a pas été enregistrée. Réessaie." };
+  }
+
+  // Le menu (soldes) et toutes les pages qui montrent des opérations.
+  revalidatePath("/", "layout");
+  return {};
 }
 
 export async function updateTransaction(id: string, formData: FormData) {

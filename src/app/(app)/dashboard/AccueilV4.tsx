@@ -4,6 +4,7 @@ import { todayDateString } from "@/lib/dates";
 import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
+import { BoutonAjout } from "../components/AjoutV4";
 
 // Accueil de la V4 (chantier 3), affiché par dashboard/page.tsx aux seuls
 // comptes V4. Une seule page pour toutes les largeurs (maquettes « Accueil »
@@ -63,12 +64,12 @@ function EnTete({ titre, lien }: { titre: string; lien: string }) {
   );
 }
 
-// Le gros bouton du téléphone. Dès 768 px, celui du menu de gauche suffit.
+// Le gros bouton du téléphone, qui ouvre la feuille d'ajout. Dès 768 px,
+// celui du menu de gauche suffit.
 function BoutonAjouter({ seul, className = "", style }: { seul: boolean; className?: string; style?: React.CSSProperties }) {
   return (
-    <Link
-      href="/transactions/new"
-      className={`squircle flex min-h-[156px] flex-col justify-between bg-v4-accent p-4 text-v4-sur-accent md:hidden ${seul ? "col-span-2" : ""} ${className}`}
+    <BoutonAjout
+      className={`squircle flex min-h-[156px] flex-col justify-between bg-v4-accent p-4 text-left text-v4-sur-accent md:hidden ${seul ? "col-span-2" : ""} ${className}`}
       style={style}
     >
       <span className="squircle-sm flex h-11 w-11 items-center justify-center bg-black/10">
@@ -81,7 +82,7 @@ function BoutonAjouter({ seul, className = "", style }: { seul: boolean; classNa
         <br />
         dépense
       </span>
-    </Link>
+    </BoutonAjout>
   );
 }
 
