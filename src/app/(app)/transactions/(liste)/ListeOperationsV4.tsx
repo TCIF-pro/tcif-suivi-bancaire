@@ -149,7 +149,7 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
         envoyer(texte);
         champ.current?.blur();
       }}
-      className="flex min-w-0 flex-1 justify-end lg:flex-none"
+      className="flex min-w-0 flex-1 justify-end lg:mb-1.5 lg:flex-none"
     >
       <button
         ref={loupe}
@@ -165,11 +165,11 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
         <Trace d={LOUPE} epaisseur={1.8} taille={18} />
       </button>
       <div
-        className={`squircle-sm h-11 min-w-0 flex-1 items-center gap-2 bg-v4-carte pl-3.5 text-v4-discret has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent lg:flex lg:w-[260px] lg:flex-none ${
+        className={`squircle-sm h-11 min-w-0 flex-1 items-center gap-2 bg-v4-carte pl-3.5 text-v4-discret has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent lg:flex lg:h-9 lg:w-[220px] lg:flex-none lg:pl-3 ${
           ouverte ? "flex" : "hidden"
         }`}
       >
-        <Trace d={LOUPE} epaisseur={1.8} taille={18} />
+        <Trace d={LOUPE} epaisseur={1.8} taille={16} />
         {/* 16 px sur téléphone : en dessous, l'iPhone zoome. */}
         <input
           ref={champ}
@@ -187,7 +187,7 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
             type="button"
             onClick={fermer}
             aria-label="Fermer la recherche"
-            className="flex h-11 w-10 shrink-0 items-center justify-center text-v4-encre"
+            className="flex h-11 w-10 shrink-0 items-center justify-center text-v4-encre lg:h-9 lg:w-9"
           >
             <Trace d={CROIX} epaisseur={2} taille={14} />
           </button>
@@ -272,8 +272,8 @@ export function ListeOperationsV4({
     }
   }
 
-  const detail = (o: OperationV4, fermer: () => void) => (
-    <DetailOperationV4 key={o.id} op={o} comptes={comptes} categories={categories} today={today} onFerme={fermer} />
+  const detail = (o: OperationV4, fermer: () => void, panneau = false) => (
+    <DetailOperationV4 key={o.id} op={o} comptes={comptes} categories={categories} today={today} onFerme={fermer} panneau={panneau} />
   );
   const visibles = operations.filter((o) => garde(filtre, o));
   const vide = recherche
@@ -436,10 +436,15 @@ export function ListeOperationsV4({
               </tbody>
             </table>
           </div>
+          {/* Collé à 24 px du haut de l'écran, il défile à l'intérieur. Sa
+              hauteur laisse aussi les 64 px du bas de la page (marges du
+              cadre) : sinon, en bas d'une liste courte, il remonterait sous le
+              haut de l'écran. Neuf à chaque opération : il repart du haut. */}
           {opPanneau && (
             <aside
+              key={opPanneau.id}
               aria-label={`Opération ${opPanneau.libelle}`}
-              className="squircle sticky top-6 flex max-h-[calc(100dvh-3rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
+              className="squircle sticky top-6 flex max-h-[calc(100dvh-5.5rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
             >
               <div className="flex items-center justify-between">
                 <h2 className="v4-etiquette text-v4-discret">Détail</h2>
@@ -452,7 +457,7 @@ export function ListeOperationsV4({
                   <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
                 </button>
               </div>
-              {detail(opPanneau, fermerDetail)}
+              {detail(opPanneau, fermerDetail, true)}
             </aside>
           )}
           </div>

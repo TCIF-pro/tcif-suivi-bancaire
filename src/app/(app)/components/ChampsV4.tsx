@@ -73,10 +73,13 @@ export function ChoixCategorie({
   categories: lues,
   choisie,
   onChoisir,
+  enGrille = false,
 }: {
   categories: Categorie[];
   choisie: Categorie | null;
   onChoisir: (categorie: Categorie | null) => void;
+  /** Panneau étroit sur PC : les vignettes passent à la ligne au lieu de glisser. */
+  enGrille?: boolean;
 }) {
   // « + Nouvelle » : le champ du nom remplace la rangée le temps de le taper.
   const [nouvelle, setNouvelle] = useState(false);
@@ -94,13 +97,16 @@ export function ChoixCategorie({
 
   // La vignette choisie est dans la rangée visible : à l'ouverture (une image
   // plus tard, la feuille est alors ouverte) et en quittant « Nouvelle ».
+  // En grille, tout est déjà visible : rien ne défile.
   useEffect(() => {
-    if (nouvelle) return;
+    if (nouvelle || enGrille) return;
     const image = requestAnimationFrame(() =>
       rangee.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest" }),
     );
     return () => cancelAnimationFrame(image);
-  }, [nouvelle]);
+  }, [nouvelle, enGrille]);
+
+  const largeur = enGrille ? "min-w-0" : "w-[76px] shrink-0";
 
   function fermerNouvelle() {
     setNouvelle(false);
@@ -191,7 +197,7 @@ export function ChoixCategorie({
   }
 
   return (
-    <div ref={rangee} role="group" aria-label="Catégorie" className={RANGEE_QUI_GLISSE}>
+    <div ref={rangee} role="group" aria-label="Catégorie" className={enGrille ? "grid grid-cols-4 gap-2" : RANGEE_QUI_GLISSE}>
       {categories.map((c) => {
         const estChoisie = c.id === choisie?.id;
         return (
@@ -201,7 +207,7 @@ export function ChoixCategorie({
             aria-pressed={estChoisie}
             title={c.name}
             onClick={() => onChoisir(estChoisie ? null : c)}
-            className={`squircle-sm flex h-[72px] w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
+            className={`squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
               estChoisie ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
             }`}
           >
@@ -213,7 +219,7 @@ export function ChoixCategorie({
       <button
         type="button"
         onClick={() => setNouvelle(true)}
-        className="squircle-sm flex h-[72px] w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret"
+        className={`squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret`}
       >
         <Trace d="M10 4v12M4 10h12" epaisseur={1.8} />
         Nouvelle

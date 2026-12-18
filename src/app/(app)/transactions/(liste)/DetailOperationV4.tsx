@@ -29,12 +29,15 @@ export function DetailOperationV4({
   categories,
   today,
   onFerme,
+  panneau = false,
 }: {
   op: OperationV4;
   comptes: { id: string; nom: string }[];
   categories: { id: string; name: string }[];
   today: string;
   onFerme: () => void;
+  /** Dans le panneau PC (340 px) plutôt que la feuille. */
+  panneau?: boolean;
 }) {
   const d = op.detail!;
   const applePay = d.origine === "apple_pay";
@@ -200,7 +203,7 @@ export function DetailOperationV4({
       {!virement && (
         <div className="flex flex-col gap-1.5">
           <span className="v4-etiquette px-1 text-[10px] tracking-[0.12em] text-v4-discret">Catégorie</span>
-          <ChoixCategorie categories={categories} choisie={categorie} onChoisir={setCategorie} />
+          <ChoixCategorie categories={categories} choisie={categorie} onChoisir={setCategorie} enGrille={panneau} />
         </div>
       )}
 

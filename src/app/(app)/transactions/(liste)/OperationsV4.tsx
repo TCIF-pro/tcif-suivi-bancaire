@@ -86,8 +86,8 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
 
   return (
     <div className={PAGE}>
-      {/* Le compte ; sur PC, au-dessus du titre. */}
-      <div className="flex items-center justify-between gap-3 lg:px-1 lg:pt-1.5">
+      {/* Le compte ; sur PC, au-dessus du titre, la recherche sur sa ligne. */}
+      <div className="flex items-center justify-between gap-3 lg:items-end lg:px-1 lg:pt-1.5">
         <div className="flex min-w-0 flex-col gap-1">
           <ChoixCompteV4 comptes={donnees.comptes} compte={compte.id} mois={mois.slice(0, 7)} q={recherche?.texte} />
           <h1 className="sr-only lg:not-sr-only lg:text-[32px] lg:font-semibold lg:tracking-[-0.01em]">Opérations</h1>
@@ -158,12 +158,12 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
 export function SqueletteOperationsV4({ className = "" }: { className?: string }) {
   return (
     <EcranDeChargement quoi="des opérations" className={`${PAGE} ${className}`}>
-      <div className="flex items-center justify-between gap-3 lg:px-1 lg:pt-1.5">
+      <div className="flex items-center justify-between gap-3 lg:items-end lg:px-1 lg:pt-1.5">
         <div className="flex flex-col gap-2">
           <Bloc className="h-11 w-28 lg:h-3 lg:w-16" />
           <span className="hidden text-[32px] font-semibold tracking-[-0.01em] lg:block">Opérations</span>
         </div>
-        <Bloc className="squircle-sm h-11 w-11 lg:w-[260px]" />
+        <Bloc className="squircle-sm h-11 w-11 lg:mb-1.5 lg:h-9 lg:w-[220px]" />
       </div>
       <div className={CARTE_MOIS}>
         <div className={NAVIGATION_MOIS}>
