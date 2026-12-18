@@ -246,29 +246,19 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
    lib/auth/roles.ts) ou aux classes v4-* : sans le marqueur, rien ne change.
 
    Thème Auto sans flash : `color-scheme: light dark` laisse le navigateur
-   suivre le réglage du téléphone, `light-dark()` choisit la nuance. C'est du
-   CSS, appliqué avant le premier affichage, et qui suit le téléphone en
+   suivre le réglage de l'appareil, `light-dark()` choisit la nuance. C'est
+   du CSS, appliqué avant le premier affichage, et qui suit l'appareil en
    direct. .v4-clair / .v4-sombre forcent un thème (page d'essai).
+
+   ⚠️ Les couleurs `light-dark()` s'écrivent dans @theme inline plus bas, donc
+   directement dans chaque classe (bg-v4-carte...), jamais dans une variable
+   posée sur <html> : l'outil CSS de Tailwind les traduit pour les anciens
+   navigateurs, et une variable ainsi traduite serait figée au thème de
+   <html>, sans que .v4-clair / .v4-sombre puissent la changer.
    ========================================================= */
 
 [data-interface="v4"] {
   color-scheme: light dark;
-
-  --v4-fond: light-dark(#f6f4ef, #0b0b0b);
-  --v4-points: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07));
-  --v4-encre: light-dark(#141414, #f4f2ec);
-  --v4-discret: light-dark(#6a6862, #9a988f);
-  --v4-carte: light-dark(#ffffff, #171716);
-  --v4-tuile: light-dark(#f1efe9, #232321);
-  --v4-trait: light-dark(#d9d6ce, #33322e);
-  /* « Cartes noires » : noires en clair, claires en sombre (maquettes). */
-  --v4-inverse: light-dark(#141414, #f4f2ec);
-  --v4-sur-inverse: light-dark(#f6f4ef, #0b0b0b);
-  --v4-discret-inverse: light-dark(#a5a39b, #6a6862);
-  --v4-depense: light-dark(#e5482a, #ff6b4a);
-  --v4-entree: light-dark(#1f8a4c, #3ddc84);
-  /* --v4-accent et --v4-sur-accent : posées en style sur <html>, selon la
-     couleur de la personne (lib/accent-v4.ts). */
 }
 
 .v4-clair {
@@ -310,26 +300,31 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   }
 }
 
+/* Couleurs V4 : nuance claire, nuance sombre (maquettes). */
 @theme inline {
-  --color-v4-fond: var(--v4-fond);
-  --color-v4-encre: var(--v4-encre);
-  --color-v4-discret: var(--v4-discret);
-  --color-v4-carte: var(--v4-carte);
-  --color-v4-tuile: var(--v4-tuile);
-  --color-v4-trait: var(--v4-trait);
-  --color-v4-inverse: var(--v4-inverse);
-  --color-v4-sur-inverse: var(--v4-sur-inverse);
-  --color-v4-discret-inverse: var(--v4-discret-inverse);
-  --color-v4-depense: var(--v4-depense);
-  --color-v4-entree: var(--v4-entree);
+  --color-v4-fond: light-dark(#f6f4ef, #0b0b0b);
+  --color-v4-encre: light-dark(#141414, #f4f2ec);
+  --color-v4-discret: light-dark(#6a6862, #9a988f);
+  --color-v4-carte: light-dark(#ffffff, #171716);
+  --color-v4-tuile: light-dark(#f1efe9, #232321);
+  --color-v4-trait: light-dark(#d9d6ce, #33322e);
+  /* « Cartes noires » : noires en clair, claires en sombre. */
+  --color-v4-inverse: light-dark(#141414, #f4f2ec);
+  --color-v4-sur-inverse: light-dark(#f6f4ef, #0b0b0b);
+  --color-v4-discret-inverse: light-dark(#a5a39b, #6a6862);
+  --color-v4-depense: light-dark(#e5482a, #ff6b4a);
+  --color-v4-entree: light-dark(#1f8a4c, #3ddc84);
+  /* La couleur de la personne : posée en style sur <html> (lib/accent-v4.ts).
+     Un style posé dans la page n'est pas traduit par Tailwind : son
+     light-dark() reste celui du navigateur et suit bien chaque élément. */
   --color-v4-accent: var(--v4-accent);
   --color-v4-sur-accent: var(--v4-sur-accent);
 }
 
 /* Fond blanc cassé (noir en sombre) avec sa fine trame de points. */
 @utility v4-fond-points {
-  background-color: var(--v4-fond);
-  background-image: radial-gradient(var(--v4-points) 1px, transparent 1.2px);
+  @apply bg-v4-fond;
+  background-image: radial-gradient(light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.07)) 1px, transparent 1.2px);
   background-size: 12px 12px;
 }
 
