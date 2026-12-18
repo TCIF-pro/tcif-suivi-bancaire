@@ -23,6 +23,8 @@ export const useFermerFeuille = () => useContext(FermerContexte);
  * `data-focus-initial` s'il y en a un. Le contenu se ferme avec
  * useFermerFeuille() ; `onFerme` est appelé une fois la feuille fermée.
  * `droite` : sur PC (1 024 px), panneau qui glisse depuis la droite.
+ * Sinon, sur PC, la feuille monte jusqu'à 16 px du haut de l'écran ; sur un
+ * écran bas (820 px ou moins), la petite barre grise disparaît.
  */
 export function Feuille({
   titre,
@@ -94,10 +96,10 @@ export function Feuille({
       >
         <div
           className={`flex max-h-[92dvh] flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${
-            droite ? "lg:h-full lg:max-h-none lg:gap-3 lg:p-5" : ""
+            droite ? "lg:h-full lg:max-h-none lg:gap-3 lg:p-5" : "lg:max-h-[calc(100dvh-1rem)] lg:ecran-bas:pb-4"
           }`}
         >
-          <span aria-hidden="true" className={`h-[5px] w-[38px] shrink-0 self-center rounded-full bg-v4-trait ${droite ? "lg:hidden" : ""}`} />
+          <span aria-hidden="true" className={`h-[5px] w-[38px] shrink-0 self-center rounded-full bg-v4-trait ${droite ? "lg:hidden" : "lg:ecran-bas:hidden"}`} />
           {/* En-tête des maquettes : ✕ à gauche, titre au centre. */}
           <div className="flex items-center justify-between gap-3">
             <button

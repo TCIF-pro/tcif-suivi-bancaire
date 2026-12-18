@@ -590,6 +590,11 @@ dialog.v4-feuille[data-ferme]::backdrop {
 /* Panneau à droite sur PC (Feuille droite, « Détail par catégorie ») : il
    glisse depuis la droite, l'écran derrière s'assombrit sans reculer. */
 @media (min-width: 64rem) {
+  /* Feuille du bas sur PC : elle monte jusqu'à 16 px du haut de l'écran
+     (au lieu de 92 %), pour tenir entière sur un écran bas. */
+  dialog.v4-feuille {
+    max-height: calc(100dvh - 1rem);
+  }
   dialog.v4-feuille-droite {
     margin: 1rem 1rem 1rem auto;
     width: 460px;

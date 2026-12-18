@@ -15,7 +15,7 @@ import { todayDateString } from "@/lib/dates";
 import { montantV4 } from "@/lib/montant-v4";
 import type { TransactionType } from "@/lib/transactions/types";
 import { ajouterOperation } from "../transactions/actions";
-import { CHAMP, ChampDate, Choix, ChoixCategorie, RANGEE_QUI_GLISSE, SAISIE_TEXTE } from "./ChampsV4";
+import { CHAMP, ChampDate, Choix, ChoixCategorie, GARDE_LE_FOCUS, RANGEE_QUI_GLISSE, SAISIE_TEXTE } from "./ChampsV4";
 
 // Feuille « Ajouter une dépense » de la V4 (chantier 4, maquette « Ajout »),
 // posée une seule fois par la mise en page V4. Le « + » de la barre du bas,
@@ -24,6 +24,11 @@ import { CHAMP, ChampDate, Choix, ChoixCategorie, RANGEE_QUI_GLISSE, SAISIE_TEXT
 // reste celui de l'adresse /transactions/new.
 // Les catégories et les libellés rapides sont lus par la mise en page, avec
 // les comptes : la feuille s'ouvre sans attendre.
+// Sur PC (1 024 px), la feuille tient dans l'écran : le montant en haut, le
+// pavé et le bouton en bas, toujours visibles ; seul le milieu (type,
+// catégories, libellé, compte, date) défile si la place manque. Sur un écran
+// bas (820 px ou moins), tout se resserre. Téléphone : la feuille défile en
+// entier, comme avant.
 
 const EVENEMENT = "v4:ajouter";
 
@@ -170,9 +175,10 @@ function Formulaire({
   }
 
   // Au clavier (PC) : chiffres, virgule ou point, Effacer, et Entrée pour
-  // ajouter quand le focus est sur le montant. Les touches du pavé ne
-  // prennent pas le focus au clic : Entrée ajoute, au lieu de retaper le
-  // dernier chiffre.
+  // ajouter quand le focus est sur le montant. Les boutons de la feuille
+  // (pavé, type, catégories, libellés rapides) ne prennent pas le focus au
+  // clic : il reste sur le montant, et Entrée ajoute au lieu de rappuyer sur
+  // le dernier bouton cliqué.
   function auClavier(e: React.KeyboardEvent<HTMLFormElement>) {
     const cible = e.target as HTMLElement;
     if (cible.closest("input, select, textarea")) return;
@@ -185,7 +191,7 @@ function Formulaire({
   }
 
   return (
-    <form onSubmit={envoyer} onKeyDown={auClavier} className="flex flex-col gap-2">
+    <form onSubmit={envoyer} onKeyDown={auClavier} className="flex flex-col gap-2 lg:min-h-0 lg:ecran-bas:gap-1.5">
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="amount" value={saisie.replace(/,$/, "")} />
       <input type="hidden" name="occurred_on" value={date ?? today} />
@@ -199,103 +205,115 @@ function Formulaire({
         ref={montantAffiche}
         data-focus-initial
         tabIndex={-1}
-        className={`v4-chiffres flex h-[84px] items-center justify-center whitespace-nowrap tabular-nums outline-none ${
+        className={`v4-chiffres flex h-[84px] shrink-0 items-center justify-center whitespace-nowrap tabular-nums outline-none lg:ecran-bas:h-[60px] ${
           montant > 0 ? t.couleur : "text-v4-discret"
-        } ${affiche.length > 9 ? "text-[44px]" : affiche.length > 6 ? "text-[56px]" : "text-[70px]"}`}
+        } ${
+          affiche.length > 9
+            ? "text-[44px] lg:ecran-bas:text-[36px]"
+            : affiche.length > 6
+              ? "text-[56px] lg:ecran-bas:text-[44px]"
+              : "text-[70px] lg:ecran-bas:text-[52px]"
+        }`}
       >
         {montant > 0 && t.signe}
         {affiche}
         <span className="text-[0.48em] text-v4-discret">&nbsp;€</span>
       </output>
 
-      <div role="group" aria-label="Type d'opération" className="squircle-sm grid grid-cols-3 gap-1 bg-v4-carte p-1">
-        {ORDRE.map((choix) => (
-          <button
-            key={choix}
-            type="button"
-            aria-pressed={type === choix}
-            onClick={() => {
-              setErreur(null);
-              setType(choix);
-            }}
-            className={`squircle-sm h-10 text-sm font-semibold ${
-              type === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
-            }`}
-          >
-            {TYPES[choix].nom}
-          </button>
-        ))}
-      </div>
-
-      {/* Catégories : toutes celles de l'utilisateur, dans l'ordre des
-          Réglages ; un second appui enlève la catégorie. Pas pour un virement. */}
-      {type !== "savings" && <ChoixCategorie categories={lues} choisie={categorie} onChoisir={setChoixCategorie} />}
-
-      {/* Libellé facultatif : le texte grisé montre ce qui sera enregistré. */}
-      <label className={CHAMP}>
-        <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">
-          Libellé<span className="sr-only"> (facultatif)</span>
-        </span>
-        <input
-          value={libelle}
-          maxLength={80}
-          placeholder={defaut}
-          onChange={(e) => setLibelle(e.target.value)}
-          className={`${SAISIE_TEXTE} text-right`}
-        />
-      </label>
-
-      {libelles.length > 0 && (
-        <div role="group" aria-label="Libellés rapides" className={RANGEE_QUI_GLISSE}>
-          {libelles.map((rapide) => (
+      {/* Le milieu : sur PC, il défile seul si la feuille manque de place
+          (marges négatives : la rangée des catégories garde ses bords). */}
+      <div className="flex flex-col gap-2 lg:-mx-4 lg:-my-1 lg:min-h-0 lg:overflow-y-auto lg:px-4 lg:py-1 lg:ecran-bas:gap-1.5 lg:[&>*]:shrink-0">
+        <div role="group" aria-label="Type d'opération" className="squircle-sm grid grid-cols-3 gap-1 bg-v4-carte p-1">
+          {ORDRE.map((choix) => (
             <button
-              key={rapide.id}
+              key={choix}
               type="button"
-              onClick={() => appliquer(rapide)}
-              className="squircle-sm flex h-9 shrink-0 items-center gap-1.5 bg-v4-carte px-3 text-sm font-semibold whitespace-nowrap"
+              aria-pressed={type === choix}
+              onMouseDown={GARDE_LE_FOCUS}
+              onClick={() => {
+                setErreur(null);
+                setType(choix);
+              }}
+              className={`squircle-sm h-10 text-sm font-semibold lg:ecran-bas:h-9 ${
+                type === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
+              }`}
             >
-              <span aria-hidden="true" className={rapide.type === "income" ? "text-v4-entree-petit" : "text-v4-depense-petit"}>
-                {rapide.type === "income" ? "+" : "−"}
-              </span>
-              {rapide.label}
+              {TYPES[choix].nom}
             </button>
           ))}
         </div>
-      )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <Choix etiquette={type === "savings" ? "De" : "Compte"} valeur={`${compte?.name ?? "Aucun"} ⌄`}>
-          <select value={compte?.id ?? ""} onChange={(e) => setChoixCompte(e.target.value)}>
-            {comptes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
+        {/* Catégories : toutes celles de l'utilisateur, dans l'ordre des
+            Réglages ; un second appui enlève la catégorie. Pas pour un virement. */}
+        {type !== "savings" && <ChoixCategorie categories={lues} choisie={categorie} onChoisir={setChoixCategorie} />}
+
+        {/* Libellé facultatif : le texte grisé montre ce qui sera enregistré. */}
+        <label className={`${CHAMP} lg:ecran-bas:h-10`}>
+          <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">
+            Libellé<span className="sr-only"> (facultatif)</span>
+          </span>
+          <input
+            value={libelle}
+            maxLength={80}
+            placeholder={defaut}
+            onChange={(e) => setLibelle(e.target.value)}
+            className={`${SAISIE_TEXTE} text-right`}
+          />
+        </label>
+
+        {libelles.length > 0 && (
+          <div role="group" aria-label="Libellés rapides" className={RANGEE_QUI_GLISSE}>
+            {libelles.map((rapide) => (
+              <button
+                key={rapide.id}
+                type="button"
+                onMouseDown={GARDE_LE_FOCUS}
+                onClick={() => appliquer(rapide)}
+                className="squircle-sm flex h-9 shrink-0 lg:ecran-bas:h-8 items-center gap-1.5 bg-v4-carte px-3 text-sm font-semibold whitespace-nowrap"
+              >
+                <span aria-hidden="true" className={rapide.type === "income" ? "text-v4-entree-petit" : "text-v4-depense-petit"}>
+                  {rapide.type === "income" ? "+" : "−"}
+                </span>
+                {rapide.label}
+              </button>
             ))}
-          </select>
-        </Choix>
-        {type === "savings" && (
-          <Choix etiquette="Vers" valeur={`${vers?.name ?? "Aucun"} ⌄`}>
-            <select value={vers?.id ?? ""} onChange={(e) => setChoixVers(e.target.value)}>
-              {autres.map((c) => (
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2 lg:ecran-bas:[&>label]:h-10">
+          <Choix etiquette={type === "savings" ? "De" : "Compte"} valeur={`${compte?.name ?? "Aucun"} ⌄`}>
+            <select value={compte?.id ?? ""} onChange={(e) => setChoixCompte(e.target.value)}>
+              {comptes.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
             </select>
           </Choix>
-        )}
-        <Choix etiquette="Date" valeur={jourAffiche(date ?? today, today)} large={type === "savings"}>
-          <ChampDate valeur={date ?? today} onChange={setDate} />
-        </Choix>
+          {type === "savings" && (
+            <Choix etiquette="Vers" valeur={`${vers?.name ?? "Aucun"} ⌄`}>
+              <select value={vers?.id ?? ""} onChange={(e) => setChoixVers(e.target.value)}>
+                {autres.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Choix>
+          )}
+          <Choix etiquette="Date" valeur={jourAffiche(date ?? today, today)} large={type === "savings"}>
+            <ChampDate valeur={date ?? today} onChange={setDate} />
+          </Choix>
+        </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid shrink-0 grid-cols-3 gap-2 lg:ecran-bas:gap-1.5">
         {TOUCHES.map((touche) => (
           <button
             key={touche}
             type="button"
             aria-label={touche === "effacer" ? "Effacer (appui long : tout effacer)" : touche === "," ? "Virgule" : undefined}
-            onMouseDown={(e) => e.preventDefault()}
+            onMouseDown={GARDE_LE_FOCUS}
             onClick={() => taper(touche)}
             onPointerDown={() => {
               if (touche !== "effacer") return;
@@ -305,7 +323,7 @@ function Formulaire({
             onPointerLeave={() => clearTimeout(appuiLong.current)}
             onPointerCancel={() => clearTimeout(appuiLong.current)}
             onContextMenu={(e) => e.preventDefault()}
-            className="squircle-sm v4-chiffres flex h-12 items-center justify-center bg-v4-carte text-[28px] font-extrabold select-none [-webkit-touch-callout:none] [font-stretch:75%] transition-transform duration-100 active:scale-[0.94] motion-reduce:transition-none"
+            className="squircle-sm v4-chiffres flex h-12 items-center justify-center bg-v4-carte text-[28px] font-extrabold lg:ecran-bas:h-[38px] lg:ecran-bas:text-2xl select-none [-webkit-touch-callout:none] [font-stretch:75%] transition-transform duration-100 active:scale-[0.94] motion-reduce:transition-none"
           >
             {touche === "effacer" ? "⌫" : touche}
           </button>
@@ -313,7 +331,7 @@ function Formulaire({
       </div>
 
       {erreur && (
-        <p role="alert" className="text-center text-sm font-semibold text-v4-depense-petit">
+        <p role="alert" className="shrink-0 text-center text-sm font-semibold text-v4-depense-petit">
           {erreur}
         </p>
       )}
@@ -322,7 +340,7 @@ function Formulaire({
         type="submit"
         disabled={!pret || enCours}
         aria-busy={enCours}
-        className={`squircle flex h-[62px] shrink-0 items-center justify-between gap-3 px-6 disabled:opacity-40 ${t.bouton}`}
+        className={`squircle flex h-[62px] shrink-0 items-center lg:ecran-bas:h-[52px] justify-between gap-3 px-6 disabled:opacity-40 ${t.bouton}`}
       >
         <span className="text-[17px] font-semibold">{enCours ? "Enregistrement…" : t.verbe}</span>
         {montant > 0 && (

@@ -64,6 +64,12 @@ export function ChampDate({ valeur, onChange }: { valeur: string; onChange: (dat
 
 type Categorie = { id: string; name: string };
 
+// Vignettes moins hautes sur un PC à écran bas (feuille d'ajout, AjoutV4.tsx).
+const HAUTEUR_VIGNETTE = "h-[72px] lg:ecran-bas:h-[60px]";
+// Un clic de souris ne prend pas le focus : il reste où il était (le montant
+// de la feuille d'ajout, où Entrée ajoute). Au clavier, Tab y va toujours.
+export const GARDE_LE_FOCUS = (e: React.MouseEvent) => e.preventDefault();
+
 /**
  * Catégories en vignettes qui glissent, dans l'ordre des Réglages ; un second
  * appui enlève la catégorie. « + Nouvelle » crée la catégorie tout de suite
@@ -92,6 +98,8 @@ export function ChoixCategorie({
   const [enAttente, setEnAttente] = useState<string | null>(null);
   const [creation, demarrerCreation] = useTransition();
   const rangee = useRef<HTMLDivElement>(null);
+  // Qui avait le focus avant « + Nouvelle » : il le retrouve en quittant le champ.
+  const focusAvant = useRef<HTMLElement | null>(null);
 
   // Une catégorie créée ici apparaît tout de suite, avant que la liste relue
   // n'arrive ; celle d'une opération reste visible même masquée depuis.
@@ -112,7 +120,12 @@ export function ChoixCategorie({
 
   const largeur = enGrille ? "min-w-0" : "w-[76px] shrink-0";
 
+  function rendreFocus() {
+    if (focusAvant.current?.isConnected) focusAvant.current.focus({ preventScroll: true });
+  }
+
   function fermerNouvelle() {
+    rendreFocus();
     setNouvelle(false);
     setNom("");
     setErreur(null);
@@ -128,6 +141,7 @@ export function ChoixCategorie({
       return fermerNouvelle();
     }
     setEnAttente(propre);
+    rendreFocus();
     setNouvelle(false);
     demarrerCreation(async () => {
       let reponse: Awaited<ReturnType<typeof creerCategorie>>;
@@ -152,7 +166,7 @@ export function ChoixCategorie({
   if (nouvelle) {
     return (
       <div className="flex flex-col gap-1">
-        <div className="flex h-[72px] items-center gap-2">
+        <div className={`flex ${HAUTEUR_VIGNETTE} items-center gap-2`}>
           <label className={`${CHAMP} flex-1`}>
             <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">
               Nom<span className="sr-only"> de la nouvelle catégorie</span>
@@ -217,8 +231,9 @@ export function ChoixCategorie({
             type="button"
             aria-pressed={estChoisie}
             title={c.name}
+            onMouseDown={GARDE_LE_FOCUS}
             onClick={() => onChoisir(estChoisie ? null : c)}
-            className={`v4-appui squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
+            className={`v4-appui squircle-sm flex ${HAUTEUR_VIGNETTE} ${largeur} flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
               estChoisie ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
             }`}
           >
@@ -234,7 +249,7 @@ export function ChoixCategorie({
           aria-disabled="true"
           aria-busy="true"
           title={enAttente}
-          className={`squircle-sm flex h-[72px] ${largeur} animate-pulse cursor-default flex-col items-center justify-center gap-1.5 bg-v4-inverse px-1.5 text-xs font-semibold text-v4-sur-inverse motion-reduce:animate-none`}
+          className={`squircle-sm flex ${HAUTEUR_VIGNETTE} ${largeur} animate-pulse cursor-default flex-col items-center justify-center gap-1.5 bg-v4-inverse px-1.5 text-xs font-semibold text-v4-sur-inverse motion-reduce:animate-none`}
         >
           <Trace d={ICONES_CATEGORIE[iconeCategorie(enAttente)]} />
           <span className="w-full truncate text-center">{enAttente}</span>
@@ -242,8 +257,12 @@ export function ChoixCategorie({
       )}
       <button
         type="button"
-        onClick={() => setNouvelle(true)}
-        className={`v4-appui squircle-sm flex h-[72px] ${largeur} flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret`}
+        onMouseDown={GARDE_LE_FOCUS}
+        onClick={() => {
+          focusAvant.current = document.activeElement as HTMLElement | null;
+          setNouvelle(true);
+        }}
+        className={`v4-appui squircle-sm flex ${HAUTEUR_VIGNETTE} ${largeur} flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret`}
       >
         <Trace d="M10 4v12M4 10h12" epaisseur={1.8} />
         Nouvelle
