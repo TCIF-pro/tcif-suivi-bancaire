@@ -268,18 +268,45 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   color-scheme: dark;
 }
 
-/* Les écrans actuels suivent aussi Auto chez les comptes V4.
-   ponytail: copie du bloc .dark ci-dessus, à garder identique ; disparaît
-   avec les anciens écrans à la bascule. */
+/* ---------------------------------------------------------
+   ÉCRANS ACTUELS DANS LE CADRE V4 (chantier 2, étapes 2 et 4)
+   Les écrans pas encore refaits suivent Auto, prennent les couleurs neutres
+   de la V4 (fond, cartes, bordures, texte) et passent en Geist. Leur couleur
+   d'accentuation reste l'actuelle : leurs liens et boutons sont réglés pour
+   être lisibles avec elle.
+   À retirer à la bascule, quand plus aucun écran actuel ne reste : du début
+   de ce bloc jusqu'à « FIN DES ÉCRANS ACTUELS ».
+   --------------------------------------------------------- */
+
+[data-interface="v4"] {
+  --background: #f6f4ef;
+  --surface: #ffffff;
+  --sidebar: #ffffff;
+  --foreground: #141414;
+  --muted: #6a6862; /* 5,1:1 au pire, sur le fond */
+  --border: #e0ddd5;
+  --track: #e6e3dc;
+}
+
+/* Polices : `html` en plus pour passer devant les variables posées par
+   next/font sur la même balise. */
+html[data-interface="v4"] {
+  --font-figtree: var(--font-geist);
+  --font-bricolage: var(--font-geist);
+  --font-plex-mono: var(--font-geist-mono);
+}
+
+/* Thème sombre : copie du bloc .dark ci-dessus (garder les états et l'accent
+   identiques), couleurs neutres de la V4. */
 @media (prefers-color-scheme: dark) {
   [data-interface="v4"] {
-    --background: #10141c;
-    --surface: #171d28;
-    --sidebar: #0c1018;
-    --foreground: #e7ebf2;
-    --muted: #8d98ac;
-    --border: #232b3a;
-    --track: #212938;
+    --background: #0b0b0b;
+    --surface: #171716;
+    --sidebar: #171716;
+    --foreground: #f4f2ec;
+    --muted: #9a988f;
+    --border: #33322e;
+    --track: #232321;
 
     --expense: #f3968f;
     --income: #7fd9a6;
@@ -299,6 +326,8 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
     --on-accent: #0b1020;
   }
 }
+
+/* --- FIN DES ÉCRANS ACTUELS --- */
 
 /* Couleurs V4 : nuance claire, nuance sombre (maquettes). */
 @theme inline {

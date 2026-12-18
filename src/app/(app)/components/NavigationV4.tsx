@@ -1,0 +1,183 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+// Navigation de la V4 (chantier 2, étape 4), choisie par la mise en page
+// (app)/layout.tsx pour les comptes V4 seulement. Icônes et mesures des
+// maquettes. « Accueil » plutôt que « Tableau de bord » : la pilule du bas
+// déborderait sur un iPhone de 375 px.
+
+const LIENS = [
+  { href: "/dashboard", label: "Accueil", icone: "M3 9l7-5 7 5v8h-4v-5H7v5H3z" },
+  { href: "/transactions", label: "Opérations", icone: "M4 6h12M4 10h12M4 14h8" },
+  { href: "/subscriptions", label: "Abonnements", icone: "M15.5 7.5a6 6 0 1 0 .8 4.5M16 3v4.5h-4.5" },
+  { href: "/invoices", label: "Factures", icone: "M5 3h7l3 3v11H5zM12 3v3h3" },
+  {
+    href: "/settings",
+    label: "Réglages",
+    icone: "M3 6h8M14 6h3M3 14h3M9 14h8M12.5 4.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM7.5 12.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z",
+  },
+] as const;
+
+type Lien = (typeof LIENS)[number];
+
+// Le « + » mène au formulaire d'ajout actuel, en attendant la feuille
+// « Ajouter une dépense » (chantier 4).
+const AJOUTER = "/transactions/new";
+
+function Icone({ d, taille = 20, epaisseur = 1.8 }: { d: string; taille?: number; epaisseur?: number }) {
+  return (
+    <svg
+      width={taille}
+      height={taille}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={epaisseur}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+const PLUS = "M10 4v12M4 10h12";
+
+function estActif(pathname: string, href: string) {
+  return pathname.startsWith(href);
+}
+
+/** Téléphone : pilule flottante en bas (Accueil, Opérations, +, Abonnements, Factures). */
+export function BarreV4() {
+  const pathname = usePathname();
+  const [accueil, operations, abonnements, factures] = LIENS;
+
+  function lien({ href, label, icone }: Lien) {
+    if (estActif(pathname, href)) {
+      // Page active : pastille noire avec son nom. Mesuré en Geist : la pilule
+      // la plus large (« Abonnements ») fait 371 px, elle tient sur un iPhone
+      // de 390 px. Sous 380 px le nom est caché (le lecteur d'écran le lit).
+      return (
+        <Link
+          key={href}
+          href={href}
+          aria-current="page"
+          className="squircle-sm flex h-12 items-center gap-2 bg-v4-inverse px-3.5 text-sm font-semibold text-v4-sur-inverse"
+        >
+          <Icone d={icone} taille={18} />
+          <span className="max-[379px]:sr-only">{label}</span>
+        </Link>
+      );
+    }
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-label={label}
+        className="flex h-12 w-12 items-center justify-center text-v4-discret"
+      >
+        <Icone d={icone} />
+      </Link>
+    );
+  }
+
+  return (
+    <nav
+      aria-label="Navigation principale"
+      // Détachée du bas de l'écran, au-dessus de la barre d'accueil de l'iPhone.
+      className="squircle-sm fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-1/2 z-20 flex h-16 -translate-x-1/2 items-center gap-1 bg-v4-carte px-2 shadow-[0_10px_30px_rgb(0_0_0/0.14)] md:hidden"
+    >
+      {lien(accueil)}
+      {lien(operations)}
+      <Link
+        href={AJOUTER}
+        aria-label="Ajouter une opération"
+        className="squircle-sm flex h-12 w-12 items-center justify-center bg-v4-accent text-v4-sur-accent"
+      >
+        <Icone d={PLUS} epaisseur={2.2} />
+      </Link>
+      {lien(abonnements)}
+      {lien(factures)}
+    </nav>
+  );
+}
+
+/**
+ * Téléphone : petite ligne en haut de chaque écran (TCIF, Réglages, Se
+ * déconnecter). Elle défile avec la page : rien n'est collé en haut.
+ */
+export function LigneDuHautV4({ deconnexion }: { deconnexion: React.ReactNode }) {
+  const pathname = usePathname();
+  const reglages = LIENS[4];
+  const actif = estActif(pathname, reglages.href);
+
+  return (
+    <div className="flex items-center justify-between px-4 pt-3 md:hidden">
+      <span className="v4-chiffres text-[28px] text-v4-encre">TCIF</span>
+      <div className="flex items-center gap-1">
+        <Link
+          href={reglages.href}
+          aria-label={reglages.label}
+          aria-current={actif ? "page" : undefined}
+          className={`squircle-sm flex h-11 w-11 items-center justify-center ${actif ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"}`}
+        >
+          <Icone d={reglages.icone} />
+        </Link>
+        {deconnexion}
+      </div>
+    </div>
+  );
+}
+
+/** PC : menu à gauche, une carte blanche comme dans les maquettes. */
+export function MenuV4({ deconnexion }: { deconnexion: React.ReactNode }) {
+  const pathname = usePathname();
+
+  return (
+    <aside className="squircle sticky top-6 hidden h-[calc(100dvh-3rem)] w-60 shrink-0 flex-col gap-6 bg-v4-carte px-4 py-6 text-v4-encre md:flex lg:w-64">
+      <div className="flex flex-col gap-1 px-1.5">
+        <span className="v4-chiffres text-[44px] leading-[0.9] [font-stretch:72%]">TCIF</span>
+        <span className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">Suivi financier</span>
+      </div>
+
+      <nav aria-label="Navigation principale" className="flex flex-col gap-1">
+        {LIENS.map(({ href, label, icone }) => {
+          const actif = estActif(pathname, href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={actif ? "page" : undefined}
+              className={`squircle-sm flex h-[46px] items-center gap-3 px-3.5 text-[15px] ${
+                actif ? "bg-v4-inverse font-semibold text-v4-sur-inverse" : "font-medium hover:bg-v4-tuile"
+              }`}
+            >
+              <Icone d={icone} taille={19} />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <Link href={AJOUTER} className="v4-bouton min-h-14">
+        <Icone d={PLUS} taille={18} epaisseur={2.2} />
+        Ajouter une dépense
+      </Link>
+
+      <div className="mt-auto flex flex-col gap-1">
+        <Link
+          href="/support"
+          aria-current={estActif(pathname, "/support") ? "page" : undefined}
+          className="squircle-sm flex h-10 items-center px-3.5 text-sm font-medium text-v4-discret hover:bg-v4-tuile"
+        >
+          Contacter le support
+        </Link>
+        {deconnexion}
+      </div>
+    </aside>
+  );
+}

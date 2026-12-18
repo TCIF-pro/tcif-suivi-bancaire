@@ -6,6 +6,7 @@ import { SideNav } from "./components/SideNav";
 import { SignOutButton } from "./components/SignOutButton";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { NavIcon } from "./components/NavIcon";
+import { BarreV4, LigneDuHautV4, MenuV4 } from "./components/NavigationV4";
 import { doitChangerMotDePasse, estAdmin, estDemo, jamaisSuspendu, voitInterfaceV4 } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import {
@@ -94,39 +95,52 @@ export default async function AppLayout({
     !estDemo(user) &&
     !doitChangerMotDePasse(user);
 
+  // Nouvelle interface (V4) : même adresse, autre cadre. Les écrans pas encore
+  // refaits s'y affichent tels quels, habillés des couleurs neutres V4
+  // (globals.css). Sans le marqueur, le cadre actuel ne change pas.
+  const v4 = voitInterfaceV4(user);
+
   return (
     // Une seule mise en page pour tous les écrans, deux bascules seulement :
     // - sous 768 px (`md`) : en-tête léger en haut, barre de navigation en bas
     // - à partir de 768 px : menu latéral à gauche, plus de barre du bas
     // `v4-recule` : l'écran qui recule derrière une feuille V4 (globals.css),
     // sans effet hors V4.
-    <div className="v4-recule flex min-h-full flex-1 bg-background">
-      <SideNav
-        themeToggle={<ThemeToggle theme={theme} />}
-        signOutButton={<SignOutButton />}
-      />
+    <div className={`v4-recule flex min-h-full flex-1 ${v4 ? "v4-fond-points md:gap-5 md:p-6" : "bg-background"}`}>
+      {v4 ? (
+        <MenuV4 deconnexion={<SignOutButton />} />
+      ) : (
+        <SideNav
+          themeToggle={<ThemeToggle theme={theme} />}
+          signOutButton={<SignOutButton />}
+        />
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background px-4 py-2 md:hidden">
-          <span className="font-display text-lg font-bold tracking-tight text-foreground">
-            TCIF
-          </span>
+        {v4 ? (
+          <LigneDuHautV4 deconnexion={<SignOutButton compact />} />
+        ) : (
+          <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background px-4 py-2 md:hidden">
+            <span className="font-display text-lg font-bold tracking-tight text-foreground">
+              TCIF
+            </span>
 
-          {/* Réglages n'est pas dans la barre du bas (la place y est prise par
-              le « + ») : on l'atteint d'ici. */}
-          <div className="flex items-center gap-1">
-            <Link
-              href="/settings"
-              aria-label="Réglages"
-              title="Réglages"
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-muted"
-            >
-              <NavIcon name="settings" />
-            </Link>
-            <ThemeToggle theme={theme} />
-            <SignOutButton compact />
-          </div>
-        </header>
+            {/* Réglages n'est pas dans la barre du bas (la place y est prise par
+                le « + ») : on l'atteint d'ici. */}
+            <div className="flex items-center gap-1">
+              <Link
+                href="/settings"
+                aria-label="Réglages"
+                title="Réglages"
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-muted"
+              >
+                <NavIcon name="settings" />
+              </Link>
+              <ThemeToggle theme={theme} />
+              <SignOutButton compact />
+            </div>
+          </header>
+        )}
 
         {/* Téléphone seulement, tant que TCIF n'est pas installée. */}
         <BandeauInstallation />
@@ -180,21 +194,13 @@ export default async function AppLayout({
 
         {/* `pb-36` sur téléphone : la barre du bas est en `fixed`, sans cette
             marge le dernier élément de chaque page passerait dessous. */}
-        <main className="flex-1 px-4 pb-36 pt-5 md:px-8 md:pb-10 md:pt-8">
+        <main className={`flex-1 px-4 pt-5 md:pb-10 ${v4 ? "pb-32 md:px-2 md:pt-2" : "pb-36 md:px-8 md:pt-8"}`}>
           <div className="mx-auto w-full max-w-5xl">{children}</div>
         </main>
 
-        <BottomNav />
+        {v4 ? <BarreV4 /> : <BottomNav />}
 
         {afficherTutoriel && <TutorielBienvenue />}
-
-        {/* Témoin provisoire du marqueur interface_v4 (chantier 2, étape 1),
-            remplacé par le nouveau cadre à l'étape 4. */}
-        {voitInterfaceV4(user) && (
-          <span className="pointer-events-none fixed left-1/2 top-2 z-50 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-on-accent">
-            V4
-          </span>
-        )}
       </div>
     </div>
   );

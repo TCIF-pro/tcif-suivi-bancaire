@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { estAdmin, estDemo, estGratuitAVie, voitApplePay } from "@/lib/auth/roles";
+import { estAdmin, estDemo, estGratuitAVie, voitApplePay, voitInterfaceV4 } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import { premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
 import { jourAParis } from "@/lib/dates";
@@ -386,33 +386,37 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
           Apparence
         </h2>
 
-        <form action={updateTheme} className="mt-4 flex items-center gap-6">
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="radio"
-              name="theme"
-              value="light"
-              defaultChecked={settings?.theme !== "dark"}
-            />
-            Clair
-          </label>
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="radio"
-              name="theme"
-              value="dark"
-              defaultChecked={settings?.theme === "dark"}
-            />
-            Sombre
-          </label>
+        {/* En V4 le thème suit l'appareil (Auto) : ce choix n'y aurait aucun
+            effet. Le choix V4 arrive avec les nouveaux Réglages (chantier 8). */}
+        {!voitInterfaceV4(user) && (
+          <form action={updateTheme} className="mt-4 flex items-center gap-6">
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                type="radio"
+                name="theme"
+                value="light"
+                defaultChecked={settings?.theme !== "dark"}
+              />
+              Clair
+            </label>
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <input
+                type="radio"
+                name="theme"
+                value="dark"
+                defaultChecked={settings?.theme === "dark"}
+              />
+              Sombre
+            </label>
 
-          <button
-            type="submit"
-            className="inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 font-bold text-on-accent transition-opacity hover:opacity-90"
-          >
-            Appliquer
-          </button>
-        </form>
+            <button
+              type="submit"
+              className="inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 font-bold text-on-accent transition-opacity hover:opacity-90"
+            >
+              Appliquer
+            </button>
+          </form>
+        )}
 
         <CouleurAccent
           choixActuel={choixAccent}
