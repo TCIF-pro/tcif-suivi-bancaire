@@ -1,12 +1,13 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { dateCourte } from "./accueil-v4";
 import { daysBetween } from "./dates";
 import { lireMontant } from "./montant";
 import type { TransactionType } from "./transactions/types";
 
 // Feuille « Ajouter une dépense » de la V4 (chantier 4) : le pavé de
-// chiffres et les petits textes. Le montant tapé reste une chaîne
-// (« 1234,5 ») jusqu'à l'envoi, lue ensuite par lireMontant comme celui de
-// l'ancien formulaire.
+// chiffres, les petits textes, les icônes des catégories, les listes. Le
+// montant tapé reste une chaîne (« 1234,5 ») jusqu'à l'envoi, lue ensuite
+// par lireMontant comme celui de l'ancien formulaire.
 
 const MAX_CHIFFRES_ENTIERS = 6; // 999 999,99 € au plus
 
@@ -53,4 +54,63 @@ export function jourAffiche(date: string, today: string): string {
 export function libelleParDefaut(type: TransactionType, categorie: string | null, vers: string | null): string {
   if (type === "savings") return vers ? `Virement vers ${vers}` : "Virement";
   return categorie ?? (type === "income" ? "Entrée" : "Dépense");
+}
+
+export type IconeCategorie =
+  | "panier"
+  | "pompe"
+  | "couverts"
+  | "coeur"
+  | "ticket"
+  | "abonnement"
+  | "maison"
+  | "mallette"
+  | "personne"
+  | "autre";
+
+// Un mot du nom (sans majuscules ni accents, au singulier ou au pluriel en
+// « s ») choisit l'icône ; sinon l'icône neutre. Les catégories n'ont pas
+// d'icône en base (décision de Tom : pas de migration).
+const MOTS: [IconeCategorie, string[]][] = [
+  ["panier", ["course", "supermarche", "alimentation", "epicerie"]],
+  ["pompe", ["essence", "carburant", "voiture", "transport"]],
+  ["couverts", ["resto", "restaurant", "repas"]],
+  ["coeur", ["sante", "pharmacie", "medecin"]],
+  ["ticket", ["loisir", "sortie", "vacance"]],
+  ["abonnement", ["abonnement"]],
+  ["maison", ["logement", "loyer", "renovation", "travaux"]],
+  ["mallette", ["pro", "travail"]],
+  ["personne", ["perso"]],
+];
+
+export function iconeCategorie(nom: string): IconeCategorie {
+  const mots = nom
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+  const trouve = MOTS.find(([, cles]) => cles.some((cle) => mots.includes(cle) || mots.includes(`${cle}s`)));
+  return trouve?.[0] ?? "autre";
+}
+
+export interface DonneesAjoutV4 {
+  categories: { id: string; name: string }[];
+  libelles: { id: string; label: string; type: "expense" | "income"; categoryId: string | null }[];
+}
+
+/** Catégories (ordre des Réglages) et libellés rapides : les mêmes listes que l'ancien formulaire. */
+export async function chargerAjoutV4(supabase: SupabaseClient): Promise<DonneesAjoutV4> {
+  const [{ data: categories }, { data: libelles }] = await Promise.all([
+    supabase.from("categories").select("id, name").eq("is_archived", false).order("created_at", { ascending: true }),
+    supabase.from("quick_labels").select("id, label, type, category_id").order("position", { ascending: true }),
+  ]);
+  return {
+    categories: categories ?? [],
+    libelles: (libelles ?? []).map((l) => ({
+      id: l.id,
+      label: l.label,
+      type: l.type === "income" ? "income" : "expense",
+      categoryId: l.category_id,
+    })),
+  };
 }

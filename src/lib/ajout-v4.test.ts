@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jourAffiche, libelleParDefaut, montantSaisi, saisieAffichee, taperTouche } from "./ajout-v4";
+import { iconeCategorie, jourAffiche, libelleParDefaut, montantSaisi, saisieAffichee, taperTouche } from "./ajout-v4";
 
 const taper = (touches: string[]) => touches.reduce(taperTouche, "");
 
@@ -49,5 +49,22 @@ describe("textes de la feuille", () => {
     expect(libelleParDefaut("expense", null, null)).toBe("Dépense");
     expect(libelleParDefaut("income", null, null)).toBe("Entrée");
     expect(libelleParDefaut("savings", "Courses", "Livret A")).toBe("Virement vers Livret A");
+  });
+});
+
+describe("icône d'une catégorie, d'après son nom", () => {
+  it("un mot reconnu, sans majuscules ni accents, au pluriel aussi", () => {
+    expect(iconeCategorie("Courses")).toBe("panier");
+    expect(iconeCategorie("SANTÉ")).toBe("coeur");
+    expect(iconeCategorie("Rénovation maison")).toBe("maison");
+    expect(iconeCategorie("Restaurants")).toBe("couverts");
+    expect(iconeCategorie("Abonnements")).toBe("abonnement");
+    expect(iconeCategorie("Pro")).toBe("mallette");
+  });
+
+  it("un mot entier seulement, sinon l'icône neutre", () => {
+    expect(iconeCategorie("Produits ménagers")).toBe("autre");
+    expect(iconeCategorie("Autre")).toBe("autre");
+    expect(iconeCategorie("")).toBe("autre");
   });
 });

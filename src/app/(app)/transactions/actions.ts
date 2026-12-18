@@ -119,3 +119,46 @@ export async function deleteTransaction(id: string) {
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
 }
+
+// « + Nouvelle » de la feuille V4 : crée la catégorie tout de suite (décision
+// de Tom), avec la règle des Réglages (nom non vide, unique sans tenir compte
+// des majuscules). Un nom déjà pris renvoie la catégorie existante, sauf si
+// elle est masquée. Répond au lieu de rediriger : la feuille reste ouverte.
+export async function creerCategorie(
+  nom: string,
+): Promise<{ categorie?: { id: string; name: string }; erreur?: string }> {
+  const nomPropre = typeof nom === "string" ? nom.trim() : "";
+  if (!nomPropre) return { erreur: "Tape un nom." };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  // ilike sans joker : même nom, majuscules comprises (« % » et « _ » échappés).
+  const { data: existante } = await supabase
+    .from("categories")
+    .select("id, name, is_archived")
+    .ilike("name", nomPropre.replace(/[\\%_]/g, "\\$&"))
+    .maybeSingle();
+  if (existante) {
+    return existante.is_archived
+      ? { erreur: `« ${existante.name} » existe déjà, masquée dans les Réglages.` }
+      : { categorie: { id: existante.id, name: existante.name } };
+  }
+
+  const { data: creee, error } = await supabase
+    .from("categories")
+    .insert({ user_id: user.id, name: nomPropre })
+    .select("id, name")
+    .single();
+  if (error || !creee) {
+    console.error("[ajout] catégorie non créée", error);
+    return { erreur: "La catégorie n'a pas été créée. Réessaie." };
+  }
+
+  // La feuille, les Réglages et l'ancien formulaire relisent la liste.
+  revalidatePath("/", "layout");
+  return { categorie: creee };
+}
