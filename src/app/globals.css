@@ -248,24 +248,26 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
    que sous <html data-interface="v4"> (marqueur interface_v4, voir
    lib/auth/roles.ts) ou aux classes v4-* : sans le marqueur, rien ne change.
 
-   Thème Auto sans flash : `color-scheme: light dark` laisse le navigateur
-   suivre le réglage de l'appareil, `light-dark()` choisit la nuance. C'est
-   du CSS, appliqué avant le premier affichage, et qui suit l'appareil en
-   direct. .v4-clair / .v4-sombre forcent un thème (page d'essai).
+   Thème : Clair par défaut, même si l'appareil est en sombre (décision du
+   18/12/2026). Auto et Sombre restent prêts pour les Réglages V4 (chantier
+   8, qui posera .v4-auto ou .v4-sombre sur <html>) : `color-scheme` dit au
+   navigateur quel thème suivre, `light-dark()` choisit la nuance. C'est du
+   CSS, appliqué avant le premier affichage, donc sans flash. La page
+   d'essai montre .v4-auto et .v4-sombre.
 
    ⚠️ Les couleurs `light-dark()` s'écrivent dans @theme inline plus bas, donc
    directement dans chaque classe (bg-v4-carte...), jamais dans une variable
    posée sur <html> : l'outil CSS de Tailwind les traduit pour les anciens
    navigateurs, et une variable ainsi traduite serait figée au thème de
-   <html>, sans que .v4-clair / .v4-sombre puissent la changer.
+   <html>, sans que .v4-auto / .v4-sombre puissent la changer.
    ========================================================= */
 
 [data-interface="v4"] {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-.v4-clair {
-  color-scheme: light;
+.v4-auto {
+  color-scheme: light dark;
 }
 .v4-sombre {
   color-scheme: dark;
@@ -273,7 +275,7 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
 
 /* ---------------------------------------------------------
    ÉCRANS ACTUELS DANS LE CADRE V4 (chantier 2, étapes 2 et 4)
-   Les écrans pas encore refaits suivent Auto, prennent les couleurs neutres
+   Les écrans pas encore refaits suivent le thème V4, prennent les couleurs neutres
    de la V4 (fond, cartes, bordures, texte) et passent en Geist. Leur couleur
    d'accentuation reste l'actuelle : leurs liens et boutons sont réglés pour
    être lisibles avec elle.
@@ -299,10 +301,11 @@ html[data-interface="v4"] {
   --font-plex-mono: var(--font-geist-mono);
 }
 
-/* Thème sombre : copie du bloc .dark ci-dessus (garder les états et l'accent
-   identiques), couleurs neutres de la V4. */
+/* Thème Auto, appareil en sombre : copie du bloc .dark ci-dessus (garder les
+   états et l'accent identiques), couleurs neutres de la V4. Le thème Sombre
+   forcé (chantier 8) aura besoin des mêmes valeurs, sans la condition. */
 @media (prefers-color-scheme: dark) {
-  [data-interface="v4"] {
+  [data-interface="v4"].v4-auto {
     --background: #0b0b0b;
     --surface: #171716;
     --sidebar: #171716;

@@ -22,11 +22,12 @@ export default async function EssaiV4Page() {
       <div>
         <p className="v4-etiquette text-v4-discret">Socle V4 · page d&apos;essai</p>
         <p className="mt-1 text-sm text-v4-discret">
-          Ce fond suit le thème de ton appareil (Auto). Dessous, les deux thèmes forcés.
+          Ce fond est en Clair, le thème par défaut de la V4, même si ton appareil est en sombre.
+          Dessous, les deux thèmes gardés pour les Réglages V4 : Auto (suit l&apos;appareil) et Sombre.
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Echantillon theme="clair" />
+        <Echantillon theme="auto" />
         <Echantillon theme="sombre" />
       </div>
       <Briques />
@@ -84,10 +85,10 @@ function Briques() {
   );
 }
 
-function Echantillon({ theme }: { theme: "clair" | "sombre" }) {
+function Echantillon({ theme }: { theme: "auto" | "sombre" }) {
   return (
     <section
-      className={`${theme === "clair" ? "v4-clair" : "v4-sombre"} v4-fond-points squircle space-y-3 p-4 text-v4-encre`}
+      className={`v4-${theme} v4-fond-points squircle space-y-3 p-4 text-v4-encre`}
     >
       <p className="v4-etiquette text-v4-discret">Thème {theme}</p>
 
