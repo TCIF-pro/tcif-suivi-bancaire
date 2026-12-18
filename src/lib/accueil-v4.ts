@@ -134,6 +134,14 @@ export interface CompteV4 extends CompteBrut {
   solde: number;
 }
 
+/** Le compte principal : Perso, sinon le premier compte courant. */
+export function comptePrincipal<T extends { kind: AccountKind; name: string }>(comptes: T[]): T | undefined {
+  return (
+    comptes.find((c) => c.kind === "checking" && c.name.toLowerCase() === "perso") ??
+    comptes.find((c) => c.kind === "checking")
+  );
+}
+
 /** À lire via `comptesV4` (supabase/server.ts) : une seule fois par requête. */
 export async function chargerComptesV4(supabase: SupabaseClient, today: string): Promise<CompteV4[]> {
   const { data } = await supabase
@@ -214,9 +222,7 @@ export async function chargerAccueilV4(
       .or(filtre),
   ]);
 
-  const principal =
-    comptes.find((c) => c.kind === "checking" && c.name.toLowerCase() === "perso") ??
-    comptes.find((c) => c.kind === "checking");
+  const principal = comptePrincipal(comptes);
   const runway = principal
     ? await tresorerieDuCompte(supabase, principal, today, principal.solde)
     : null;

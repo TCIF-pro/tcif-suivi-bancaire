@@ -83,12 +83,11 @@ const MOTS: [IconeCategorie, string[]][] = [
   ["personne", ["perso"]],
 ];
 
+/** « Espèces » → « especes » : pour comparer des mots sans se soucier des accents ni des majuscules. */
+export const sansAccents = (texte: string) => texte.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 export function iconeCategorie(nom: string): IconeCategorie {
-  const mots = nom
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/);
+  const mots = sansAccents(nom).split(/[^a-z0-9]+/);
   const trouve = MOTS.find(([, cles]) => cles.some((cle) => mots.includes(cle) || mots.includes(`${cle}s`)));
   return trouve?.[0] ?? "autre";
 }

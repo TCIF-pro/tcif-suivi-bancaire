@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { todayDateString } from "@/lib/dates";
 import {
   idsDesComptesVisibles,
@@ -9,6 +10,7 @@ import { relationName } from "@/lib/supabase/relations";
 import { ListeIndisponible } from "../../components/ListeIndisponible";
 import { TransactionFilters } from "../components/TransactionFilters";
 import { TransactionList, type TransactionRow } from "../components/TransactionList";
+import { OperationsV4 } from "./OperationsV4";
 
 interface TransactionsPageProps {
   searchParams: Promise<{
@@ -18,6 +20,9 @@ interface TransactionsPageProps {
     from?: string;
     to?: string;
     sort?: string;
+    // V4 seulement (OperationsV4.tsx).
+    compte?: string;
+    mois?: string;
   }>;
 }
 
@@ -36,6 +41,12 @@ export default async function TransactionsPage({
   searchParams,
 }: TransactionsPageProps) {
   const params = await searchParams;
+
+  // Comptes V4 : la nouvelle page. Sans le marqueur, rien ne change.
+  if (voitInterfaceV4(await utilisateurConnecte())) {
+    return <OperationsV4 demande={{ compte: params.compte, mois: params.mois }} />;
+  }
+
   const supabase = await createClient();
 
   const [{ data: categories }, { data: accounts }] = await Promise.all([
