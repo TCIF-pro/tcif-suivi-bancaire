@@ -140,7 +140,7 @@ export function LigneDuHautV4({ deconnexion }: { deconnexion: React.ReactNode })
 const OEIL = "M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
 const OEIL_BARRE =
   "M3 3l14 14M8.2 5a8 8 0 0 1 1.8-.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.4 3M5.6 6.6C3.4 8 2 10 2 10s3 5.5 8 5.5a8 8 0 0 0 3.4-.8";
-const LIGNE_COMPTE = "flex h-12 items-center gap-2 pr-1 pl-3";
+const LIGNE_COMPTE = "flex h-12 items-center gap-2 pr-1 pl-3 ecran-bas:h-10";
 
 /**
  * Les comptes du menu PC, chacun avec son solde et son œil. Un compte caché
@@ -197,32 +197,38 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
   const pathname = usePathname();
 
   return (
-    // Défile dans sa carte si l'écran est bas (portable 13 pouces).
-    <aside className="squircle sticky top-6 hidden h-[calc(100dvh-3rem)] w-60 shrink-0 flex-col gap-6 overflow-y-auto bg-v4-carte px-4 py-6 text-v4-encre md:flex lg:w-64">
+    // Collé en haut, à la hauteur de l'écran. Seuls les comptes défilent :
+    // les liens, « Ajouter une dépense » et la déconnexion restent visibles.
+    // Écran bas : tout se resserre. Le menu entier ne défile qu'en dernier
+    // recours (écran vraiment minuscule).
+    <aside className="squircle sticky top-6 hidden h-[calc(100dvh-3rem)] w-60 shrink-0 flex-col gap-6 overflow-y-auto bg-v4-carte px-4 py-6 text-v4-encre md:flex lg:w-64 ecran-bas:gap-2.5 ecran-bas:py-4">
       <div className="flex flex-col gap-1 px-1.5">
-        <span className="v4-chiffres text-[44px] leading-[0.9] [font-stretch:72%]">TCIF</span>
+        <span className="v4-chiffres text-[44px] leading-[0.9] [font-stretch:72%] ecran-bas:text-[32px]">TCIF</span>
         <span className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">Suivi financier</span>
       </div>
 
-      <section aria-labelledby="menu-comptes" className="flex flex-col gap-1 rounded-[18px] bg-v4-tuile p-1.5">
+      <section aria-labelledby="menu-comptes" className="flex min-h-0 flex-col gap-1 rounded-[18px] bg-v4-tuile p-1.5">
         <h2 id="menu-comptes" className="v4-etiquette px-2 pt-1.5 pb-1 text-[10px] tracking-[0.12em] text-v4-discret">
           Comptes
         </h2>
-        {/* Les soldes arrivent juste après le reste du menu, sans le retarder. */}
-        <Suspense
-          fallback={[0, 1, 2].map((i) => (
-            <div key={i} className={LIGNE_COMPTE}>
-              <Bloc className="h-4 w-16" />
-              <Bloc className="ml-auto h-4 w-14" />
-              <span className="w-8" />
-            </div>
-          ))}
-        >
-          <ComptesV4 comptes={comptes} />
-        </Suspense>
-        <p className="v4-etiquette px-2 pt-1.5 pb-0.5 text-[10px] leading-normal tracking-[0.12em] text-v4-discret">
-          L&apos;œil cache un compte de l&apos;accueil
-        </p>
+        {/* Seule partie qui défile si l'écran est trop bas. */}
+        <div className="flex min-h-0 flex-col gap-1 overflow-y-auto">
+          {/* Les soldes arrivent juste après le reste du menu, sans le retarder. */}
+          <Suspense
+            fallback={[0, 1, 2].map((i) => (
+              <div key={i} className={LIGNE_COMPTE}>
+                <Bloc className="h-4 w-16" />
+                <Bloc className="ml-auto h-4 w-14" />
+                <span className="w-8" />
+              </div>
+            ))}
+          >
+            <ComptesV4 comptes={comptes} />
+          </Suspense>
+          <p className="v4-etiquette px-2 pt-1.5 pb-0.5 text-[10px] leading-normal tracking-[0.12em] text-v4-discret">
+            L&apos;œil cache un compte de l&apos;accueil
+          </p>
+        </div>
       </section>
 
       <nav aria-label="Navigation principale" className="flex flex-col gap-1">
@@ -233,7 +239,7 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
               key={href}
               href={href}
               aria-current={actif ? "page" : undefined}
-              className={`squircle-sm flex h-[46px] items-center gap-3 px-3.5 text-[15px] ${
+              className={`squircle-sm flex h-[46px] items-center gap-3 px-3.5 text-[15px] ecran-bas:h-9 ${
                 actif ? "bg-v4-inverse font-semibold text-v4-sur-inverse" : "font-medium hover:bg-v4-tuile"
               }`}
             >
@@ -244,16 +250,17 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
         })}
       </nav>
 
-      <button type="button" onClick={ouvrirAjout} className="v4-bouton min-h-14">
+      <button type="button" onClick={ouvrirAjout} className="v4-bouton min-h-14 ecran-bas:min-h-12">
         <Icone d={PLUS} taille={18} epaisseur={2.2} />
         Ajouter une dépense
       </button>
 
-      <div className="mt-auto flex flex-col gap-1">
+      {/* La déconnexion est partagée avec l'ancien menu : resserrée d'ici. */}
+      <div className="mt-auto flex flex-col gap-1 ecran-bas:gap-0 ecran-bas:[&_button]:h-9">
         <Link
           href="/support"
           aria-current={estActif(pathname, "/support") ? "page" : undefined}
-          className="squircle-sm flex h-10 items-center px-3.5 text-sm font-medium text-v4-discret hover:bg-v4-tuile"
+          className="squircle-sm flex h-10 items-center px-3.5 text-sm font-medium text-v4-discret hover:bg-v4-tuile ecran-bas:h-9"
         >
           Contacter le support
         </Link>

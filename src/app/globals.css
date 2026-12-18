@@ -3,6 +3,8 @@
 /* Comptes V4 (marqueur posé par app/layout.tsx) : « v4:hidden ». Sert aux
    écrans de chargement, qui ne savent pas encore qui est connecté. */
 @custom-variant v4 ([data-interface="v4"] &);
+/* Écran bas (portable de 13 pouces, fenêtre réduite) : le menu V4 se resserre. */
+@custom-variant ecran-bas (@media (max-height: 820px));
 
 /* =========================================================
    Palette « Horizon » (V2)
