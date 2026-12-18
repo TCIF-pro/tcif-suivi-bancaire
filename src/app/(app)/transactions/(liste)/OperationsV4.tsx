@@ -169,8 +169,9 @@ export function SqueletteOperationsV4({ className = "" }: { className?: string }
       </div>
       <div className="flex flex-col gap-1.5 lg:squircle lg:bg-v4-carte lg:px-[18px] lg:py-3">
         <Bloc className="mx-1 mt-3 mb-1 h-2.5 w-36 lg:hidden" />
-        {["w-32", "w-24", "w-40", "w-28", "w-36", "w-24"].map((largeur) => (
-          <div key={largeur} className="squircle-sm flex min-h-[58px] items-center gap-3 bg-v4-carte py-2 pr-3.5 pl-2.5 lg:min-h-[52px] lg:px-1.5">
+        {["w-32", "w-24", "w-40", "w-28", "w-36", "w-24"].map((largeur, i) => (
+          // Clé = rang : deux lignes ont la même largeur.
+          <div key={i} className="squircle-sm flex min-h-[58px] items-center gap-3 bg-v4-carte py-2 pr-3.5 pl-2.5 lg:min-h-[52px] lg:px-1.5">
             <Bloc className="h-10 w-10 shrink-0 lg:hidden" />
             <span className="flex flex-1 flex-col gap-1.5">
               <Bloc className={`h-4 ${largeur}`} />

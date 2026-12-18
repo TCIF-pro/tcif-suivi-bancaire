@@ -18,7 +18,7 @@ import { CHAMP, ChampDate, Choix, ChoixCategorie, SAISIE_TEXTE } from "../../com
 // - Supprimer : un second appui confirme, pendant quelques secondes.
 // Si l'enregistrement échoue, le détail reste ouvert avec un message.
 
-const CONFIRMATION_MS = 4000;
+const CONFIRMATION_MS = 6000;
 const ECLAIR = "M11 2.5L4.5 11H10l-1 6.5L15.5 9H10z";
 
 const enTexte = (montant: number) => montant.toFixed(2).replace(".", ",");
