@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { AccountKind } from "./accounts/balance";
-import { dateCourte, genreOperation, jourCourt, metaOperation, montantOperation } from "./accueil-v4";
+import {
+  dateCourte,
+  depensesParCategorie,
+  genreOperation,
+  jourCourt,
+  metaOperation,
+  montantOperation,
+} from "./accueil-v4";
 
 const natures = new Map<string, AccountKind>([
   ["perso", "checking"],
@@ -65,5 +72,34 @@ describe("ligne grise d'une opération", () => {
     expect(metaOperation({ ...base, type: "expense", source: "subscription", categorie: "Loisirs" }, today)).toBe(
       "PRÉLÈVEMENT · AUJ.",
     );
+  });
+});
+
+describe("dépensé ce mois-ci, par catégorie", () => {
+  it("additionne au centime près, de la plus grosse à la plus petite", () => {
+    const { total, categories } = depensesParCategorie([
+      { amount: "0.10", categorie: "Courses" },
+      { amount: "0.20", categorie: "Courses" },
+      { amount: 5, categorie: "Essence" },
+      { amount: "1.05", categorie: null },
+    ]);
+    expect(categories).toEqual([
+      { nom: "Essence", montant: 5 },
+      { nom: "Sans catégorie", montant: 1.05 },
+      { nom: "Courses", montant: 0.3 },
+    ]);
+    expect(total).toBe(6.35);
+  });
+
+  it("6 barres au plus, le reste et la catégorie « Autre » dans « Autres »", () => {
+    const lignes = [10, 9, 8, 7, 6, 5, 4, 3].map((montant, i) => ({ amount: montant, categorie: `C${i}` }));
+    const { total, categories } = depensesParCategorie([...lignes, { amount: 2, categorie: "Autre" }]);
+    expect(categories.map((c) => c.nom)).toEqual(["C0", "C1", "C2", "C3", "C4", "C5", "Autres"]);
+    expect(categories.at(-1)?.montant).toBe(4 + 3 + 2);
+    expect(total).toBe(54);
+  });
+
+  it("rien ce mois-ci : ni total ni barre", () => {
+    expect(depensesParCategorie([])).toEqual({ total: 0, categories: [] });
   });
 });

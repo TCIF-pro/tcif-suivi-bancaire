@@ -3,13 +3,37 @@ import { createClient } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
+import { Bloc, EcranDeChargement } from "@/components/Squelette";
 
 // Accueil de la V4 (chantier 3), affiché par dashboard/page.tsx aux seuls
-// comptes V4. Étape A : la mise en page téléphone (maquette « Accueil »).
-// Les cartes montent l'une après l'autre (--rang), les chiffres roulent ;
-// tout reste immobile si l'appareil demande moins d'animations.
+// comptes V4. Une seule page pour toutes les largeurs (maquettes « Accueil »
+// et « PC 1 ») :
+// - téléphone : soldes qui glissent, jours restants et gros bouton,
+//   prélèvements, dernières opérations ;
+// - 768 px : mêmes blocs les uns sous les autres, sans le gros bouton (le
+//   menu de gauche a le sien), plus « Dépensé en décembre » ;
+// - 1024 px : trois colonnes, comme la maquette PC.
+// Les cartes montent l'une après l'autre (--rang), les chiffres roulent, les
+// barres se remplissent ; tout reste immobile si l'appareil demande moins
+// d'animations.
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
+
+// Formes partagées avec le squelette de chargement (SqueletteAccueilV4).
+const GRILLE = "v4-texte grid-cols-2 gap-2.5 text-v4-encre lg:grid-cols-3 lg:gap-4";
+const SOLDES =
+  "col-span-full -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:scroll-px-0 md:px-0 lg:flex-wrap lg:gap-4 lg:overflow-visible [&::-webkit-scrollbar]:hidden";
+const CARTE_SOLDE =
+  "squircle flex h-[124px] w-[86%] max-w-[334px] shrink-0 snap-start flex-col justify-between bg-v4-carte px-5 py-4 lg:max-w-none lg:flex-[1_1_260px] lg:px-[22px] lg:py-5";
+const CARTE_NOIRE =
+  "squircle flex min-h-[156px] flex-col justify-between bg-v4-inverse p-4 text-v4-sur-inverse md:col-span-2 lg:col-span-1 lg:items-center lg:justify-center lg:gap-1.5 lg:px-[22px] lg:py-5 lg:text-center";
+const PRELEVEMENTS = "v4-carte col-span-2 flex flex-col gap-2 lg:gap-3 lg:px-[22px]";
+const TUILES = "grid grid-cols-3 gap-2 lg:gap-2.5";
+const TUILE = "squircle-sm flex min-w-0 flex-col gap-1 bg-v4-tuile px-2.5 pt-2.5 pb-2 lg:px-3.5 lg:py-3";
+const OPERATIONS = "v4-carte col-span-2 flex flex-col gap-1 lg:px-[22px] lg:pt-4 lg:pb-2";
+const LIGNE_OPERATION =
+  "flex items-center gap-3 py-2 lg:h-[58px] lg:gap-3.5 lg:border-t lg:border-dashed lg:border-v4-trait lg:py-0";
+const DEPENSE = "v4-carte col-span-2 hidden flex-col gap-4 md:flex lg:col-span-1 lg:px-[22px]";
 
 // Icônes des opérations (traits des maquettes).
 const ICONES: Record<GenreOperation, string> = {
@@ -39,27 +63,46 @@ function EnTete({ titre, lien }: { titre: string; lien: string }) {
   );
 }
 
+// Le gros bouton du téléphone. Dès 768 px, celui du menu de gauche suffit.
+function BoutonAjouter({ seul, className = "", style }: { seul: boolean; className?: string; style?: React.CSSProperties }) {
+  return (
+    <Link
+      href="/transactions/new"
+      className={`squircle flex min-h-[156px] flex-col justify-between bg-v4-accent p-4 text-v4-sur-accent md:hidden ${seul ? "col-span-2" : ""} ${className}`}
+      style={style}
+    >
+      <span className="squircle-sm flex h-11 w-11 items-center justify-center bg-black/10">
+        <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <path d="M10 4v12M4 10h12" />
+        </svg>
+      </span>
+      <span className="text-[19px] font-semibold leading-tight">
+        Ajouter une
+        <br />
+        dépense
+      </span>
+    </Link>
+  );
+}
+
+const nomDuMois = (date: string) =>
+  new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+
 export async function AccueilV4() {
   const supabase = await createClient();
   const today = todayDateString();
-  const { comptes, tresorerie, prelevements, operations } = await chargerAccueilV4(supabase, today);
+  const { comptes, tresorerie, prelevements, operations, depenses } = await chargerAccueilV4(supabase, today);
+  const plusGrosse = Math.max(0, ...depenses.categories.map((c) => c.montant));
 
   return (
-    <div className="v4-texte flex flex-col gap-2.5 text-v4-encre">
+    <div className={`grid ${GRILLE}`}>
       <h1 className="sr-only">Accueil</h1>
 
-      {/* 1. Soldes : une carte par compte, on glisse pour changer. */}
+      {/* 1. Soldes : une carte par compte ; on glisse sur téléphone, côte à côte sur PC. */}
       {comptes.length > 0 && (
-        <div
-          className="v4-monte -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={rang(0)}
-        >
+        <div className={`v4-monte ${SOLDES}`} style={rang(0)}>
           {comptes.map((c, i) => (
-            <section
-              key={c.id}
-              aria-label={c.nom}
-              className="squircle flex h-[124px] w-[86%] max-w-[334px] shrink-0 snap-start flex-col justify-between bg-v4-carte px-5 py-4"
-            >
+            <section key={c.id} aria-label={c.nom} className={CARTE_SOLDE}>
               <div className="flex items-center justify-between gap-3">
                 <span className="v4-etiquette truncate text-v4-discret">
                   {c.nom} · {c.nature === "savings" ? "Épargne" : "Disponible"}
@@ -68,7 +111,7 @@ export async function AccueilV4() {
                   <span
                     role="img"
                     aria-label={`Compte ${i + 1} sur ${comptes.length}, glisse pour changer`}
-                    className="flex shrink-0 items-center gap-1"
+                    className="flex shrink-0 items-center gap-1 lg:hidden"
                   >
                     {comptes.map((_, j) => (
                       <span
@@ -86,85 +129,170 @@ export async function AccueilV4() {
       )}
 
       {/* 2. Jours restants (compte principal) et le gros bouton. */}
-      <div className="v4-monte grid grid-cols-2 gap-2.5" style={rang(1)}>
-        {tresorerie && (
-          <section className="squircle flex min-h-[156px] flex-col justify-between bg-v4-inverse p-4 text-v4-sur-inverse">
-            <h2 className="v4-etiquette text-v4-discret-inverse">Jours restants</h2>
-            {tresorerie.jours === null ? (
-              <span className="v4-chiffres text-[64px]">
-                <span aria-hidden="true">∞</span>
-                <span className="sr-only">Sans limite</span>
-              </span>
-            ) : (
-              <span className="v4-chiffres inline-flex text-[64px] tabular-nums">
-                <span className="sr-only">{tresorerie.jours.toLocaleString("fr-FR")}</span>
-                <span aria-hidden="true" className="inline-flex">
-                  <ChiffresQuiRoulent texte={tresorerie.jours.toLocaleString("fr-FR")} depart={0.45} />
-                </span>
-              </span>
-            )}
-            <span className="v4-etiquette tracking-[0.1em] text-v4-discret-inverse">
-              {tresorerie.jusquau ? `Jusqu'au ${dateCourte(tresorerie.jusquau, true)}` : "Aucune dépense prévue"}
+      {tresorerie && (
+        <section className={`v4-monte ${CARTE_NOIRE}`} style={rang(1)}>
+          <h2 className="v4-etiquette text-v4-discret-inverse">
+            Jours restants<span className="hidden lg:inline"> · {tresorerie.nom}</span>
+          </h2>
+          {tresorerie.jours === null ? (
+            <span className="v4-chiffres text-[64px] lg:text-[96px] lg:leading-[0.9]">
+              <span aria-hidden="true">∞</span>
+              <span className="sr-only">Sans limite</span>
             </span>
-          </section>
-        )}
-        <Link
-          href="/transactions/new"
-          className={`squircle flex min-h-[156px] flex-col justify-between bg-v4-accent p-4 text-v4-sur-accent ${tresorerie ? "" : "col-span-2"}`}
-        >
-          <span className="squircle-sm flex h-11 w-11 items-center justify-center bg-black/10">
-            <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <path d="M10 4v12M4 10h12" />
-            </svg>
+          ) : (
+            <span className="v4-chiffres inline-flex text-[64px] tabular-nums lg:text-[96px] lg:leading-[0.9]">
+              <span className="sr-only">{tresorerie.jours.toLocaleString("fr-FR")}</span>
+              <span aria-hidden="true" className="inline-flex">
+                <ChiffresQuiRoulent texte={tresorerie.jours.toLocaleString("fr-FR")} depart={0.45} />
+              </span>
+            </span>
+          )}
+          <span className="v4-etiquette tracking-[0.1em] text-v4-discret-inverse">
+            {tresorerie.jusquau ? `Jusqu'au ${dateCourte(tresorerie.jusquau, true)}` : "Aucune dépense prévue"}
           </span>
-          <span className="text-[19px] font-semibold leading-tight">
-            Ajouter une
-            <br />
-            dépense
-          </span>
-        </Link>
-      </div>
+        </section>
+      )}
+      <BoutonAjouter seul={!tresorerie} className="v4-monte" style={rang(1)} />
 
       {/* 3. Les 3 prochains prélèvements. */}
-      <section className="v4-carte v4-monte flex flex-col gap-2" style={rang(2)}>
+      <section className={`v4-monte ${PRELEVEMENTS}`} style={rang(2)}>
         <EnTete titre="Prélèvements à venir" lien="/subscriptions" />
         {prelevements.length === 0 ? (
           <p className="text-[15px] text-v4-discret">Aucun prélèvement prévu.</p>
         ) : (
-          <div className="grid grid-cols-3 gap-2">
+          <div className={TUILES}>
             {prelevements.map((p) => (
-              <div key={p.id} className="squircle-sm flex min-w-0 flex-col gap-1 bg-v4-tuile px-2.5 pt-2.5 pb-2">
+              <div key={p.id} className={TUILE}>
                 <span className="v4-etiquette text-[10px] tracking-[0.1em] text-v4-discret">Le {dateCourte(p.date)}</span>
-                <span className="truncate text-sm font-semibold">{p.nom}</span>
-                <MontantV4 valeur={-p.montant} taille="petit" className="text-[18px]" />
+                <span className="truncate text-sm font-semibold lg:text-[15px]">{p.nom}</span>
+                <MontantV4 valeur={-p.montant} taille="petit" className="text-[18px] lg:text-[22px]" />
               </div>
             ))}
           </div>
         )}
       </section>
 
-      {/* 4. Les 5 dernières opérations. */}
-      <section className="v4-carte v4-monte flex flex-col gap-1" style={rang(3)}>
+      {/* 4. Les 5 dernières opérations ; sur PC, la catégorie a sa colonne. */}
+      <section className={`v4-monte ${OPERATIONS}`} style={rang(3)}>
         <EnTete titre="Dernières opérations" lien="/transactions" />
         {operations.length === 0 ? (
           <p className="text-[15px] text-v4-discret">Aucune opération pour l&apos;instant.</p>
         ) : (
           <ul className="flex flex-col">
             {operations.map((o) => (
-              <li key={o.id} className="flex items-center gap-3 py-2">
+              <li key={o.id} className={LIGNE_OPERATION}>
                 <span className="squircle-sm flex h-[38px] w-[38px] shrink-0 items-center justify-center bg-v4-tuile">
                   <Icone d={ICONES[o.genre]} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-[15px] font-semibold">{o.libelle}</span>
-                  <span className="v4-etiquette truncate text-[10px] tracking-[0.1em] text-v4-discret">{o.meta}</span>
+                  <span className="v4-etiquette truncate text-[10px] tracking-[0.1em] text-v4-discret lg:hidden">{o.meta}</span>
+                  <span className="v4-etiquette hidden truncate text-[10px] tracking-[0.1em] text-v4-discret lg:block">{o.metaPc}</span>
                 </span>
-                <MontantV4 valeur={o.montant} taille="petit" className="text-[19px]" />
+                <span className="hidden w-[90px] shrink-0 truncate text-[13px] text-v4-discret lg:block">{o.categorie}</span>
+                <MontantV4
+                  valeur={o.montant}
+                  taille="petit"
+                  className="text-[19px] lg:inline-block lg:min-w-[100px] lg:text-right lg:text-[20px]"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* 5. Dépensé ce mois-ci, par catégorie (dès 768 px). */}
+      <section className={`v4-monte ${DEPENSE}`} style={rang(4)}>
+        <h2 className="v4-etiquette text-v4-discret">Dépensé en {nomDuMois(today)}</h2>
+        <MontantV4 valeur={-depenses.total} className="text-[40px] leading-none" />
+        {depenses.categories.length === 0 ? (
+          <p className="text-[15px] text-v4-discret">Aucune dépense ce mois-ci.</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {depenses.categories.map((c, i) => (
+              <li key={c.nom} className="flex flex-col gap-1.5">
+                <span className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="truncate font-semibold">{c.nom}</span>
+                  <MontantV4 valeur={c.montant} taille="petit" solde className="text-[17px]" />
+                </span>
+                <span className="block h-2.5 overflow-hidden rounded-[5px] bg-v4-tuile">
+                  <span
+                    className="v4-remplit block h-full rounded-[5px] bg-v4-encre"
+                    style={{ width: `${(c.montant / plusGrosse) * 100}%`, animationDelay: `${0.5 + i * 0.12}s` }}
+                  />
+                </span>
               </li>
             ))}
           </ul>
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Squelette de l'accueil V4, pendant le chargement (dashboard/loading.tsx) :
+ * les mêmes formes que la page. Ce qu'on connaît déjà (titres, gros bouton)
+ * est affiché pour de vrai.
+ */
+export function SqueletteAccueilV4({ className = "" }: { className?: string }) {
+  return (
+    <EcranDeChargement quoi="de l'accueil" className={`${GRILLE} ${className}`}>
+      <div className={SOLDES}>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className={CARTE_SOLDE}>
+            <Bloc className="h-3 w-32" />
+            <Bloc className="h-12 w-44" />
+          </div>
+        ))}
+      </div>
+
+      <div className={CARTE_NOIRE}>
+        <span className="v4-etiquette text-v4-discret-inverse">Jours restants</span>
+        <Bloc className="h-14 w-20" />
+        <Bloc className="h-3 w-28" />
+      </div>
+      <BoutonAjouter seul={false} />
+
+      <div className={PRELEVEMENTS}>
+        <EnTete titre="Prélèvements à venir" lien="/subscriptions" />
+        <div className={TUILES}>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={TUILE}>
+              <Bloc className="h-2.5 w-12" />
+              <Bloc className="h-4 w-full" />
+              <Bloc className="h-5 w-14" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={OPERATIONS}>
+        <EnTete titre="Dernières opérations" lien="/transactions" />
+        <ul className="flex flex-col">
+          {["w-32", "w-24", "w-40", "w-28", "w-36"].map((largeur) => (
+            <li key={largeur} className={LIGNE_OPERATION}>
+              <Bloc className="h-[38px] w-[38px] shrink-0" />
+              <span className="flex flex-1 flex-col gap-1.5">
+                <Bloc className={`h-4 ${largeur}`} />
+                <Bloc className="h-2.5 w-24" />
+              </span>
+              <Bloc className="h-5 w-16" />
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={DEPENSE}>
+        <Bloc className="h-3 w-40" />
+        <Bloc className="h-10 w-36" />
+        {["w-full", "w-4/5", "w-1/2", "w-1/4"].map((largeur) => (
+          <div key={largeur} className="flex flex-col gap-1.5">
+            <Bloc className="h-3.5 w-24" />
+            <Bloc className={`h-2.5 rounded-[5px] ${largeur}`} />
+          </div>
+        ))}
+      </div>
+    </EcranDeChargement>
   );
 }

@@ -4,6 +4,7 @@ import {
   EcranDeChargement,
   TitreDePage,
 } from "@/components/Squelette";
+import { SqueletteAccueilV4 } from "./AccueilV4";
 
 // Même disposition que page.tsx : filtres de compte, une carte par compte,
 // les deux chiffres du mois, puis catégories et prochains prélèvements.
@@ -11,9 +12,22 @@ import {
 // Le nombre de comptes n'est pas encore connu : on en dessine deux, le cas le
 // plus courant (Pro et Perso). Les blocs masqués dans les réglages sont aussi
 // dessinés — les lire ici retarderait l'écran de chargement lui-même.
+//
+// Pour la même raison, on ne lit pas qui est connecté : les deux squelettes
+// sont dans la page, et le CSS montre celui de l'interface affichée (variante
+// « v4: », globals.css). Sans le marqueur, rien ne change.
 export default function ChargementTableauDeBord() {
   return (
-    <EcranDeChargement quoi="du tableau de bord" className="flex flex-col gap-5">
+    <>
+      <SqueletteAccueilV4 className="hidden v4:grid" />
+      <ChargementAncien />
+    </>
+  );
+}
+
+function ChargementAncien() {
+  return (
+    <EcranDeChargement quoi="du tableau de bord" className="flex flex-col gap-5 v4:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TitreDePage>Tableau de bord</TitreDePage>
         <div className="flex items-center gap-2">

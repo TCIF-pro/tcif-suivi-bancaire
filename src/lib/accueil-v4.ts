@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAccountKind, type AccountKind } from "./accounts/balance";
 import { filtreComptesVisibles } from "./accounts/visible";
 import { soldeDuCompte, tresorerieDuCompte, type CompteBrut } from "./runway/compte";
-import { daysBetween } from "./dates";
+import { daysBetween, startOfMonthDateString } from "./dates";
 import { formatHeure } from "./format";
 
 // Données de l'accueil V4 (chantier 3). Les soldes et les jours restants
@@ -88,6 +88,40 @@ export function metaOperation(
   return `${origine} · ${jour}${heure}`.toUpperCase();
 }
 
+const AUTRES = "Autres";
+
+/**
+ * « Dépensé en décembre » : les dépenses du mois par catégorie, de la plus
+ * grosse à la plus petite. Les `max` premières ont leur barre, le reste va
+ * dans « Autres », avec la catégorie « Autre » des réglages (pas de « Autre »
+ * et « Autres » côte à côte). Calcul en centimes : les barres additionnées
+ * font exactement le total.
+ */
+export function depensesParCategorie(
+  lignes: { amount: number | string; categorie: string | null }[],
+  max = 6,
+): { total: number; categories: { nom: string; montant: number }[] } {
+  const parNom = new Map<string, number>();
+  let autres = 0;
+  for (const l of lignes) {
+    const centimes = Math.round(Number(l.amount) * 100);
+    const nom = l.categorie ?? "Sans catégorie";
+    if (/^autres?$/i.test(nom.trim())) autres += centimes;
+    else parNom.set(nom, (parNom.get(nom) ?? 0) + centimes);
+  }
+  const triees = [...parNom].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"));
+  for (const [, centimes] of triees.slice(max)) autres += centimes;
+  const barres = triees.slice(0, max);
+  if (autres) barres.push([AUTRES, autres]);
+  return {
+    total: barres.reduce((somme, [, centimes]) => somme + centimes, 0) / 100,
+    categories: barres.map(([nom, centimes]) => ({ nom, montant: centimes / 100 })),
+  };
+}
+
+// Relation simple (transactions → categories) : un objet, ou rien.
+const nomCategorie = (t: { categories?: unknown }) => (t.categories as { name: string } | null)?.name ?? null;
+
 // ---------------------------------------------------------------------------
 // Lecture en base
 // ---------------------------------------------------------------------------
@@ -97,7 +131,18 @@ export interface DonneesAccueilV4 {
   /** Jours restants du compte principal (Perso, sinon le premier compte courant). */
   tresorerie: { nom: string; jours: number | null; jusquau: string | null } | null;
   prelevements: { id: string; nom: string; montant: number; date: string }[];
-  operations: { id: string; libelle: string; montant: number; meta: string; genre: GenreOperation }[];
+  /** meta : la ligne grise du téléphone ; sur PC la catégorie a sa colonne, metaPc ne la répète pas. */
+  operations: {
+    id: string;
+    libelle: string;
+    montant: number;
+    meta: string;
+    metaPc: string;
+    categorie: string | null;
+    genre: GenreOperation;
+  }[];
+  /** Dépenses du mois, comptes affichés, virements d'épargne exclus (comme l'ancien accueil). */
+  depenses: ReturnType<typeof depensesParCategorie>;
 }
 
 export async function chargerAccueilV4(supabase: SupabaseClient, today: string): Promise<DonneesAccueilV4> {
@@ -121,7 +166,7 @@ export async function chargerAccueilV4(supabase: SupabaseClient, today: string):
   // arrivent depuis un compte qui ne l'est pas.
   const filtreOperations = ids.length ? `${filtre},transfer_account_id.in.(${ids.join(",")})` : filtre;
 
-  const [soldes, { data: abonnements }, { data: transactions }] = await Promise.all([
+  const [soldes, { data: abonnements }, { data: transactions }, { data: depensesDuMois }] = await Promise.all([
     Promise.all(comptes.map((c) => soldeDuCompte(supabase, c, today))),
     supabase
       .from("subscriptions")
@@ -139,6 +184,13 @@ export async function chargerAccueilV4(supabase: SupabaseClient, today: string):
       .order("occurred_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(5),
+    supabase
+      .from("transactions")
+      .select("amount, categories(name)")
+      .eq("type", "expense")
+      .gte("occurred_on", startOfMonthDateString(today))
+      .lte("occurred_on", today)
+      .or(filtre),
   ]);
 
   const principal =
@@ -165,15 +217,17 @@ export async function chargerAccueilV4(supabase: SupabaseClient, today: string):
       date: s.next_billing_date,
     })),
     operations: (transactions ?? []).map((t) => {
-      // Relation simple (transactions → categories) : un objet, ou rien.
-      const categorie = (t.categories as unknown as { name: string } | null)?.name ?? null;
+      const categorie = nomCategorie(t);
       return {
         id: t.id,
         libelle: t.label,
         montant: montantOperation(t, natures),
         meta: metaOperation({ ...t, categorie }, today),
+        metaPc: metaOperation(t, today),
+        categorie,
         genre: genreOperation(t),
       };
     }),
+    depenses: depensesParCategorie((depensesDuMois ?? []).map((t) => ({ amount: t.amount, categorie: nomCategorie(t) }))),
   };
 }

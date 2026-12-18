@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+/* Comptes V4 (marqueur posé par app/layout.tsx) : « v4:hidden ». Sert aux
+   écrans de chargement, qui ne savent pas encore qui est connecté. */
+@custom-variant v4 ([data-interface="v4"] &);
 
 /* =========================================================
    Palette « Horizon » (V2)
@@ -454,6 +457,18 @@ html[data-interface="v4"] {
   }
 }
 
+/* Barres qui se remplissent de gauche à droite (« Dépensé en décembre »),
+   l'une après l'autre : le délai est posé sur chaque barre. */
+.v4-remplit {
+  transform-origin: left;
+  animation: v4-remplit 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes v4-remplit {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 /* Feuille qui sort du bas (components/v4/Feuille.tsx), sur l'élément
    <dialog> natif. Entrée : animation au passage à l'affichage. Sortie :
    data-ferme, posé 0,6 s avant la vraie fermeture (même durée dans
@@ -536,6 +551,7 @@ dialog.v4-feuille[data-ferme]::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .v4-monte,
   .v4-roue > span,
+  .v4-remplit,
   dialog.v4-feuille,
   dialog.v4-feuille::backdrop {
     animation: none;
