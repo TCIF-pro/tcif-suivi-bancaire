@@ -49,5 +49,12 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   (accueil, opérations).
 - Retirer le bloc « ÉCRANS ACTUELS » de `src/app/globals.css` et la page
   `/v4-essai`.
+- Retirer l'ancienne liste des transactions (la partie « sans marqueur » de
+  `transactions/(liste)/page.tsx`, `TransactionList`, `TransactionFilters`)
+  et l'ancien formulaire de modification (`transactions/[id]/edit`), une fois
+  que plus aucun compte n'est sans marqueur. Garder l'adresse
+  `/transactions/{id}/edit` (celle des notifications Apple Pay) : pour les
+  comptes V4, elle renvoie déjà vers le détail dans Opérations.
+  `TransactionForm` sert encore à `/transactions/new` (voir plus haut).
 - Passer la migration 0034 (`cache_accueil`) sur la PROD avant la mise en
   ligne ; `apple-pay` sur `main` avant `v4-socle`.
