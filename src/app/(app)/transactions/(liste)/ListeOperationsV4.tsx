@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
 import { dateCourte } from "@/lib/accueil-v4";
@@ -10,7 +11,7 @@ import { ICONES_OPERATION, Trace } from "@/components/v4/Icone";
 import { DetailOperationV4 } from "./DetailOperationV4";
 
 // Partie vivante de la page Opérations V4 (OperationsV4.tsx) : le choix du
-// compte, les filtres, la liste et le détail d'une opération. Les filtres
+// compte, la recherche, les filtres, la liste et le détail d'une opération. Les filtres
 // trient ce qui est déjà là, sans recharger la page.
 //
 // Détail (étape C) : feuille du bas depuis la liste (téléphone, fenêtre
@@ -38,15 +39,20 @@ const NOMS_TYPE = { expense: "Dépense", income: "Entrée", savings: "Virement" 
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
-/** Le compte affiché : un menu natif posé, invisible, sur le bouton. */
+const adresse = (compte: string, mois: string, q = "") =>
+  `/transactions?compte=${compte}&mois=${mois}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
+
+/** Le compte affiché : un menu natif posé, invisible, sur le bouton. Une recherche en cours suit. */
 export function ChoixCompteV4({
   comptes,
   compte,
   mois,
+  q,
 }: {
   comptes: { id: string; nom: string }[];
   compte: string;
   mois: string;
+  q?: string;
 }) {
   const router = useRouter();
   const plusieurs = comptes.length > 1;
@@ -61,7 +67,7 @@ export function ChoixCompteV4({
           <select
             aria-label="Compte affiché"
             value={compte}
-            onChange={(e) => router.push(`/transactions?compte=${e.target.value}&mois=${mois}`)}
+            onChange={(e) => router.push(adresse(e.target.value, mois, q))}
             className="absolute inset-0 cursor-pointer text-base opacity-0"
           >
             {comptes.map((c) => (
@@ -73,6 +79,121 @@ export function ChoixCompteV4({
         </>
       )}
     </div>
+  );
+}
+
+const LOUPE = "M8.5 3.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12.2 12.2L16.5 16.5";
+const CROIX = "M5 5l10 10M15 5L5 15";
+
+/**
+ * Recherche : une loupe qui ouvre le champ (téléphone), le champ toujours là
+ * (PC). Le texte part dans l'adresse (?q=…) 0,3 s après la dernière touche,
+ * dès 2 caractères ; la page garde le champ (même page, autre adresse). ✕ ou
+ * Échap reviennent au mois.
+ */
+export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: string; mois: string }) {
+  const router = useRouter();
+  const champ = useRef<HTMLInputElement>(null);
+  const loupe = useRef<HTMLButtonElement>(null);
+  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [texte, setTexte] = useState(q);
+  const [ouverte, setOuverte] = useState(Boolean(q));
+  // Dernier texte envoyé, et dernière adresse vue : une adresse changée
+  // ailleurs (menu « Opérations ») remet le champ, pas la réponse attendue.
+  const [envoye, setEnvoye] = useState(q);
+  const [qVu, setQVu] = useState(q);
+  if (q !== qVu) {
+    setQVu(q);
+    if (q !== envoye) {
+      setEnvoye(q);
+      setTexte(q);
+      setOuverte(Boolean(q));
+    }
+  }
+
+  // Page quittée avant la fin de la pause : rien ne part.
+  useEffect(() => {
+    const m = minuterie;
+    return () => clearTimeout(m.current);
+  }, []);
+
+  function envoyer(valeur: string) {
+    clearTimeout(minuterie.current);
+    const voulu = valeur.trim().length >= 2 ? valeur.trim() : "";
+    if (voulu === envoye) return;
+    setEnvoye(voulu);
+    router.replace(adresse(compte, mois, voulu), { scroll: false });
+  }
+
+  function changer(valeur: string) {
+    setTexte(valeur);
+    clearTimeout(minuterie.current);
+    minuterie.current = setTimeout(() => envoyer(valeur), 300);
+  }
+
+  function fermer() {
+    flushSync(() => {
+      setTexte("");
+      setOuverte(false);
+    });
+    envoyer("");
+    // PC : le champ reste, le focus aussi ; téléphone : retour sur la loupe.
+    (champ.current?.offsetParent ? champ.current : loupe.current)?.focus();
+  }
+
+  return (
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        envoyer(texte);
+        champ.current?.blur();
+      }}
+      className="flex min-w-0 flex-1 justify-end lg:flex-none"
+    >
+      <button
+        ref={loupe}
+        type="button"
+        aria-label="Chercher une opération"
+        onClick={() => {
+          // Le champ s'affiche, puis prend le focus dans le même appui : l'iPhone ouvre le clavier.
+          flushSync(() => setOuverte(true));
+          champ.current?.focus();
+        }}
+        className={`squircle-sm h-11 w-11 shrink-0 items-center justify-center bg-v4-carte lg:hidden ${ouverte ? "hidden" : "flex"}`}
+      >
+        <Trace d={LOUPE} epaisseur={1.8} taille={18} />
+      </button>
+      <div
+        className={`squircle-sm h-11 min-w-0 flex-1 items-center gap-2 bg-v4-carte pl-3.5 text-v4-discret has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent lg:flex lg:w-[260px] lg:flex-none ${
+          ouverte ? "flex" : "hidden"
+        }`}
+      >
+        <Trace d={LOUPE} epaisseur={1.8} taille={18} />
+        {/* 16 px sur téléphone : en dessous, l'iPhone zoome. */}
+        <input
+          ref={champ}
+          type="search"
+          enterKeyHint="search"
+          aria-label="Chercher une opération"
+          placeholder="Chercher une opération"
+          value={texte}
+          onChange={(e) => changer(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && fermer()}
+          className="min-w-0 flex-1 bg-transparent text-base text-v4-encre outline-none placeholder:text-v4-discret lg:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+        />
+        {(texte || ouverte) && (
+          <button
+            type="button"
+            onClick={fermer}
+            aria-label="Fermer la recherche"
+            className="flex h-11 w-10 shrink-0 items-center justify-center text-v4-encre"
+          >
+            <Trace d={CROIX} epaisseur={2} taille={14} />
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
 
@@ -109,6 +230,7 @@ export function ListeOperationsV4({
   comptes,
   categories,
   ouverte,
+  recherche = false,
 }: {
   operations: OperationV4[];
   today: string;
@@ -116,6 +238,8 @@ export function ListeOperationsV4({
   categories: { id: string; name: string }[];
   /** ?op=… : l'opération à ouvrir à l'arrivée. */
   ouverte?: string;
+  /** Résultats d'une recherche : plusieurs mois, les dates disent le mois (et l'année). */
+  recherche?: boolean;
 }) {
   const [filtre, setFiltre] = useState<FiltreOperations>("tout");
   const large = useFenetreLarge();
@@ -152,8 +276,11 @@ export function ListeOperationsV4({
     <DetailOperationV4 key={o.id} op={o} comptes={comptes} categories={categories} today={today} onFerme={fermer} />
   );
   const visibles = operations.filter((o) => garde(filtre, o));
-  const vide =
-    filtre === "avenir"
+  const vide = recherche
+    ? operations.length === 0
+      ? "Aucune opération trouvée."
+      : "Aucune opération de ce genre dans les résultats."
+    : filtre === "avenir"
       ? "Rien de prévu pour l'instant."
       : operations.length === 0
         ? "Aucune opération ce mois-ci."
@@ -197,7 +324,7 @@ export function ListeOperationsV4({
         <>
           {/* Téléphone et fenêtre moyenne : par jour, « À venir » en tête. */}
           <div className="v4-monte flex flex-col lg:hidden" style={rang(2)}>
-            {parJour(visibles, today).map((g) => (
+            {parJour(visibles, today, recherche).map((g) => (
               <section key={g.cle} aria-labelledby={`jour-${g.cle}`}>
                 <div className="flex items-baseline justify-between gap-3 px-1 pt-3.5 pb-1.5 text-v4-discret">
                   <h2 id={`jour-${g.cle}`} className="v4-etiquette">
@@ -281,7 +408,10 @@ export function ListeOperationsV4({
                         : ""
                     }`}
                   >
-                    <td className="font-[family-name:var(--font-geist-mono)] text-xs">{dateCourte(o.date)}</td>
+                    <td className="font-[family-name:var(--font-geist-mono)] text-xs">
+                      {dateCourte(o.date)}
+                      {recherche && o.date.slice(0, 4) !== today.slice(0, 4) && `.${o.date.slice(2, 4)}`}
+                    </td>
                     <td className="text-[15px] font-semibold">
                       {/* Le libellé est le bouton (clavier, lecteur d'écran) ; un clic n'importe où sur la ligne suffit. */}
                       {o.detail ? (

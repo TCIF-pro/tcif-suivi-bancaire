@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deltaPourCompte, netPourCompte } from "./accounts/balance";
 import {
+  correspond,
   courbeDe,
   detailParCategorie,
   estEspeces,
@@ -11,6 +12,7 @@ import {
   parJour,
   prelevementsAVenir,
   soldeJourParJour,
+  texteRecherche,
   titreJour,
   totauxDuMois,
   type AbonnementPrevu,
@@ -209,6 +211,42 @@ describe("détail par catégorie", () => {
 
   it("rien de dépensé", () => {
     expect(detailParCategorie([], "2026-12-01", TODAY)).toMatchObject({ total: 0, nombre: 0, plusGrosse: null, categories: [] });
+  });
+});
+
+describe("recherche", () => {
+  const cherche = (q: string, op: OperationV4) => correspond(op, texteRecherche(q)!);
+
+  it("2 caractères au moins", () => {
+    expect(texteRecherche(undefined)).toBeNull();
+    expect(texteRecherche(" a ")).toBeNull();
+    expect(texteRecherche(" Café ")).toBe("cafe");
+  });
+
+  it("libellé, notes, catégorie : accents et majuscules ignorés", () => {
+    const op = ligne({ label: "Café des Arts", categorie: "Sorties", notes: "Avec Léa" });
+    expect(cherche("cafe", op)).toBe(true);
+    expect(cherche("CAFÉ", op)).toBe(true);
+    expect(cherche("lea", op)).toBe(true);
+    expect(cherche("sortie", op)).toBe(true);
+    expect(cherche("thé", op)).toBe(false);
+  });
+
+  it("un nombre cherche aussi le montant", () => {
+    const op = ligne({ label: "Courses", amount: 23.4 });
+    expect(cherche("23", op)).toBe(true);
+    expect(cherche("23,4", op)).toBe(true);
+    expect(cherche("23.40", op)).toBe(true);
+    expect(cherche("23,5", op)).toBe(false);
+    expect(cherche("24", op)).toBe(false);
+    // Un virement vu depuis le compte qui le reçoit : même montant.
+    expect(cherche("50", ligne({ type: "savings", amount: 50, account_id: "livret", transfer_account_id: "perso" }))).toBe(true);
+  });
+
+  it("titres des jours avec le mois, l'année si elle change", () => {
+    expect(titreJour("2026-11-14", TODAY, true)).toBe("SAM 14.11");
+    expect(titreJour("2025-01-05", TODAY, true)).toBe("DIM 05.01.2025");
+    expect(titreJour(TODAY, TODAY, true)).toBe("AUJOURD'HUI · VEN 18.12");
   });
 });
 

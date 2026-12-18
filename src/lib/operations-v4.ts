@@ -87,9 +87,14 @@ export function garde(filtre: FiltreOperations, op: OperationV4): boolean {
   return op.especes;
 }
 
-/** Titre d'un jour : « AUJOURD'HUI · JEU 18 », « HIER · MER 17 », « LUN 14 ». */
-export function titreJour(date: string, today: string): string {
-  const jour = `${dateCourte(date, true).slice(0, 3)} ${Number(date.slice(8))}`;
+/**
+ * Titre d'un jour : « AUJOURD'HUI · JEU 18 », « HIER · MER 17 », « LUN 14 ».
+ * `avecMois` (recherche, plusieurs mois) : « LUN 14.11 », « MAR 05.01.2025 ».
+ */
+export function titreJour(date: string, today: string, avecMois = false): string {
+  const jour = avecMois
+    ? `${dateCourte(date, true)}${date.slice(0, 4) === today.slice(0, 4) ? "" : `.${date.slice(0, 4)}`}`
+    : `${dateCourte(date, true).slice(0, 3)} ${Number(date.slice(8))}`;
   const ecart = daysBetween(date, today);
   if (ecart === 0) return `AUJOURD'HUI · ${jour}`;
   if (ecart === 1) return `HIER · ${jour}`;
@@ -108,13 +113,13 @@ export interface GroupeOperations {
  * Les lignes groupées dans l'ordre reçu : « À VENIR » d'un bloc, puis un
  * groupe par jour. Total en centimes : il tombe juste.
  */
-export function parJour(ops: OperationV4[], today: string): GroupeOperations[] {
+export function parJour(ops: OperationV4[], today: string, avecMois = false): GroupeOperations[] {
   const groupes: (GroupeOperations & { centimes: number })[] = [];
   for (const op of ops) {
     const cle = op.aVenir ? "avenir" : op.date;
     let groupe = groupes.at(-1);
     if (groupe?.cle !== cle) {
-      groupe = { cle, titre: op.aVenir ? "À VENIR" : titreJour(op.date, today), total: 0, centimes: 0, operations: [] };
+      groupe = { cle, titre: op.aVenir ? "À VENIR" : titreJour(op.date, today, avecMois), total: 0, centimes: 0, operations: [] };
       groupes.push(groupe);
     }
     groupe.operations.push(op);
@@ -183,6 +188,29 @@ export function detailParCategorie(ops: OperationV4[], mois: string, today: stri
       .sort((a, b) => a[1].centimes - b[1].centimes || a[0].localeCompare(b[0], "fr"))
       .map(([nom, c]) => ({ nom, montant: c.centimes / 100, nombre: c.nombre, part: Math.round((c.centimes / total) * 100) })),
   };
+}
+
+export const MAX_RESULTATS = 100;
+
+/** Texte cherché, sans accents ni majuscules ; null sous 2 caractères. */
+export function texteRecherche(q: string | undefined): string | null {
+  const texte = sansAccents((q ?? "").trim());
+  return texte.length >= 2 ? texte : null;
+}
+
+/**
+ * Recherche (`cherche` : texteRecherche) dans le libellé, les notes et la
+ * catégorie, accents ignorés (« cafe » trouve « Café »). Un nombre cherche
+ * aussi le montant : « 23 » trouve 23,00 à 23,99 ; « 23,4 » trouve 23,40.
+ */
+export function correspond(op: OperationV4, cherche: string): boolean {
+  if (sansAccents(`${op.libelle} ${op.detail?.notes ?? ""} ${op.categorie ?? ""}`).includes(cherche)) return true;
+  const nombre = /^\d+([.,]\d{1,2})?$/.exec(cherche);
+  if (!nombre) return false;
+  const montant = Math.abs(op.montant);
+  return nombre[1]
+    ? Math.round(montant * 100) === Math.round(Number(cherche.replace(",", ".")) * 100)
+    : Math.trunc(montant) === Number(cherche);
 }
 
 /**
@@ -451,6 +479,8 @@ export interface DonneesOperationsV4 {
   serie: SerieSoldes | null;
   /** La lecture a échoué : ne pas afficher « aucune opération ». */
   indisponible: boolean;
+  /** Recherche en cours : `operations` en sont les résultats (MAX_RESULTATS au plus). */
+  recherche: { texte: string; nombre: number } | null;
 }
 
 const COLONNES =
@@ -465,7 +495,7 @@ export async function chargerOperationsV4(
   supabase: SupabaseClient,
   today: string,
   comptes: CompteV4[],
-  demande: { compte?: string; mois?: string },
+  demande: { compte?: string; mois?: string; q?: string },
 ): Promise<DonneesOperationsV4 | null> {
   const compte = comptes.find((c) => c.id === demande.compte) ?? comptePrincipal(comptes) ?? comptes[0];
   if (!compte) return null;
@@ -484,6 +514,40 @@ export async function chargerOperationsV4(
   const courant = startOfMonthDateString(today);
   const mois = moisAffiche(demande.mois, today, premier);
   const enCours = mois === courant;
+  const plusAncien = startOfMonthDateString(premier < today ? premier : today);
+  const autour = {
+    compte: { id: compte.id, nom: compte.name, nature: compte.kind },
+    comptes: comptes.map((c) => ({ id: c.id, nom: c.name })),
+    mois,
+    precedent: mois > plusAncien ? addMonthsToDateString(mois, -1).slice(0, 7) : null,
+    suivant: mois < courant ? addMonthsToDateString(mois, 1).slice(0, 7) : null,
+  };
+
+  // Recherche : toutes les opérations du compte, toutes dates, filtrées ici
+  // pour ignorer les accents (même lecture d'un coup que le solde et la
+  // courbe : docs/v4-a-reprendre.md). Les prélèvements prévus n'en sont pas.
+  const cherche = texteRecherche(demande.q);
+  if (cherche) {
+    const { data, error: erreur } = await supabase
+      .from("transactions")
+      .select(COLONNES)
+      .or(filtre)
+      .order("occurred_on", { ascending: false })
+      .order("created_at", { ascending: false });
+    if (erreur) console.error("[operations-v4] recherche impossible", erreur);
+    const trouvees = (data ?? [])
+      .map((t) => operationV4({ ...t, categorie: relationName(t.categories) }, compte.id, today))
+      .filter((o) => correspond(o, cherche));
+    return {
+      ...autour,
+      entrees: 0,
+      sorties: 0,
+      operations: trouvees.slice(0, MAX_RESULTATS),
+      serie: null,
+      indisponible: Boolean(erreur),
+      recherche: { texte: (demande.q ?? "").trim(), nombre: trouvees.length },
+    };
+  }
 
   // Mois en cours : tout ce qui est daté après le 1er, futur compris (« À venir »).
   let lecture = supabase
@@ -526,7 +590,6 @@ export async function chargerOperationsV4(
   );
   const aVenir = [...toutes.filter((o) => o.aVenir), ...prevus].sort((a, b) => a.date.localeCompare(b.date));
   const passees = toutes.filter((o) => !o.aVenir);
-  const plusAncien = startOfMonthDateString(premier < today ? premier : today);
   // Mois en cours : la courbe va jusqu'à la fin du mois, avec ce qui est prévu
   // après aujourd'hui (pointillés).
   const prevu = enCours ? aVenir.filter((o) => o.date > today) : [];
@@ -545,14 +608,11 @@ export async function chargerOperationsV4(
       };
 
   return {
-    compte: { id: compte.id, nom: compte.name, nature: compte.kind },
-    comptes: comptes.map((c) => ({ id: c.id, nom: c.name })),
-    mois,
-    precedent: mois > plusAncien ? addMonthsToDateString(mois, -1).slice(0, 7) : null,
-    suivant: mois < courant ? addMonthsToDateString(mois, 1).slice(0, 7) : null,
+    ...autour,
     ...totauxDuMois(passees, compte.kind),
     operations: [...aVenir, ...passees],
     serie,
     indisponible: Boolean(error),
+    recherche: null,
   };
 }

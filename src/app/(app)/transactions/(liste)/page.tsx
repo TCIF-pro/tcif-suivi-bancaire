@@ -24,6 +24,7 @@ interface TransactionsPageProps {
     compte?: string;
     mois?: string;
     op?: string;
+    q?: string;
   }>;
 }
 
@@ -45,7 +46,7 @@ export default async function TransactionsPage({
 
   // Comptes V4 : la nouvelle page. Sans le marqueur, rien ne change.
   if (voitInterfaceV4(await utilisateurConnecte())) {
-    return <OperationsV4 demande={{ compte: params.compte, mois: params.mois, op: params.op }} />;
+    return <OperationsV4 demande={{ compte: params.compte, mois: params.mois, op: params.op, q: params.q }} />;
   }
 
   const supabase = await createClient();
