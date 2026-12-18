@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { comptesV4, createClient } from "@/lib/supabase/server";
+import { comptesV4, createClient, donneesAjoutV4 } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerOperationsV4, nomMois } from "@/lib/operations-v4";
 import { MontantV4 } from "@/components/v4/MontantV4";
@@ -56,10 +56,13 @@ function Total({ valeur, nom }: { valeur: number; nom: string }) {
   );
 }
 
-export async function OperationsV4({ demande }: { demande: { compte?: string; mois?: string } }) {
+export async function OperationsV4({ demande }: { demande: { compte?: string; mois?: string; op?: string } }) {
   const supabase = await createClient();
   const today = todayDateString();
-  const donnees = await chargerOperationsV4(supabase, today, await comptesV4(today), demande);
+  const [donnees, { categories }] = await Promise.all([
+    chargerOperationsV4(supabase, today, await comptesV4(today), demande),
+    donneesAjoutV4(),
+  ]);
 
   if (!donnees) {
     return (
@@ -108,7 +111,16 @@ export async function OperationsV4({ demande }: { demande: { compte?: string; mo
       {donnees.indisponible ? (
         <ListeIndisponible quoi="des opérations" />
       ) : (
-        <ListeOperationsV4 operations={donnees.operations} today={today} />
+        <ListeOperationsV4
+          // Le filtre suit d'un mois à l'autre ; un lien ?op=… (notification)
+          // repart d'une liste neuve, qui ouvre ce détail.
+          key={demande.op ?? ""}
+          operations={donnees.operations}
+          today={today}
+          comptes={donnees.comptes}
+          categories={categories}
+          ouverte={demande.op}
+        />
       )}
     </div>
   );

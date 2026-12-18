@@ -2,6 +2,7 @@ import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { chargerComptesV4 } from "@/lib/accueil-v4";
+import { chargerAjoutV4 } from "@/lib/ajout-v4";
 
 // Client Supabase utilisé côté serveur (Server Components, Server Actions,
 // Route Handlers). Lit/écrit la session via les cookies de la requête Next.js.
@@ -49,3 +50,9 @@ export const utilisateurConnecte = cache(async () => {
  * gauche (mise en page) et l'accueil partagent la même réponse.
  */
 export const comptesV4 = cache(async (today: string) => chargerComptesV4(await createClient(), today));
+
+/**
+ * Catégories et libellés rapides de la V4, lus une seule fois par affichage :
+ * la feuille d'ajout (mise en page) et le détail d'une opération.
+ */
+export const donneesAjoutV4 = cache(async () => chargerAjoutV4(await createClient()));

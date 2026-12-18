@@ -68,6 +68,19 @@ describe("une opération vue depuis le compte affiché", () => {
     expect(ligne({}).aVenir).toBe(false);
   });
 
+  it("détail : de quoi ouvrir et modifier l'opération", () => {
+    const o = ligne({ amount: "23.40", category_id: "k1", notes: "ticket", source: "apple_pay" });
+    expect(o.detail).toEqual({
+      montant: 23.4,
+      categorieId: "k1",
+      compteId: "perso",
+      versId: null,
+      notes: "ticket",
+      origine: "apple_pay",
+      creeLe: "2026-12-18T11:41:00Z",
+    });
+  });
+
   it("espèces : une dépense dont le libellé ou la catégorie en parle, accents ou pas", () => {
     expect(estEspeces("expense", "Retrait espèces", null)).toBe(true);
     expect(estEspeces("expense", "DAB", "Especes")).toBe(true);
@@ -190,7 +203,8 @@ describe("prélèvements à venir", () => {
       ["2026-12-20", -29.99, "Prélèvement · le 20.12"],
       ["2027-01-05", -29.99, "Prélèvement · le 05.01"],
     ]);
-    expect(prevus.every((p) => p.aVenir && p.prelevement)).toBe(true);
+    // Pas encore une opération : rien à ouvrir.
+    expect(prevus.every((p) => p.aVenir && p.prelevement && p.detail === null)).toBe(true);
   });
 
   it("au-delà de 30 jours ou annuel lointain : rien", () => {

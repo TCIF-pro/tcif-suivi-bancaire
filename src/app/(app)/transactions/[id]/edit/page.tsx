@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { notFound, redirect } from "next/navigation";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { formatHeure, formatJourMois } from "@/lib/format";
 import { TransactionForm } from "../../components/TransactionForm";
 import { updateTransaction } from "../../actions";
@@ -13,6 +14,21 @@ export default async function EditTransactionPage({
 }: EditTransactionPageProps) {
   const { id } = await params;
   const supabase = await createClient();
+
+  // Comptes V4 : le détail s'ouvre dans la page Opérations, sur le compte et
+  // le mois de l'opération (c'est l'adresse des notifications Apple Pay).
+  // Sans le marqueur, rien ne change.
+  if (voitInterfaceV4(await utilisateurConnecte())) {
+    const { data: operation } = await supabase
+      .from("transactions")
+      .select("account_id, occurred_on")
+      .eq("id", id)
+      .maybeSingle();
+    if (!operation) notFound();
+    const adresse = new URLSearchParams({ mois: operation.occurred_on.slice(0, 7), op: id });
+    if (operation.account_id) adresse.set("compte", operation.account_id);
+    redirect(`/transactions?${adresse}`);
+  }
 
   const [{ data: transaction }, { data: categories }, { data: accounts }] =
     await Promise.all([

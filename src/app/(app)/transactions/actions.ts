@@ -89,6 +89,81 @@ export async function ajouterOperation(formData: FormData): Promise<{ erreur?: s
   return {};
 }
 
+// Détail d'une opération de la V4 (chantier 5, étape C). Comme la feuille
+// d'ajout, répond `{ erreur }` au lieu de changer de page. Les règles sont
+// tenues ici, quoi que le formulaire envoie :
+// - le type ne change jamais (celui enregistré) ;
+// - Apple Pay : montant et date bloqués (ils viennent d'Apple Pay), le
+//   compte reste modifiable (décisions de Tom) ;
+// - un virement va d'un compte à un autre, sans catégorie.
+export async function modifierOperation(id: string, formData: FormData): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const { data: actuelle } = await supabase
+    .from("transactions")
+    .select("type, source")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!actuelle) return { erreur: "Cette opération n'existe plus." };
+
+  const type = parseTransactionType(actuelle.type);
+  const lue = parseTransactionFormData(formData);
+  const vers = formData.get("transfer_account_id");
+  const versId = type === "savings" && vers ? String(vers) : null;
+  if (!lue.account_id) return { erreur: "Choisis un compte." };
+  if (type === "savings" && (!versId || versId === lue.account_id)) {
+    return { erreur: "Choisis deux comptes différents pour le virement." };
+  }
+
+  const applePay = actuelle.source === "apple_pay";
+  if (!applePay) {
+    if (!lue.amount || lue.amount <= 0) return { erreur: "Tape un montant." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lue.occurred_on)) return { erreur: "Choisis une date." };
+  }
+
+  const { error } = await supabase
+    .from("transactions")
+    .update({
+      label: lue.label.trim() || TRANSACTION_TYPE_LABELS[type],
+      notes: lue.notes?.trim() || null,
+      category_id: type === "savings" ? null : lue.category_id,
+      account_id: lue.account_id,
+      transfer_account_id: versId,
+      ...(applePay ? {} : { amount: lue.amount, occurred_on: lue.occurred_on }),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) {
+    console.error("[détail] opération non modifiée", error);
+    return { erreur: "Les changements n'ont pas été enregistrés. Réessaie." };
+  }
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function supprimerOperation(id: string): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const { error } = await supabase.from("transactions").delete().eq("id", id).eq("user_id", user.id);
+  if (error) {
+    console.error("[détail] opération non supprimée", error);
+    return { erreur: "L'opération n'a pas été supprimée. Réessaie." };
+  }
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
 export async function updateTransaction(id: string, formData: FormData) {
   const supabase = await createClient();
   const {

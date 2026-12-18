@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { comptesV4, createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { comptesV4, createClient, donneesAjoutV4, utilisateurConnecte } from "@/lib/supabase/server";
 import { BottomNav } from "./components/BottomNav";
 import { SideNav } from "./components/SideNav";
 import { SignOutButton } from "./components/SignOutButton";
@@ -20,7 +20,6 @@ import {
   type StatutAbonnement,
 } from "@/lib/abonnement/regles";
 import { daysBetween, jourAParis, todayDateString } from "@/lib/dates";
-import { chargerAjoutV4 } from "@/lib/ajout-v4";
 import { formatDateLong } from "@/lib/format";
 import { TutorielBienvenue } from "./components/TutorielBienvenue";
 import { BandeauInstallation } from "./components/installation/BandeauInstallation";
@@ -206,7 +205,7 @@ export default async function AppLayout({
             {/* Feuille « Ajouter une dépense », ouverte par le « + », le menu
                 et l'accueil. Mêmes comptes que le menu (lus une fois), plus
                 catégories et libellés rapides ; rien n'est attendu ici. */}
-            <AjoutV4 comptes={comptesV4(todayDateString())} donnees={chargerAjoutV4(supabase)} />
+            <AjoutV4 comptes={comptesV4(todayDateString())} donnees={donneesAjoutV4()} />
           </>
         ) : (
           <BottomNav />

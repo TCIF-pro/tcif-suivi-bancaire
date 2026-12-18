@@ -54,6 +54,20 @@ export interface OperationV4 {
   /** Colonne « Source » du tableau (PC). */
   source: string;
   icone: IconeOperation;
+  /** De quoi ouvrir le détail ; null pour un prélèvement prévu (pas encore une opération). */
+  detail: DetailOperation | null;
+}
+
+export interface DetailOperation {
+  /** Montant enregistré, positif. */
+  montant: number;
+  categorieId: string | null;
+  compteId: string | null;
+  versId: string | null;
+  notes: string | null;
+  /** apple_pay, subscription, manual, invoice… */
+  origine: string | null;
+  creeLe: string;
 }
 
 /** Espèces : une dépense dont le libellé ou la catégorie parle d'espèces (« Retrait espèces »). */
@@ -166,6 +180,8 @@ export function operationV4(
     account_id: string | null;
     transfer_account_id: string | null;
     categorie: string | null;
+    category_id?: string | null;
+    notes?: string | null;
   },
   compteId: string,
   today: string,
@@ -213,6 +229,15 @@ export function operationV4(
                 ? "Espèces"
                 : "Saisie",
     icone: iconeDe(type, t.categorie, especes),
+    detail: {
+      montant: Number(t.amount),
+      categorieId: t.category_id ?? null,
+      compteId: t.account_id,
+      versId: t.transfer_account_id,
+      notes: t.notes ?? null,
+      origine: t.source,
+      creeLe: t.created_at,
+    },
   };
 }
 
@@ -258,6 +283,7 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
           meta: `Prélèvement · le ${dateCourte(date)}`,
           source: "À venir",
           icone: iconeDe(type, a.categorie, false),
+          detail: null,
         });
       }
       date = nextOccurrence(date, a.frequency, a.jour_prelevement ?? undefined);
@@ -382,7 +408,7 @@ export interface DonneesOperationsV4 {
 }
 
 const COLONNES =
-  "id, type, amount, label, occurred_on, created_at, source, account_id, transfer_account_id, categories(name)";
+  "id, type, amount, label, notes, occurred_on, created_at, source, account_id, transfer_account_id, category_id, categories(name)";
 
 /**
  * `comptes` : ceux du menu (non masqués dans les Réglages, cachés de

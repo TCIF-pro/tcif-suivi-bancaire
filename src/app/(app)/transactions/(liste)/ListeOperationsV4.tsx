@@ -1,15 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
 import { dateCourte } from "@/lib/accueil-v4";
 import { montantV4, type SensMontant } from "@/lib/montant-v4";
 import { FILTRES, garde, parJour, type FiltreOperations, type OperationV4 } from "@/lib/operations-v4";
 import { ICONES_OPERATION, Trace } from "@/components/v4/Icone";
+import { DetailOperationV4 } from "./DetailOperationV4";
 
 // Partie vivante de la page Opérations V4 (OperationsV4.tsx) : le choix du
-// compte, les filtres et la liste. Les filtres trient ce qui est déjà là,
-// sans recharger la page.
+// compte, les filtres, la liste et le détail d'une opération. Les filtres
+// trient ce qui est déjà là, sans recharger la page.
+//
+// Détail (étape C) : feuille du bas depuis la liste (téléphone, fenêtre
+// moyenne) ; panneau à droite depuis le tableau quand la place suffit
+// (1 280 px), feuille sinon. ?op=… dans l'adresse (notification Apple Pay)
+// l'ouvre à l'arrivée.
+
+const EVENEMENT_DETAIL = "v4:detail";
+const LARGE = "(min-width: 1280px)";
+
+/** La fenêtre laisse-t-elle la place au panneau à côté du tableau ? (faux côté serveur) */
+function useFenetreLarge() {
+  return useSyncExternalStore(
+    (prevenir) => {
+      const requete = matchMedia(LARGE);
+      requete.addEventListener("change", prevenir);
+      return () => requete.removeEventListener("change", prevenir);
+    },
+    () => matchMedia(LARGE).matches,
+    () => false,
+  );
+}
+
+const NOMS_TYPE = { expense: "Dépense", income: "Entrée", savings: "Virement" } as const;
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
@@ -76,8 +101,56 @@ function texteMontant(valeur: number) {
   return `${signe}${chiffres} €`;
 }
 
-export function ListeOperationsV4({ operations, today }: { operations: OperationV4[]; today: string }) {
+type Choisie = { id: string; ou: "feuille" | "panneau" | "lien" };
+
+export function ListeOperationsV4({
+  operations,
+  today,
+  comptes,
+  categories,
+  ouverte,
+}: {
+  operations: OperationV4[];
+  today: string;
+  comptes: { id: string; nom: string }[];
+  categories: { id: string; name: string }[];
+  /** ?op=… : l'opération à ouvrir à l'arrivée. */
+  ouverte?: string;
+}) {
   const [filtre, setFiltre] = useState<FiltreOperations>("tout");
+  const large = useFenetreLarge();
+  const [choisie, setChoisie] = useState<Choisie | null>(() =>
+    ouverte && operations.some((o) => o.id === ouverte && o.detail) ? { id: ouverte, ou: "lien" } : null,
+  );
+  const op = choisie && operations.find((o) => o.id === choisie.id && o.detail);
+  // Arrivée par un lien : panneau si la place suffit, feuille sinon.
+  const ou = choisie?.ou === "lien" ? (large ? "panneau" : "feuille") : choisie?.ou;
+  const opFeuille = op && ou === "feuille" ? op : null;
+  const opPanneau = op && ou === "panneau" ? op : null;
+
+  // La feuille s'ouvre une fois son contenu en place.
+  useEffect(() => {
+    if (opFeuille) window.dispatchEvent(new Event(EVENEMENT_DETAIL));
+  }, [opFeuille]);
+
+  function ouvrir(o: OperationV4, depuisTableau: boolean) {
+    if (!o.detail) return;
+    setChoisie({ id: o.id, ou: depuisTableau && matchMedia(LARGE).matches ? "panneau" : "feuille" });
+  }
+
+  function fermerDetail() {
+    setChoisie(null);
+    // Retire ?op=… sans recharger : un retour sur la page ne rouvre pas le détail.
+    const adresse = new URL(window.location.href);
+    if (adresse.searchParams.has("op")) {
+      adresse.searchParams.delete("op");
+      window.history.replaceState(window.history.state, "", adresse);
+    }
+  }
+
+  const detail = (o: OperationV4, fermer: () => void) => (
+    <DetailOperationV4 key={o.id} op={o} comptes={comptes} categories={categories} today={today} onFerme={fermer} />
+  );
   const visibles = operations.filter((o) => garde(filtre, o));
   const vide =
     filtre === "avenir"
@@ -137,10 +210,13 @@ export function ListeOperationsV4({ operations, today }: { operations: Operation
                   )}
                 </div>
                 <ul className="flex flex-col gap-1.5">
-                  {g.operations.map((o) => (
-                    <li
-                      key={o.id}
-                      className={`squircle-sm flex min-h-[58px] items-center gap-3 border-[1.5px] py-2 pr-3.5 pl-2.5 ${
+                  {g.operations.map((o) => {
+                    const Ligne = o.detail ? "button" : "div";
+                    return (
+                    <li key={o.id}>
+                      <Ligne
+                      {...(o.detail && { type: "button" as const, onClick: () => ouvrir(o, false) })}
+                      className={`squircle-sm flex min-h-[58px] w-full items-center gap-3 border-[1.5px] py-2 pr-3.5 pl-2.5 text-left ${
                         o.aVenir ? "border-dashed border-v4-trait" : "border-transparent bg-v4-carte"
                       }`}
                     >
@@ -158,15 +234,18 @@ export function ListeOperationsV4({ operations, today }: { operations: Operation
                         <span className="v4-etiquette truncate text-[10px] tracking-[0.1em] text-v4-discret">{o.meta}</span>
                       </span>
                       <Montant op={o} className="text-[19px]" />
+                      </Ligne>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               </section>
             ))}
           </div>
 
-          {/* PC : le tableau. */}
-          <div className="v4-monte squircle hidden bg-v4-carte px-[18px] pt-2 pb-2.5 lg:block" style={rang(2)}>
+          {/* PC : le tableau, et le panneau du détail à sa droite. */}
+          <div className="v4-monte hidden items-start gap-4 lg:flex" style={rang(2)}>
+          <div className="squircle min-w-0 flex-1 bg-v4-carte px-[18px] pt-2 pb-2.5">
             <table className="w-full table-fixed border-separate border-spacing-y-1 text-left">
               <thead className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">
                 <tr>
@@ -191,14 +270,32 @@ export function ListeOperationsV4({ operations, today }: { operations: Operation
                 {visibles.map((o) => (
                   <tr
                     key={o.id}
-                    className={`[&>td]:h-[52px] [&>td]:truncate [&>td]:px-1.5 ${
+                    onClick={() => ouvrir(o, true)}
+                    className={`[&>td]:h-[52px] [&>td]:truncate [&>td]:px-1.5 ${o.detail ? "cursor-pointer" : ""} ${
+                      opPanneau?.id === o.id
+                        ? "[&>td]:bg-v4-tuile [&>td:first-child]:rounded-l-2xl [&>td:last-child]:rounded-r-2xl"
+                        : ""
+                    } ${
                       o.aVenir
                         ? "text-v4-discret [&>td]:border-y-[1.5px] [&>td]:border-dashed [&>td]:border-v4-trait [&>td:first-child]:rounded-l-2xl [&>td:first-child]:border-l-[1.5px] [&>td:last-child]:rounded-r-2xl [&>td:last-child]:border-r-[1.5px]"
                         : ""
                     }`}
                   >
                     <td className="font-[family-name:var(--font-geist-mono)] text-xs">{dateCourte(o.date)}</td>
-                    <td className="text-[15px] font-semibold">{o.libelle}</td>
+                    <td className="text-[15px] font-semibold">
+                      {/* Le libellé est le bouton (clavier, lecteur d'écran) ; un clic n'importe où sur la ligne suffit. */}
+                      {o.detail ? (
+                        <button
+                          type="button"
+                          aria-pressed={opPanneau?.id === o.id}
+                          className="max-w-full truncate text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-v4-accent"
+                        >
+                          {o.libelle}
+                        </button>
+                      ) : (
+                        o.libelle
+                      )}
+                    </td>
                     <td className="text-sm text-v4-discret">{o.categorie ?? (o.type === "savings" ? "Virement" : "—")}</td>
                     <td className="v4-etiquette text-[11px] tracking-[0.08em] text-v4-discret">{o.source}</td>
                     <td className="text-right">
@@ -209,8 +306,38 @@ export function ListeOperationsV4({ operations, today }: { operations: Operation
               </tbody>
             </table>
           </div>
+          {opPanneau && (
+            <aside
+              aria-label={`Opération ${opPanneau.libelle}`}
+              className="squircle sticky top-6 flex max-h-[calc(100dvh-3rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="v4-etiquette text-v4-discret">Détail</h2>
+                <button
+                  type="button"
+                  onClick={fermerDetail}
+                  aria-label="Fermer le détail"
+                  className="squircle-sm flex h-9 w-9 items-center justify-center bg-v4-tuile"
+                >
+                  <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
+                </button>
+              </div>
+              {detail(opPanneau, fermerDetail)}
+            </aside>
+          )}
+          </div>
         </>
       )}
+
+      {/* Téléphone, fenêtre moyenne, ou tableau sans la place du panneau. */}
+      <Feuille titre={opFeuille ? NOMS_TYPE[opFeuille.type] : "Opération"} evenement={EVENEMENT_DETAIL} onFerme={fermerDetail}>
+        {opFeuille && <DansLaFeuille>{(fermer) => detail(opFeuille, fermer)}</DansLaFeuille>}
+      </Feuille>
     </>
   );
+}
+
+/** Donne au détail la fermeture animée de la feuille. */
+function DansLaFeuille({ children }: { children: (fermer: () => void) => React.ReactNode }) {
+  return children(useFermerFeuille());
 }

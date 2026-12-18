@@ -1,11 +1,9 @@
 "use client";
 
-import { Suspense, use, useEffect, useRef, useState, useTransition } from "react";
+import { Suspense, use, useRef, useState, useTransition } from "react";
 import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
-import { ICONES_CATEGORIE, Trace } from "@/components/v4/Icone";
 import type { CompteV4 } from "@/lib/accueil-v4";
 import {
-  iconeCategorie,
   jourAffiche,
   libelleParDefaut,
   montantSaisi,
@@ -16,7 +14,8 @@ import {
 import { todayDateString } from "@/lib/dates";
 import { montantV4 } from "@/lib/montant-v4";
 import type { TransactionType } from "@/lib/transactions/types";
-import { ajouterOperation, creerCategorie } from "../transactions/actions";
+import { ajouterOperation } from "../transactions/actions";
+import { CHAMP, ChampDate, Choix, ChoixCategorie, RANGEE_QUI_GLISSE, SAISIE_TEXTE } from "./ChampsV4";
 
 // Feuille « Ajouter une dépense » de la V4 (chantier 4, maquette « Ajout »),
 // posée une seule fois par la mise en page V4. Le « + » de la barre du bas,
@@ -73,13 +72,6 @@ const TYPES: Record<
 
 const TOUCHES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "effacer"];
 
-// Icônes des catégories (traits des maquettes), choisies d'après le nom.
-const RANGEE_QUI_GLISSE = "-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
-const CHAMP =
-  "squircle-sm flex h-12 min-w-0 items-center gap-3 bg-v4-carte px-3.5 outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent";
-// 16 px au moins : en dessous, l'iPhone zoome sur le champ.
-const SAISIE_TEXTE =
-  "min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:font-normal placeholder:text-v4-discret";
 
 export function AjoutV4({ comptes, donnees }: { comptes: Promise<CompteV4[]>; donnees: Promise<DonneesAjoutV4> }) {
   const [type, setType] = useState<TransactionType>("expense");
@@ -116,15 +108,8 @@ function Formulaire({
   const comptes = use(promesse);
   const { categories: lues, libelles } = use(donnees);
   const fermer = useFermerFeuille();
-  const [choixCategorie, setChoixCategorie] = useState<string | null>(null);
+  const [choixCategorie, setChoixCategorie] = useState<DonneesAjoutV4["categories"][number] | null>(null);
   const [libelle, setLibelle] = useState("");
-  // « + Nouvelle » : le champ du nom remplace la rangée le temps de le taper.
-  const [nouvelle, setNouvelle] = useState(false);
-  const [nomNouvelle, setNomNouvelle] = useState("");
-  const [erreurCategorie, setErreurCategorie] = useState<string | null>(null);
-  const [ajoutees, setAjoutees] = useState<{ id: string; name: string }[]>([]);
-  const [creation, demarrerCreation] = useTransition();
-  const rangee = useRef<HTMLDivElement>(null);
   const [saisie, setSaisie] = useState("");
   const [choixCompte, setChoixCompte] = useState<string | null>(null);
   const [choixVers, setChoixVers] = useState<string | null>(null);
@@ -144,16 +129,8 @@ function Formulaire({
     comptes[0];
   const autres = comptes.filter((c) => c.id !== compte?.id);
   const vers = autres.find((c) => c.id === choixVers) ?? autres.find((c) => c.kind === "savings") ?? autres[0];
+  const categorie = type === "savings" ? null : choixCategorie;
 
-  // Une catégorie créée ici apparaît tout de suite, avant que la liste relue
-  // par la mise en page n'arrive.
-  const categories = [...lues, ...ajoutees.filter((a) => !lues.some((c) => c.id === a.id))];
-  const categorie = type === "savings" ? undefined : categories.find((c) => c.id === choixCategorie);
-
-  // En quittant le champ « Nouvelle », la rangée montre la catégorie choisie.
-  useEffect(() => {
-    if (!nouvelle) rangee.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [nouvelle]);
 
   const t = TYPES[type];
   const montant = montantSaisi(saisie);
@@ -167,43 +144,13 @@ function Formulaire({
     setSaisie((s) => taperTouche(s, touche));
   }
 
-  function fermerNouvelle() {
-    setNouvelle(false);
-    setNomNouvelle("");
-    setErreurCategorie(null);
-  }
-
-  function creer() {
-    const nom = nomNouvelle.trim();
-    if (!nom || creation) return;
-    // Nom déjà dans la rangée : on la choisit, sans rien créer.
-    const deja = categories.find((c) => c.name.toLocaleLowerCase("fr") === nom.toLocaleLowerCase("fr"));
-    if (deja) {
-      setChoixCategorie(deja.id);
-      return fermerNouvelle();
-    }
-    demarrerCreation(async () => {
-      let reponse: Awaited<ReturnType<typeof creerCategorie>>;
-      try {
-        reponse = await creerCategorie(nom);
-      } catch {
-        reponse = { erreur: "Pas de connexion : la catégorie n'a pas été créée." };
-      }
-      const creee = reponse.categorie;
-      if (!creee) return setErreurCategorie(reponse.erreur ?? "La catégorie n'a pas été créée.");
-      setAjoutees((a) => [...a, creee]);
-      setChoixCategorie(creee.id);
-      fermerNouvelle();
-    });
-  }
-
   // Libellé rapide : remplit le libellé, le type et la catégorie, comme dans
   // l'ancien formulaire. Le montant reste à taper.
   function appliquer(rapide: DonneesAjoutV4["libelles"][number]) {
     setErreur(null);
     setLibelle(rapide.label);
     setType(rapide.type);
-    setChoixCategorie(rapide.categoryId);
+    setChoixCategorie(lues.find((c) => c.id === rapide.categoryId) ?? null);
   }
 
   function envoyer(e: React.FormEvent<HTMLFormElement>) {
@@ -282,91 +229,7 @@ function Formulaire({
 
       {/* Catégories : toutes celles de l'utilisateur, dans l'ordre des
           Réglages ; un second appui enlève la catégorie. Pas pour un virement. */}
-      {type !== "savings" &&
-        (nouvelle ? (
-          <div className="flex flex-col gap-1">
-            <div className="flex h-[72px] items-center gap-2">
-              <label className={`${CHAMP} flex-1`}>
-                <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">
-                  Nom<span className="sr-only"> de la nouvelle catégorie</span>
-                </span>
-                <input
-                  autoFocus
-                  value={nomNouvelle}
-                  maxLength={40}
-                  enterKeyHint="done"
-                  autoCapitalize="sentences"
-                  onChange={(e) => {
-                    setErreurCategorie(null);
-                    setNomNouvelle(e.target.value);
-                  }}
-                  onKeyDown={(e) => {
-                    // Entrée crée la catégorie (pas l'opération) ; Échap
-                    // revient aux vignettes sans fermer la feuille.
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      creer();
-                    } else if (e.key === "Escape") {
-                      e.preventDefault();
-                      fermerNouvelle();
-                    }
-                  }}
-                  className={SAISIE_TEXTE}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={creer}
-                disabled={!nomNouvelle.trim() || creation}
-                className="squircle-sm h-12 shrink-0 bg-v4-inverse px-4 text-sm font-semibold text-v4-sur-inverse disabled:opacity-40"
-              >
-                {creation ? "…" : "Créer"}
-              </button>
-              <button
-                type="button"
-                onClick={fermerNouvelle}
-                aria-label="Annuler la nouvelle catégorie"
-                className="squircle-sm flex h-12 w-12 shrink-0 items-center justify-center bg-v4-carte"
-              >
-                <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} />
-              </button>
-            </div>
-            {erreurCategorie && (
-              <p role="alert" className="text-sm font-semibold text-v4-depense-petit">
-                {erreurCategorie}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div ref={rangee} role="group" aria-label="Catégorie" className={RANGEE_QUI_GLISSE}>
-            {categories.map((c) => {
-              const choisie = c.id === categorie?.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={choisie}
-                  title={c.name}
-                  onClick={() => setChoixCategorie(choisie ? null : c.id)}
-                  className={`squircle-sm flex h-[72px] w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 px-1.5 text-xs font-semibold ${
-                    choisie ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
-                  }`}
-                >
-                  <Trace d={ICONES_CATEGORIE[iconeCategorie(c.name)]} />
-                  <span className="w-full truncate text-center">{c.name}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setNouvelle(true)}
-              className="squircle-sm flex h-[72px] w-[76px] shrink-0 flex-col items-center justify-center gap-1.5 border-[1.5px] border-dashed border-v4-discret/50 text-xs font-semibold text-v4-discret"
-            >
-              <Trace d="M10 4v12M4 10h12" epaisseur={1.8} />
-              Nouvelle
-            </button>
-          </div>
-        ))}
+      {type !== "savings" && <ChoixCategorie categories={lues} choisie={categorie} onChoisir={setChoixCategorie} />}
 
       {/* Libellé facultatif : le texte grisé montre ce qui sera enregistré. */}
       <label className={CHAMP}>
@@ -422,20 +285,7 @@ function Formulaire({
           </Choix>
         )}
         <Choix etiquette="Date" valeur={jourAffiche(date ?? today, today)} large={type === "savings"}>
-          <input
-            type="date"
-            required
-            value={date ?? today}
-            onChange={(e) => setDate(e.target.value || null)}
-            // Sur ordinateur, un clic n'importe où ouvre le calendrier.
-            onClick={(e) => {
-              try {
-                e.currentTarget.showPicker();
-              } catch {
-                // Navigateur sans showPicker : le champ s'ouvre comme d'habitude.
-              }
-            }}
-          />
+          <ChampDate valeur={date ?? today} onChange={setDate} />
         </Choix>
       </div>
 
@@ -483,33 +333,5 @@ function Formulaire({
         )}
       </button>
     </form>
-  );
-}
-
-/**
- * Case « COMPTE Perso ⌄ » ou « DATE Aujourd'hui » : le vrai champ (liste ou
- * date) est posé dessus, invisible, et ouvre le sélecteur du téléphone.
- */
-function Choix({
-  etiquette,
-  valeur,
-  large = false,
-  children,
-}: {
-  etiquette: string;
-  valeur: string;
-  large?: boolean;
-  children: React.ReactElement;
-}) {
-  return (
-    <label
-      className={`squircle-sm relative flex h-12 min-w-0 items-center justify-between gap-2 bg-v4-carte px-3.5 outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent ${
-        large ? "col-span-2" : ""
-      }`}
-    >
-      <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">{etiquette}</span>
-      <span className="truncate text-sm font-semibold">{valeur}</span>
-      <span className="absolute inset-0 opacity-0 [&>*]:h-full [&>*]:w-full [&>*]:cursor-pointer">{children}</span>
-    </label>
   );
 }
