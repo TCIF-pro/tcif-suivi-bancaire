@@ -18,6 +18,7 @@ import { formatCurrency } from "@/lib/format";
 import { montantV4 } from "@/lib/montant-v4";
 import { MontantV4 } from "@/components/v4/MontantV4";
 import { ICONES_CATEGORIE, ICONES_OPERATION, Trace } from "@/components/v4/Icone";
+import { PastilleCompte } from "@/components/v4/PastilleCompte";
 import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v4";
 
 // Partie vivante de la page Abonnements V4 (AbonnementsV4.tsx) : le compte,
@@ -32,6 +33,8 @@ import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
 const ETIQUETTE = "v4-etiquette text-[10px] tracking-[0.12em]";
+
+const TOUS = { id: "", nom: "Tous les comptes" };
 
 /** Le gros chiffre : plus petit quand il est long, pour tenir dans la demi-carte du téléphone. */
 const taille = (texte: string, grand: string) =>
@@ -103,20 +106,17 @@ export function ListeAbonnementsV4({
 
   return (
     <div className={PAGE}>
-      {/* Le compte ; sur PC, au-dessus du titre, avec le nombre d'abonnements. */}
+      {/* Le compte ; sur PC, à côté du titre. */}
       <div className={ENTETE}>
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <ChoixCompte comptes={comptes} valeur={compte} onChange={choisirCompte} />
-            <span className={`${ETIQUETTE} hidden text-v4-discret lg:inline`}>· {nombre}</span>
-          </div>
+        <div className="flex min-w-0 items-center gap-4">
           <h1 className="sr-only lg:not-sr-only lg:text-[32px] lg:font-semibold lg:tracking-[-0.01em]">Abonnements</h1>
+          <PastilleCompte options={[TOUS, ...comptes]} valeur={compte} onChange={choisirCompte} />
         </div>
         {/* En attendant la feuille V4 (étape B) : l'ancien formulaire. */}
         <Link
           href="/subscriptions/new"
           aria-label="Nouvel abonnement"
-          className="v4-appui squircle-sm flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 bg-v4-inverse text-sm font-semibold text-v4-sur-inverse lg:mb-1 lg:w-auto lg:px-4"
+          className="v4-appui squircle-sm flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 bg-v4-inverse text-sm font-semibold text-v4-sur-inverse lg:h-10 lg:w-auto lg:px-4"
         >
           <Trace d="M10 4v12M4 10h12" epaisseur={2.2} taille={18} />
           <span className="hidden lg:inline">Nouvel abonnement</span>
@@ -129,8 +129,15 @@ export function ListeAbonnementsV4({
           <h2 className={`${ETIQUETTE} text-v4-discret-inverse`}>Prochain</h2>
           {prochain ? (
             <>
-              <span className={`v4-chiffres uppercase leading-[0.9] ${taille(echeance(prochain.prochain, today).court, "lg:text-[56px]")}`}>
-                {echeance(prochain.prochain, today).court}
+              {/* « 3 J » en gros ; « Aujourd'hui » et « Demain » plus petits, centrés dans la même place. */}
+              <span className="flex h-9 items-center lg:h-[50px]">
+                <span
+                  className={`v4-chiffres uppercase ${
+                    echeance(prochain.prochain, today).jours <= 1 ? "text-[21px] lg:text-[34px]" : "text-[40px] lg:text-[56px]"
+                  }`}
+                >
+                  {echeance(prochain.prochain, today).court}
+                </span>
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate text-sm font-semibold lg:text-[15px]">{prochain.nom}</span>
@@ -164,7 +171,7 @@ export function ListeAbonnementsV4({
             </span>
             <span className={`${ETIQUETTE} text-v4-discret`}>{nombre}</span>
           </span>
-          <span className="hidden text-sm text-v4-discret lg:block">Les abonnements annuels sont ramenés au mois.</span>
+          <span className="hidden text-sm text-v4-discret lg:block">{nombre}, les annuels ramenés au mois.</span>
         </section>
 
         {/* PC : le coût sur un an. */}
@@ -283,43 +290,6 @@ export function ListeAbonnementsV4({
               </tbody>
             </table>
           </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Le compte affiché : un menu natif posé, invisible, sur le bouton (comme dans Opérations). */
-function ChoixCompte({
-  comptes,
-  valeur,
-  onChange,
-}: {
-  comptes: { id: string; nom: string }[];
-  valeur: string;
-  onChange: (id: string) => void;
-}) {
-  const nom = comptes.find((c) => c.id === valeur)?.nom ?? "Tous les comptes";
-  return (
-    <div className="squircle-sm relative flex h-11 w-fit max-w-full items-center gap-2 bg-v4-carte px-4 text-[15px] font-semibold outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent lg:v4-etiquette lg:h-auto lg:bg-transparent lg:p-0 lg:font-normal lg:text-v4-discret">
-      <span className="truncate">{nom}</span>
-      {comptes.length > 1 && (
-        <>
-          <Trace d="M5 7.5l5 5 5-5" epaisseur={1.8} taille={12} />
-          {/* 16 px : en dessous, l'iPhone zoome. */}
-          <select
-            aria-label="Compte affiché"
-            value={valeur}
-            onChange={(e) => onChange(e.target.value)}
-            className="absolute inset-0 cursor-pointer text-base opacity-0"
-          >
-            <option value="">Tous les comptes</option>
-            {comptes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nom}
-              </option>
-            ))}
-          </select>
         </>
       )}
     </div>

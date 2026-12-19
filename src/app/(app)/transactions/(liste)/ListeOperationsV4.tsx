@@ -8,6 +8,7 @@ import { dateCourte } from "@/lib/accueil-v4";
 import { montantV4, type SensMontant } from "@/lib/montant-v4";
 import { FILTRES, garde, parJour, type FiltreOperations, type OperationV4 } from "@/lib/operations-v4";
 import { ICONES_OPERATION, Tourne, Trace } from "@/components/v4/Icone";
+import { PastilleCompte } from "@/components/v4/PastilleCompte";
 import { DetailOperationV4 } from "./DetailOperationV4";
 import { SiAttente, useAttente } from "./AttenteOperationsV4";
 
@@ -43,7 +44,7 @@ const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 const adresse = (compte: string, mois: string, q = "") =>
   `/transactions?compte=${compte}&mois=${mois}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
 
-/** Le compte affiché : un menu natif posé, invisible, sur le bouton. Une recherche en cours suit. */
+/** Le compte affiché (la pastille). Une recherche en cours suit. */
 export function ChoixCompteV4({
   comptes,
   compte,
@@ -56,31 +57,7 @@ export function ChoixCompteV4({
   q?: string;
 }) {
   const { aller } = useAttente();
-  const plusieurs = comptes.length > 1;
-
-  return (
-    <div className="squircle-sm relative flex h-11 w-fit max-w-full items-center gap-2 bg-v4-carte px-4 text-[15px] font-semibold outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent lg:v4-etiquette lg:h-auto lg:bg-transparent lg:p-0 lg:font-normal lg:text-v4-discret">
-      <span className="truncate">{comptes.find((c) => c.id === compte)?.nom}</span>
-      {plusieurs && (
-        <>
-          <Trace d="M5 7.5l5 5 5-5" epaisseur={1.8} taille={12} />
-          {/* 16 px : en dessous, l'iPhone zoome. */}
-          <select
-            aria-label="Compte affiché"
-            value={compte}
-            onChange={(e) => aller(adresse(e.target.value, mois, q), "mois")}
-            className="absolute inset-0 cursor-pointer text-base opacity-0"
-          >
-            {comptes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nom}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
-    </div>
-  );
+  return <PastilleCompte options={comptes} valeur={compte} onChange={(id) => aller(adresse(id, mois, q), "mois")} />;
 }
 
 const LOUPE = "M8.5 3.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12.2 12.2L16.5 16.5";
@@ -157,7 +134,7 @@ export function RechercheV4({ q = "", compte, mois }: { q?: string; compte: stri
         envoyer(texte);
         champ.current?.blur();
       }}
-      className="flex min-w-0 flex-1 justify-end lg:mb-1.5 lg:flex-none"
+      className="flex min-w-0 flex-1 justify-end lg:flex-none"
     >
       <button
         ref={loupe}

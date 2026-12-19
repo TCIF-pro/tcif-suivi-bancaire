@@ -225,9 +225,6 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
           >
             <ComptesV4 comptes={comptes} />
           </Suspense>
-          <p className="v4-etiquette px-2 pt-1.5 pb-0.5 text-[10px] leading-normal tracking-[0.12em] text-v4-discret">
-            L&apos;œil cache un compte de l&apos;accueil
-          </p>
         </div>
       </section>
 

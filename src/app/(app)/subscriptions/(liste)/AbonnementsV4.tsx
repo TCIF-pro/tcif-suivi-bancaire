@@ -33,11 +33,11 @@ export function SqueletteAbonnementsV4({ className = "" }: { className?: string 
   return (
     <EcranDeChargement quoi="des abonnements" className={`${PAGE} ${className}`}>
       <div className={ENTETE}>
-        <div className="flex flex-col gap-2">
-          <Bloc className="squircle-sm h-11 w-40 lg:h-3 lg:w-44" />
+        <div className="flex items-center gap-4">
           <span className="hidden text-[32px] font-semibold tracking-[-0.01em] lg:block">Abonnements</span>
+          <Bloc className="squircle-sm h-11 w-48 lg:h-10" />
         </div>
-        <Bloc className="squircle-sm h-11 w-11 lg:mb-1 lg:w-44" />
+        <Bloc className="squircle-sm h-11 w-11 lg:h-10 lg:w-44" />
       </div>
       <div className={CARTES}>
         {[0, 1, 2].map((i) => (
