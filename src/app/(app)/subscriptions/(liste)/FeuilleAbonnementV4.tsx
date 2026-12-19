@@ -1,0 +1,341 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useFermerFeuille } from "@/components/v4/Feuille";
+import { Tourne } from "@/components/v4/Icone";
+import { moisDe, nouvelleEcheance, premiereEcheance, type AbonnementV4 } from "@/lib/abonnements-v4";
+import { dateCourte } from "@/lib/accueil-v4";
+import { montantSaisi } from "@/lib/ajout-v4";
+import { daysBetween } from "@/lib/dates";
+import { montantV4 } from "@/lib/montant-v4";
+import type { SubscriptionFrequency } from "@/lib/subscriptions/compute";
+import { CHAMP, Choix, ChoixCategorie, GARDE_LE_FOCUS, SAISIE_TEXTE } from "../../components/ChampsV4";
+import { creerAbonnementV4, modifierAbonnementV4 } from "../actions";
+
+// Feuille « Nouvel abonnement » de la V4 (chantier 6, étape B, maquette 05),
+// qui sert aussi à modifier (préremplie). Posée dans la Feuille de la page
+// (ListeAbonnementsV4.tsx).
+// - Le jour du prélèvement : une rangée qui glisse sur téléphone, deux
+//   rangées de 16 sur PC ; le mois en plus pour un abonnement annuel.
+// - La prochaine échéance est recalculée par le serveur (actions.ts) ; la
+//   feuille montre la même, calculée par la même règle (src/lib).
+// - Abonnement épargne (modifier seulement) : pas de catégorie, le livret
+//   d'arrivée est affiché sans pouvoir changer (chantier 8).
+// - Entrée enregistre sur PC : depuis un champ, ou quand le focus est resté
+//   sur la feuille (les boutons ne le prennent pas au clic).
+// - Le bouton répond tout de suite : « Enregistrement… », puis « Enregistré ✓ »
+//   un court instant avant de fermer ; en cas d'échec, la feuille reste
+//   ouverte avec le message.
+
+const ENREGISTRE_MS = 600;
+const MOIS = ["Janv", "Févr", "Mars", "Avr", "Mai", "Juin", "Juil", "Août", "Sept", "Oct", "Nov", "Déc"];
+const JOURS = Array.from({ length: 31 }, (_, i) => i + 1);
+const ETIQUETTE = "v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret";
+// Téléphone : la rangée glisse. PC : une grille, sans les marges de la rangée.
+const RANGEE =
+  "-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:grid lg:gap-1 lg:overflow-visible lg:px-0";
+
+const enTexte = (montant: number) => montant.toFixed(2).replace(".", ",");
+
+/** Ramène le bouton choisi au milieu de sa rangée (téléphone ; sur PC, rien ne glisse). */
+function centrer(rangee: HTMLElement | null) {
+  const choisi = rangee?.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (rangee && choisi) rangee.scrollLeft = choisi.offsetLeft - (rangee.clientWidth - choisi.offsetWidth) / 2;
+}
+
+export function FormulaireAbonnementV4({
+  abonnement: a,
+  categories,
+  comptes,
+  compteParDefaut,
+  today,
+}: {
+  /** null : nouvel abonnement. */
+  abonnement: AbonnementV4 | null;
+  categories: { id: string; name: string }[];
+  comptes: { id: string; nom: string }[];
+  compteParDefaut: string;
+  today: string;
+}) {
+  const fermer = useFermerFeuille();
+  const [texteMontant, setTexteMontant] = useState(a ? enTexte(a.montant) : "");
+  const [nom, setNom] = useState(a?.nom ?? "");
+  const [rythme, setRythme] = useState<SubscriptionFrequency>(a?.rythme ?? "monthly");
+  // Nouveau : aujourd'hui par défaut (le « Prochain » le dit).
+  const [jour, setJour] = useState(a?.jour ?? Number(today.slice(8)));
+  const [mois, setMois] = useState(moisDe(a?.prochain ?? today));
+  const [categorie, setCategorie] = useState(
+    a
+      ? a.categorieId
+        ? { id: a.categorieId, name: a.categorie ?? "" }
+        : null
+      : (categories.find((c) => c.name.toLocaleLowerCase("fr") === "abonnements") ?? null),
+  );
+  const [compteId, setCompteId] = useState(a?.compteId ?? compteParDefaut);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [enCours, demarrer] = useTransition();
+  const [fait, setFait] = useState(false);
+  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const jours = useRef<HTMLDivElement>(null);
+  const lesMois = useRef<HTMLDivElement>(null);
+
+  const annuel = rythme === "annual";
+  const epargne = a?.epargne === true;
+  const montant = montantSaisi(texteMontant);
+  const comptesPossibles = epargne ? comptes.filter((c) => c.id !== a.versId) : comptes;
+  const compte = comptesPossibles.find((c) => c.id === compteId) ?? comptesPossibles[0];
+  const pret = montant > 0 && nom.trim() !== "" && Boolean(compte);
+  const occupe = enCours || fait;
+  const prochain =
+    (a ? nouvelleEcheance(a, { rythme, jour, mois }, today) : premiereEcheance(rythme, jour, mois, today)) ??
+    a!.prochain;
+  const ecart = daysBetween(today, prochain);
+
+  // Feuille fermée pendant « Enregistré ✓ » : la minuterie part avec elle.
+  useEffect(() => {
+    const m = minuterie;
+    return () => clearTimeout(m.current);
+  }, []);
+
+  // Le jour et le mois choisis sont visibles dans leur rangée (téléphone), une
+  // image plus tard : la feuille est alors ouverte.
+  useEffect(() => {
+    const image = requestAnimationFrame(() => {
+      centrer(jours.current);
+      centrer(lesMois.current);
+    });
+    return () => cancelAnimationFrame(image);
+  }, [annuel]);
+
+  function changer<T>(maj: (valeur: T) => void) {
+    return (valeur: T) => {
+      setErreur(null);
+      maj(valeur);
+    };
+  }
+
+  function envoyer(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!pret || occupe) return;
+    const donnees = new FormData(e.currentTarget);
+    setErreur(null);
+    demarrer(async () => {
+      let r: { erreur?: string };
+      try {
+        r = a ? await modifierAbonnementV4(a.id, donnees) : await creerAbonnementV4(donnees);
+      } catch {
+        r = { erreur: "Pas de connexion : l'abonnement n'a pas été enregistré." };
+      }
+      if (r.erreur) return setErreur(r.erreur);
+      setFait(true);
+      minuterie.current = setTimeout(fermer, ENREGISTRE_MS);
+    });
+  }
+
+  // Entrée sur la feuille elle-même (modifier) ou sur la liste des comptes :
+  // enregistre. Dans un champ, le navigateur le fait déjà.
+  function auClavier(e: React.KeyboardEvent<HTMLFormElement>) {
+    if (e.key !== "Enter" || e.defaultPrevented) return;
+    if (e.target !== e.currentTarget && (e.target as HTMLElement).tagName !== "SELECT") return;
+    e.preventDefault();
+    e.currentTarget.requestSubmit();
+  }
+
+  return (
+    <form
+      onSubmit={envoyer}
+      onKeyDown={auClavier}
+      // Modifier : le focus sur la feuille, pas sur le montant (le clavier
+      // du téléphone ne s'ouvre pas tout seul). Nouveau : sur le montant.
+      tabIndex={-1}
+      data-focus-initial={a ? "" : undefined}
+      className="flex flex-col gap-2 outline-none lg:min-h-0 lg:ecran-bas:gap-1.5"
+    >
+      <input type="hidden" name="amount" value={texteMontant.replace(/,$/, "")} />
+      <input type="hidden" name="frequency" value={rythme} />
+      <input type="hidden" name="jour" value={jour} />
+      <input type="hidden" name="mois" value={mois} />
+      <input type="hidden" name="category_id" value={epargne ? "" : (categorie?.id ?? "")} />
+      <input type="hidden" name="account_id" value={compte?.id ?? ""} />
+
+      {/* Le gros montant : rouge, noir pour un virement d'épargne, gris à 0. */}
+      <label className="flex h-[84px] shrink-0 flex-col items-center justify-center gap-0.5 lg:ecran-bas:h-[68px]">
+        <span className={ETIQUETTE}>Montant</span>
+        <span
+          className={`v4-chiffres flex items-end text-[60px] tabular-nums lg:ecran-bas:text-[48px] ${
+            montant > 0 ? (epargne ? "text-v4-encre" : "text-v4-depense") : "text-v4-discret"
+          }`}
+        >
+          {montant > 0 && <span aria-hidden="true">−</span>}
+          <input
+            data-focus-initial={a ? undefined : ""}
+            inputMode="decimal"
+            enterKeyHint="done"
+            autoComplete="off"
+            placeholder="0,00"
+            value={texteMontant}
+            onChange={(e) => {
+              const texte = e.target.value.replace(".", ",").replace(/\s/g, "");
+              if (/^\d{0,6}(,\d{0,2})?$/.test(texte)) {
+                setErreur(null);
+                setTexteMontant(texte);
+              }
+            }}
+            // Le champ prend la largeur du montant ; à défaut (vieux
+            // navigateurs), une largeur estimée en chiffres.
+            style={{ "--largeur": `${Math.max(texteMontant.length, 4)}ch` } as React.CSSProperties}
+            className="w-[var(--largeur)] bg-transparent text-center tabular-nums outline-none placeholder:text-v4-discret/60 [field-sizing:content] supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:min-w-[1ch] focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8"
+          />
+          <span aria-hidden="true" className="text-[0.46em] leading-[1.6] text-v4-discret">
+            &nbsp;€
+          </span>
+        </span>
+      </label>
+
+      {/* Le milieu : sur PC, il défile seul si la feuille manque de place
+          (marges négatives : la rangée des catégories garde ses bords). */}
+      <div className="flex flex-col gap-2 lg:-mx-4 lg:-my-1 lg:min-h-0 lg:overflow-y-auto lg:px-4 lg:py-1 lg:ecran-bas:gap-1.5 lg:[&>*]:shrink-0">
+        <label className={`${CHAMP} lg:ecran-bas:h-10`}>
+          <span className={`${ETIQUETTE} w-11 shrink-0`}>Nom</span>
+          <input
+            name="name"
+            value={nom}
+            maxLength={80}
+            placeholder="Ex. Box internet"
+            autoCapitalize="sentences"
+            enterKeyHint="done"
+            onChange={(e) => changer(setNom)(e.target.value)}
+            className={SAISIE_TEXTE}
+          />
+        </label>
+
+        <div role="group" aria-label="Rythme" className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
+          {(["monthly", "annual"] as const).map((choix) => (
+            <button
+              key={choix}
+              type="button"
+              aria-pressed={rythme === choix}
+              onMouseDown={GARDE_LE_FOCUS}
+              onClick={() => changer(setRythme)(choix)}
+              className={`v4-appui squircle-sm h-[38px] text-sm font-semibold lg:ecran-bas:h-9 ${
+                rythme === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
+              }`}
+            >
+              {choix === "monthly" ? "Tous les mois" : "Tous les ans"}
+            </button>
+          ))}
+        </div>
+
+        {/* Le jour (et le mois) du prélèvement, et ce que ça donne. */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-baseline justify-between gap-2 px-1 pt-1">
+            <span className={ETIQUETTE}>{annuel ? "Prélevé le (mois puis jour)" : "Prélevé le"}</span>
+            <span aria-live="polite" className={`${ETIQUETTE} text-v4-encre`}>
+              Prochain : {ecart === 0 ? "aujourd'hui" : ecart === 1 ? "demain" : dateCourte(prochain, true)}
+            </span>
+          </div>
+          {annuel && (
+            <div ref={lesMois} role="group" aria-label="Mois du prélèvement" className={`${RANGEE} lg:grid-cols-12`}>
+              {MOIS.map((nomMois, i) => (
+                <button
+                  key={nomMois}
+                  type="button"
+                  aria-pressed={mois === i + 1}
+                  aria-label={new Date(2026, i, 1).toLocaleDateString("fr-FR", { month: "long" })}
+                  onMouseDown={GARDE_LE_FOCUS}
+                  onClick={() => changer(setMois)(i + 1)}
+                  className={`v4-appui squircle-sm v4-etiquette h-[38px] shrink-0 px-3 text-xs tracking-[0.08em] lg:px-0 lg:ecran-bas:h-9 ${
+                    mois === i + 1 ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
+                  }`}
+                >
+                  {nomMois}
+                </button>
+              ))}
+            </div>
+          )}
+          <div ref={jours} role="group" aria-label="Jour du prélèvement" className={`${RANGEE} lg:grid-cols-16`}>
+            {JOURS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={jour === n}
+                aria-label={`Le ${n}`}
+                onMouseDown={GARDE_LE_FOCUS}
+                onClick={() => changer(setJour)(n)}
+                className={`v4-appui squircle-sm v4-chiffres h-[52px] w-[46px] shrink-0 text-xl font-extrabold [font-stretch:75%] lg:h-10 lg:w-auto lg:text-lg lg:ecran-bas:h-9 ${
+                  jour === n ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Catégorie : pas pour un virement d'épargne. */}
+        {!epargne && (
+          <div className="flex flex-col gap-1.5">
+            <span className={`${ETIQUETTE} px-1 pt-1`}>Catégorie</span>
+            <ChoixCategorie categories={categories} choisie={categorie} onChoisir={changer(setCategorie)} />
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2 lg:ecran-bas:[&>*]:h-10">
+          <Choix etiquette={epargne ? "De" : "Compte"} valeur={`${compte?.nom ?? "Aucun"} ⌄`} large={!epargne}>
+            <select value={compte?.id ?? ""} onChange={(e) => changer(setCompteId)(e.target.value)}>
+              {comptesPossibles.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nom}
+                </option>
+              ))}
+            </select>
+          </Choix>
+          {epargne && (
+            <div className="squircle-sm flex h-12 min-w-0 items-center justify-between gap-2 bg-v4-carte/60 px-3.5">
+              <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">Vers</span>
+              <span className="truncate text-sm font-semibold">{a.vers ?? "Livret"}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {erreur && (
+        <p role="alert" className="shrink-0 text-center text-sm font-semibold text-v4-depense-petit">
+          {erreur}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={!pret}
+        aria-busy={enCours && !fait}
+        aria-live="polite"
+        className="v4-appui squircle flex h-[62px] shrink-0 items-center justify-between gap-3 bg-v4-inverse px-6 text-v4-sur-inverse disabled:opacity-40 lg:ecran-bas:h-[52px]"
+      >
+        <span className="inline-flex items-center gap-2 text-[17px] font-semibold">
+          {fait ? (
+            "Enregistré ✓"
+          ) : enCours ? (
+            <>
+              <Tourne />
+              Enregistrement…
+            </>
+          ) : a ? (
+            "Enregistrer"
+          ) : (
+            "Créer l'abonnement"
+          )}
+        </span>
+        {montant > 0 && (
+          <span
+            className={`v4-chiffres text-[20px] font-extrabold whitespace-nowrap [font-stretch:75%] ${
+              epargne ? "" : "text-v4-depense"
+            }`}
+          >
+            −{montantV4(montant).chiffres}&nbsp;€/{annuel ? "an" : "mois"}
+          </span>
+        )}
+      </button>
+    </form>
+  );
+}

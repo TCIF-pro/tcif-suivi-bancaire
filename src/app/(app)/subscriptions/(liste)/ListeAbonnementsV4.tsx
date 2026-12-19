@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { flushSync } from "react-dom";
+import { Feuille } from "@/components/v4/Feuille";
 import {
   echeance,
   eurosRonds,
@@ -20,6 +21,7 @@ import { MontantV4 } from "@/components/v4/MontantV4";
 import { ICONES_CATEGORIE, ICONES_OPERATION, Trace } from "@/components/v4/Icone";
 import { PastilleCompte } from "@/components/v4/PastilleCompte";
 import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v4";
+import { FormulaireAbonnementV4 } from "./FeuilleAbonnementV4";
 
 // Partie vivante de la page Abonnements V4 (AbonnementsV4.tsx) : le compte,
 // les cartes, les filtres et la liste. Tout est déjà chargé (quelques
@@ -35,6 +37,7 @@ const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 const ETIQUETTE = "v4-etiquette text-[10px] tracking-[0.12em]";
 
 const TOUS = { id: "", nom: "Tous les comptes" };
+const EVENEMENT = "v4:abonnement";
 
 /** Le gros chiffre : plus petit quand il est long, pour tenir dans la demi-carte du téléphone. */
 const taille = (texte: string, grand: string) =>
@@ -69,22 +72,39 @@ function ouVa(a: AbonnementV4, tousLesComptes: boolean) {
 export function ListeAbonnementsV4({
   abonnements: tous,
   comptes,
+  categories,
+  comptePrincipal,
   today,
   compteInitial,
 }: {
   abonnements: AbonnementV4[];
   comptes: { id: string; nom: string }[];
+  categories: { id: string; name: string }[];
+  /** Compte proposé pour un nouvel abonnement quand tous les comptes sont affichés. */
+  comptePrincipal: string;
   today: string;
   compteInitial?: string;
 }) {
   const [compte, setCompte] = useState(comptes.some((c) => c.id === compteInitial) ? compteInitial! : "");
   const [filtre, setFiltre] = useState<FiltreAbonnements>("tous");
+  // La feuille : null pour un nouvel abonnement. Recréée à chaque ouverture.
+  const [edite, setEdite] = useState<AbonnementV4 | null>(null);
+  const [tour, setTour] = useState(0);
 
   const tousLesComptes = compte === "";
   const abonnements = tousLesComptes ? tous : tous.filter((a) => a.compteId === compte);
   const visibles = abonnements.filter((a) => gardeAbonnement(filtre, a));
   const totaux = totauxAbonnements(abonnements);
   const prochain = abonnements[0];
+
+  /** Ouvre la feuille, vide ou préremplie : son contenu est prêt avant qu'elle ne s'ouvre. */
+  function ouvrirFeuille(a: AbonnementV4 | null) {
+    flushSync(() => {
+      setEdite(a);
+      setTour((t) => t + 1);
+    });
+    window.dispatchEvent(new Event(EVENEMENT));
+  }
 
   function choisirCompte(id: string) {
     setCompte(id);
@@ -112,15 +132,15 @@ export function ListeAbonnementsV4({
           <h1 className="sr-only lg:not-sr-only lg:text-[32px] lg:font-semibold lg:tracking-[-0.01em]">Abonnements</h1>
           <PastilleCompte options={[TOUS, ...comptes]} valeur={compte} onChange={choisirCompte} />
         </div>
-        {/* En attendant la feuille V4 (étape B) : l'ancien formulaire. */}
-        <Link
-          href="/subscriptions/new"
+        <button
+          type="button"
+          onClick={() => ouvrirFeuille(null)}
           aria-label="Nouvel abonnement"
           className="v4-appui squircle-sm flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 bg-v4-inverse text-sm font-semibold text-v4-sur-inverse lg:h-10 lg:w-auto lg:px-4"
         >
           <Trace d="M10 4v12M4 10h12" epaisseur={2.2} taille={18} />
           <span className="hidden lg:inline">Nouvel abonnement</span>
-        </Link>
+        </button>
       </div>
 
       <div className={CARTES}>
@@ -292,6 +312,17 @@ export function ListeAbonnementsV4({
           </div>
         </>
       )}
+
+      <Feuille titre={edite ? "Modifier l'abonnement" : "Nouvel abonnement"} evenement={EVENEMENT}>
+        <FormulaireAbonnementV4
+          key={tour}
+          abonnement={edite}
+          categories={categories}
+          comptes={comptes}
+          compteParDefaut={compte || comptePrincipal}
+          today={today}
+        />
+      </Feuille>
     </div>
   );
 }

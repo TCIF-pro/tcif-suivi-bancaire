@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { creerCompteEpargne } from "@/lib/accounts/create";
 import { jourDe } from "@/lib/subscriptions/compute";
+import { moisDe, nouvelleEcheance, premiereEcheance } from "@/lib/abonnements-v4";
+import { todayDateString } from "@/lib/dates";
 
 function parseSubscriptionFormData(formData: FormData) {
   const categoryId = formData.get("category_id");
@@ -143,4 +145,133 @@ export async function toggleSubscriptionActive(id: string, isActive: boolean) {
 
   revalidatePath("/subscriptions");
   revalidatePath("/dashboard");
+}
+
+// ---------------------------------------------------------------------------
+// V4 (chantier 6) : la feuille « Nouvel abonnement », qui sert aussi à
+// modifier. Comme la feuille d'ajout, ces actions répondent `{ erreur }` au
+// lieu de changer de page. Règles tenues ici, quoi que la feuille envoie :
+// - la prochaine échéance est calculée ici (premiereEcheance) : à la création,
+//   et en modifiant seulement si le rythme, le jour ou le mois change ;
+// - is_active, les notes, l'épargne (is_savings) et le livret d'arrivée ne
+//   sont jamais touchés en modifiant ; une création est active, sans notes,
+//   et pas un abonnement épargne (chantier 8).
+// ---------------------------------------------------------------------------
+
+function lireAbonnementV4(formData: FormData) {
+  const categorie = formData.get("category_id");
+  return {
+    name: String(formData.get("name") ?? "").trim(),
+    amount: lireMontant(formData.get("amount")),
+    frequency: formData.get("frequency") === "annual" ? ("annual" as const) : ("monthly" as const),
+    jour: Number(formData.get("jour")),
+    mois: Number(formData.get("mois")),
+    category_id: categorie ? String(categorie) : null,
+    account_id: String(formData.get("account_id") ?? ""),
+  };
+}
+
+function erreurAbonnementV4(lu: ReturnType<typeof lireAbonnementV4>): string | null {
+  if (!lu.amount || lu.amount <= 0) return "Tape un montant.";
+  if (!lu.name) return "Donne-lui un nom.";
+  if (!Number.isInteger(lu.jour) || lu.jour < 1 || lu.jour > 31) return "Choisis le jour du prélèvement.";
+  if (lu.frequency === "annual" && (!Number.isInteger(lu.mois) || lu.mois < 1 || lu.mois > 12)) {
+    return "Choisis le mois du prélèvement.";
+  }
+  if (!lu.account_id) return "Choisis un compte.";
+  return null;
+}
+
+function revaliderAbonnements() {
+  revalidatePath("/subscriptions");
+  revalidatePath("/dashboard");
+}
+
+export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const lu = lireAbonnementV4(formData);
+  const erreur = erreurAbonnementV4(lu);
+  if (erreur) return { erreur };
+
+  const { error } = await supabase.from("subscriptions").insert({
+    user_id: user.id,
+    name: lu.name,
+    amount: lu.amount,
+    frequency: lu.frequency,
+    next_billing_date: premiereEcheance(lu.frequency, lu.jour, lu.mois, todayDateString()),
+    jour_prelevement: lu.jour,
+    category_id: lu.category_id,
+    account_id: lu.account_id,
+    is_active: true,
+    is_savings: false,
+    transfer_account_id: null,
+    notes: null,
+  });
+  if (error) {
+    console.error("[abonnements-v4] abonnement non créé", error);
+    return { erreur: "L'abonnement n'a pas été créé. Réessaie." };
+  }
+
+  revaliderAbonnements();
+  return {};
+}
+
+export async function modifierAbonnementV4(id: string, formData: FormData): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const { data: actuel } = await supabase
+    .from("subscriptions")
+    .select("frequency, next_billing_date, jour_prelevement, is_savings, transfer_account_id")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!actuel) return { erreur: "Cet abonnement n'existe plus." };
+
+  const lu = lireAbonnementV4(formData);
+  const erreur = erreurAbonnementV4(lu);
+  if (erreur) return { erreur };
+  // Épargne : le compte prélevé n'est jamais le livret d'arrivée.
+  if (actuel.is_savings && lu.account_id === actuel.transfer_account_id) {
+    return { erreur: "Choisis un autre compte que le livret d'arrivée." };
+  }
+
+  const prochain = nouvelleEcheance(
+    {
+      rythme: actuel.frequency === "annual" ? "annual" : "monthly",
+      jour: actuel.jour_prelevement ?? jourDe(actuel.next_billing_date),
+      prochain: actuel.next_billing_date,
+    },
+    { rythme: lu.frequency, jour: lu.jour, mois: lu.mois || moisDe(actuel.next_billing_date) },
+    todayDateString(),
+  );
+
+  const { error } = await supabase
+    .from("subscriptions")
+    .update({
+      name: lu.name,
+      amount: lu.amount,
+      frequency: lu.frequency,
+      account_id: lu.account_id,
+      // Épargne : pas de catégorie dans la feuille, celle enregistrée reste.
+      ...(actuel.is_savings ? {} : { category_id: lu.category_id }),
+      ...(prochain ? { next_billing_date: prochain, jour_prelevement: lu.jour } : {}),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  if (error) {
+    console.error("[abonnements-v4] abonnement non modifié", error);
+    return { erreur: "Les changements n'ont pas été enregistrés. Réessaie." };
+  }
+
+  revaliderAbonnements();
+  return {};
 }

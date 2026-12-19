@@ -4,6 +4,8 @@ import {
   echeance,
   eurosRonds,
   gardeAbonnement,
+  nouvelleEcheance,
+  premiereEcheance,
   joursAvant,
   parEcheance,
   rythmeTexte,
@@ -108,5 +110,37 @@ describe("liste", () => {
     expect([gardeAbonnement("tous", mensuel), gardeAbonnement("tous", annuel)]).toEqual([true, true]);
     expect([gardeAbonnement("mensuels", mensuel), gardeAbonnement("mensuels", annuel)]).toEqual([true, false]);
     expect([gardeAbonnement("annuels", mensuel), gardeAbonnement("annuels", annuel)]).toEqual([false, true]);
+  });
+});
+
+describe("première échéance", () => {
+  const today = "2026-12-19";
+  it("mensuel : ce mois-ci si le jour n'est pas passé, aujourd'hui compris ; sinon le mois suivant", () => {
+    expect(premiereEcheance("monthly", 20, 0, today)).toBe("2026-12-20");
+    expect(premiereEcheance("monthly", 19, 0, today)).toBe("2026-12-19");
+    expect(premiereEcheance("monthly", 5, 0, today)).toBe("2027-01-05");
+  });
+
+  it("29, 30, 31 ramenés à la fin des mois courts", () => {
+    expect(premiereEcheance("monthly", 31, 0, "2027-02-10")).toBe("2027-02-28");
+    expect(premiereEcheance("monthly", 30, 0, "2027-01-31")).toBe("2027-02-28");
+    expect(premiereEcheance("annual", 29, 2, "2027-12-01")).toBe("2028-02-29");
+  });
+
+  it("annuel : ce mois-là cette année, sinon l'an prochain", () => {
+    expect(premiereEcheance("annual", 12, 3, today)).toBe("2027-03-12");
+    expect(premiereEcheance("annual", 24, 12, today)).toBe("2026-12-24");
+    expect(premiereEcheance("annual", 19, 12, today)).toBe("2026-12-19");
+    expect(premiereEcheance("annual", 18, 12, today)).toBe("2027-12-18");
+  });
+
+  it("modifier : la date ne change que si le rythme, le jour ou le mois change", () => {
+    const actuel = { rythme: "monthly" as const, jour: 31, prochain: "2027-02-28" };
+    expect(nouvelleEcheance(actuel, { rythme: "monthly", jour: 31, mois: 7 }, today)).toBeNull();
+    expect(nouvelleEcheance(actuel, { rythme: "monthly", jour: 5, mois: 2 }, today)).toBe("2027-01-05");
+    expect(nouvelleEcheance(actuel, { rythme: "annual", jour: 31, mois: 2 }, today)).toBe("2027-02-28");
+    const annuel = { rythme: "annual" as const, jour: 12, prochain: "2027-03-12" };
+    expect(nouvelleEcheance(annuel, { rythme: "annual", jour: 12, mois: 3 }, today)).toBeNull();
+    expect(nouvelleEcheance(annuel, { rythme: "annual", jour: 12, mois: 4 }, today)).toBe("2027-04-12");
   });
 });

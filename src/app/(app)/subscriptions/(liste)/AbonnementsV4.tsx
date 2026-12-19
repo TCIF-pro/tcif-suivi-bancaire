@@ -1,4 +1,5 @@
-import { comptesV4, createClient } from "@/lib/supabase/server";
+import { comptesV4, createClient, donneesAjoutV4 } from "@/lib/supabase/server";
+import { comptePrincipal } from "@/lib/accueil-v4";
 import { todayDateString } from "@/lib/dates";
 import { chargerAbonnementsV4 } from "@/lib/abonnements-v4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
@@ -14,7 +15,8 @@ import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v
 export async function AbonnementsV4({ compte }: { compte?: string }) {
   const supabase = await createClient();
   const today = todayDateString();
-  const donnees = await chargerAbonnementsV4(supabase, await comptesV4(today));
+  const [comptes, { categories }] = await Promise.all([comptesV4(today), donneesAjoutV4()]);
+  const donnees = await chargerAbonnementsV4(supabase, comptes);
 
   if (donnees.indisponible) {
     return (
@@ -25,7 +27,16 @@ export async function AbonnementsV4({ compte }: { compte?: string }) {
     );
   }
 
-  return <ListeAbonnementsV4 abonnements={donnees.abonnements} comptes={donnees.comptes} today={today} compteInitial={compte} />;
+  return (
+    <ListeAbonnementsV4
+      abonnements={donnees.abonnements}
+      comptes={donnees.comptes}
+      categories={categories}
+      comptePrincipal={comptePrincipal(comptes)?.id ?? comptes[0]?.id ?? ""}
+      today={today}
+      compteInitial={compte}
+    />
+  );
 }
 
 /** Squelette de la page, pendant le chargement ((liste)/loading.tsx) : les mêmes formes. */

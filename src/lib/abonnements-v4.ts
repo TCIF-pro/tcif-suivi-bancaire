@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { filtreComptesVisibles } from "./accounts/visible";
 import { dateCourte, type CompteV4 } from "./accueil-v4";
-import { daysBetween } from "./dates";
+import { ajouterMoisJourFixe, daysBetween } from "./dates";
 import { relationName } from "./supabase/relations";
 import { jourDe, type SubscriptionFrequency } from "./subscriptions/compute";
 
@@ -106,6 +106,37 @@ export function gardeAbonnement(filtre: FiltreAbonnements, a: AbonnementV4): boo
 /** « 2 673 » : euros ronds, à la française. */
 export function eurosRonds(valeur: number): string {
   return Math.round(Math.abs(valeur)).toLocaleString("fr-FR");
+}
+
+/** Mois (1 à 12) d'une date « aaaa-mm-jj ». */
+export const moisDe = (date: string) => Number(date.slice(5, 7));
+
+/**
+ * Première échéance d'un abonnement créé, ou dont le rythme, le jour ou le
+ * mois change : la prochaine date avec ce jour (et ce mois s'il est annuel),
+ * aujourd'hui compris. 29, 30 et 31 sont ramenés au dernier jour des mois
+ * courts ; le jour choisi reste dans jour_prelevement (décisions de Tom).
+ */
+export function premiereEcheance(rythme: SubscriptionFrequency, jour: number, mois: number, today: string): string {
+  const ecart = rythme === "monthly" ? 0 : mois - moisDe(today);
+  const date = ajouterMoisJourFixe(today, ecart, jour);
+  return date >= today ? date : ajouterMoisJourFixe(today, ecart + (rythme === "monthly" ? 1 : 12), jour);
+}
+
+/**
+ * Modifier : la prochaine échéance ne change que si le rythme, le jour ou
+ * (annuel) le mois change ; sinon `null`, et la date enregistrée reste.
+ */
+export function nouvelleEcheance(
+  actuel: Pick<AbonnementV4, "rythme" | "jour" | "prochain">,
+  choix: { rythme: SubscriptionFrequency; jour: number; mois: number },
+  today: string,
+): string | null {
+  const pareil =
+    choix.rythme === actuel.rythme &&
+    choix.jour === actuel.jour &&
+    (choix.rythme === "monthly" || choix.mois === moisDe(actuel.prochain));
+  return pareil ? null : premiereEcheance(choix.rythme, choix.jour, choix.mois, today);
 }
 
 // ---------------------------------------------------------------------------
