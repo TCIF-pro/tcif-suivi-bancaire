@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Feuille } from "@/components/v4/Feuille";
 import {
   echeance,
@@ -374,27 +374,11 @@ export function ListeAbonnementsV4({
               </tbody>
             </table>
           </div>
-          {/* Collé à 24 px du haut de l'écran, il défile à l'intérieur (comme
-              dans Opérations). Neuf à chaque abonnement : il repart du haut. */}
+          {/* Neuf à chaque abonnement : il repart du haut. */}
           {aPanneau && (
-            <aside
-              key={aPanneau.id}
-              aria-label={`Abonnement ${aPanneau.nom}`}
-              className="squircle sticky top-6 flex max-h-[calc(100dvh-5.5rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="v4-etiquette text-v4-discret">Détail</h2>
-                <button
-                  type="button"
-                  onClick={fermerDetail}
-                  aria-label="Fermer le détail"
-                  className="v4-appui squircle-sm flex h-9 w-9 items-center justify-center bg-v4-tuile"
-                >
-                  <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
-                </button>
-              </div>
+            <PanneauDetail key={aPanneau.id} titre={`Abonnement ${aPanneau.nom}`} onFermer={fermerDetail}>
               <DetailAbonnementV4 a={aPanneau} today={today} onModifier={() => ouvrirFeuille(aPanneau)} onFerme={fermerDetail} />
-            </aside>
+            </PanneauDetail>
           )}
           </div>
         </>
@@ -427,4 +411,54 @@ function retirerDeLAdresse(nom: string) {
   if (!adresse.searchParams.has(nom)) return;
   adresse.searchParams.delete(nom);
   window.history.replaceState(window.history.state, "", adresse);
+}
+
+/**
+ * Le panneau du détail sur PC : collé à 24 px du haut de l'écran quand la
+ * page défile, et toujours en entier dans l'écran, son bas compris : Supprimer
+ * et Modifier restent visibles, le détail défile au-dessus (décision de Tom).
+ * Sa hauteur suit donc la place qui reste sous son haut, recalculée quand la
+ * page défile ou que la fenêtre change. Au plus la hauteur de l'écran moins
+ * 88 px, comme dans Opérations : en bas d'une liste courte, il ne remonte pas
+ * sous le haut de l'écran.
+ */
+function PanneauDetail({ titre, onFermer, children }: { titre: string; onFermer: () => void; children: React.ReactNode }) {
+  const panneau = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const p = panneau.current;
+    if (!p) return;
+    const caler = () => {
+      const haut = Math.max(p.getBoundingClientRect().top, 24);
+      p.style.maxHeight = `${Math.min(window.innerHeight - 88, window.innerHeight - haut - 24)}px`;
+    };
+    caler();
+    window.addEventListener("scroll", caler, { passive: true });
+    window.addEventListener("resize", caler);
+    return () => {
+      window.removeEventListener("scroll", caler);
+      window.removeEventListener("resize", caler);
+    };
+  }, []);
+
+  return (
+    <aside
+      ref={panneau}
+      aria-label={titre}
+      className="squircle sticky top-6 flex max-h-[calc(100dvh-5.5rem)] w-[340px] shrink-0 flex-col gap-2 overflow-hidden bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
+    >
+      <div className="flex shrink-0 items-center justify-between">
+        <h2 className="v4-etiquette text-v4-discret">Détail</h2>
+        <button
+          type="button"
+          onClick={onFermer}
+          aria-label="Fermer le détail"
+          className="v4-appui squircle-sm flex h-9 w-9 items-center justify-center bg-v4-tuile"
+        >
+          <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
+        </button>
+      </div>
+      {children}
+    </aside>
+  );
 }
