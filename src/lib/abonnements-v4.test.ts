@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   coutParAn,
   echeance,
-  eurosRonds,
   gardeAbonnement,
   nouvelleEcheance,
   premiereEcheance,
@@ -86,11 +85,6 @@ describe("totaux", () => {
 
   it("rien : zéro partout", () => {
     expect(totauxAbonnements([])).toEqual({ parMois: 0, parAn: 0, parJour: 0, nombre: 0 });
-  });
-
-  it("euros ronds à la française", () => {
-    expect(eurosRonds(-2673.24).replace(/\s/g, " ")).toBe("2 673");
-    expect(eurosRonds(12)).toBe("12");
   });
 });
 

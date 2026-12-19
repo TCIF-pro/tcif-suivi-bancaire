@@ -11,8 +11,8 @@ import { derniersPrelevementsV4, supprimerAbonnementV4 } from "../actions";
 import { iconeAbonnement } from "./formes-v4";
 
 // Détail d'un abonnement (chantier 6, étape C, maquette 06) : feuille du bas
-// sur téléphone, panneau à droite sur PC (ListeAbonnementsV4.tsx), comme le
-// détail d'une opération. Pas de pause en V4 (décision de Tom).
+// sur téléphone, panneau qui glisse depuis la droite sur PC
+// (ListeAbonnementsV4.tsx). Pas de pause en V4 (décision de Tom).
 // - Les 3 derniers prélèvements sont lus à l'ouverture (petit squelette en
 //   attendant).
 // - Supprimer : un second appui confirme, pendant quelques secondes.
@@ -38,7 +38,7 @@ export function DetailAbonnementV4({
   a: AbonnementV4;
   today: string;
   onModifier: () => void;
-  /** Panneau PC : le fermer. Dans une feuille : sa fermeture animée, par défaut. */
+  /** Par défaut : la fermeture animée de la feuille. */
   onFerme?: () => void;
 }) {
   const fermerFeuille = useFermerFeuille();
@@ -90,68 +90,75 @@ export function DetailAbonnementV4({
   const taille = chiffres.length > 7 ? "text-[44px]" : chiffres.length > 5 ? "text-[54px]" : "text-[64px]";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
+    // Le focus va sur le détail à l'ouverture, pas sur ✕ (pas de contour au clic).
+    <div tabIndex={-1} data-focus-initial className="flex min-h-0 flex-1 flex-col gap-2.5 outline-none lg:gap-4">
       {/* Ce qui défile s'il manque de la place. */}
-      <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
+      <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto lg:gap-4">
         {/* Qui est-ce : icône, nom, rythme et compte. */}
-        <div className="flex items-center gap-3 pt-1">
+        <div className="flex items-center gap-3.5 pt-1">
           <span className="squircle-sm flex h-[52px] w-[52px] shrink-0 items-center justify-center bg-v4-carte">
             <Trace d={iconeAbonnement(a)} taille={24} />
           </span>
-          <span className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-xl font-semibold">{a.nom}</span>
-            <span className={`${ETIQUETTE} truncate text-v4-discret`}>{[rythmeTexte(a), ou].filter(Boolean).join(" · ")}</span>
+          <span className="flex min-w-0 flex-col gap-1.5">
+            <span className="truncate text-xl leading-tight font-semibold lg:text-[22px]">{a.nom}</span>
+            <span className={`${ETIQUETTE} leading-snug text-v4-discret`}>{[rythmeTexte(a), ou].filter(Boolean).join(" · ")}</span>
           </span>
         </div>
 
-        <div className="flex h-[84px] items-center justify-center gap-2">
+        <div className="flex h-20 items-center justify-center gap-2 lg:h-[104px]">
           <span className={`v4-chiffres flex items-end tabular-nums ${taille} ${couleur}`}>
             −{chiffres}
             <span className="text-[0.46em] leading-[1.6] text-v4-discret">&nbsp;€</span>
           </span>
-          <span className={`${ETIQUETTE} self-end pb-4 text-v4-discret`}>/ {a.rythme === "monthly" ? "mois" : "an"}</span>
+          <span className={`${ETIQUETTE} self-end pb-4 text-v4-discret lg:pb-5`}>/ {a.rythme === "monthly" ? "mois" : "an"}</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div className="squircle-sm flex min-w-0 flex-col gap-1 bg-v4-inverse px-3.5 py-3 text-v4-sur-inverse">
-            <span className={`${ETIQUETTE} text-v4-discret-inverse`}>Prochain</span>
+        {/* Deux tuiles de même hauteur ; leurs petites lignes passent à la ligne au besoin, rien n'est coupé. */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="squircle-sm flex min-w-0 flex-col gap-2 bg-v4-inverse px-4 py-3.5 text-v4-sur-inverse lg:py-4">
+            <span className={`${ETIQUETTE} text-v4-sur-inverse/60`}>Prochain</span>
             {/* « Aujourd'hui » et « Demain » plus petits que « Dans 3 j », à la même hauteur. */}
-            <span className="flex h-[26px] items-center">
-              <span className={`v4-chiffres uppercase ${quand.jours <= 1 ? "text-[19px]" : "text-[26px]"}`}>{quand.texte}</span>
+            <span className="flex min-h-7 items-center">
+              <span className={`v4-chiffres uppercase ${quand.jours <= 1 ? "text-xl" : "text-[28px]"}`}>{quand.texte}</span>
             </span>
-            <span className={`${ETIQUETTE} truncate ${a.epargne ? "text-v4-discret-inverse" : "text-v4-depense"}`}>
-              Le {dateCourte(a.prochain, true)}
-            </span>
+            <span className="text-[13px] leading-snug font-medium text-v4-sur-inverse/75">Le {dateCourte(a.prochain, true).toLowerCase()}</span>
           </div>
-          <div className="squircle-sm flex min-w-0 flex-col gap-1 bg-v4-carte px-3.5 py-3">
+          <div className="squircle-sm flex min-w-0 flex-col gap-2 bg-v4-carte px-4 py-3.5 lg:py-4">
             <span className={`${ETIQUETTE} text-v4-discret`}>Par an</span>
-            <span className={`v4-chiffres flex h-[26px] items-center text-[26px] tabular-nums ${couleur}`}>
+            <span className={`v4-chiffres flex min-h-7 items-end text-[28px] tabular-nums ${couleur}`}>
               −{montantV4(coutParAn(a)).chiffres}
+              <span className="text-[0.5em] leading-[1.5] text-v4-discret">&nbsp;€</span>
             </span>
-            <span className={`${ETIQUETTE} truncate text-v4-discret`}>Depuis {moisAnnee(a.creeLe)}</span>
+            <span className="text-[13px] leading-snug text-v4-discret">
+              Depuis {moisAnnee(a.creeLe).replace(" ", "\u00a0")}
+            </span>
           </div>
         </div>
 
-        <section aria-label="Derniers prélèvements" className="squircle-sm flex flex-col bg-v4-carte px-4 pt-2.5 pb-1">
-          <h3 className={`${ETIQUETTE} pb-1 text-v4-discret`}>Derniers prélèvements</h3>
+        <section aria-label="Derniers prélèvements" className="squircle-sm flex flex-col bg-v4-carte px-4 pt-3 pb-1.5">
+          <h3 className={`${ETIQUETTE} pb-1.5 text-v4-discret`}>Derniers prélèvements</h3>
           {prelevements === null ? (
             [0, 1, 2].map((i) => (
-              <div key={i} className="flex h-10 items-center justify-between border-t border-dashed border-v4-trait">
+              <div key={i} className="flex h-11 items-center justify-between border-t border-dashed border-v4-trait">
                 <Bloc className="h-3 w-20" />
-                <Bloc className="h-4 w-14" />
+                <Bloc className="h-4 w-16" />
               </div>
             ))
           ) : prelevements === "indisponible" || prelevements.length === 0 ? (
-            <p className="flex h-10 items-center border-t border-dashed border-v4-trait text-sm text-v4-discret">
+            <p className="flex h-11 items-center border-t border-dashed border-v4-trait text-sm text-v4-discret">
               {prelevements === "indisponible" ? "Prélèvements indisponibles pour l'instant." : "Aucun prélèvement pour l'instant."}
             </p>
           ) : (
             <ul>
               {prelevements.map((p) => (
-                <li key={p.date} className="flex h-10 items-center justify-between border-t border-dashed border-v4-trait">
+                <li key={p.date} className="flex h-11 items-center justify-between border-t border-dashed border-v4-trait">
                   <span className="v4-etiquette text-xs tracking-[0.06em]">{dateCourte(p.date, true)}</span>
-                  <span className={`v4-chiffres text-[17px] font-extrabold [font-stretch:75%] ${a.epargne ? "" : "text-v4-depense-petit"}`}>
-                    −{montantV4(p.montant).chiffres}
+                  <span
+                    className={`v4-chiffres text-[17px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
+                      a.epargne ? "" : "text-v4-depense-petit"
+                    }`}
+                  >
+                    −{montantV4(p.montant).chiffres}&nbsp;€
                   </span>
                 </li>
               ))}
@@ -160,15 +167,15 @@ export function DetailAbonnementV4({
         </section>
       </div>
 
-      {/* Toujours visibles, en bas. */}
-      <div className="flex shrink-0 flex-col gap-2">
+      {/* Toujours visibles, collés en bas. */}
+      <div className="mt-auto flex shrink-0 flex-col gap-2 pt-1">
         {erreur && (
           <p role="alert" className="text-center text-sm font-semibold text-v4-depense-petit">
             {erreur}
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-2 pt-0.5">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={supprimer}

@@ -103,11 +103,6 @@ export function gardeAbonnement(filtre: FiltreAbonnements, a: AbonnementV4): boo
   return filtre === "tous" || (filtre === "mensuels") === (a.rythme === "monthly");
 }
 
-/** « 2 673 » : euros ronds, à la française. */
-export function eurosRonds(valeur: number): string {
-  return Math.round(Math.abs(valeur)).toLocaleString("fr-FR");
-}
-
 /** Mois (1 à 12) d'une date « aaaa-mm-jj ». */
 export const moisDe = (date: string) => Number(date.slice(5, 7));
 
