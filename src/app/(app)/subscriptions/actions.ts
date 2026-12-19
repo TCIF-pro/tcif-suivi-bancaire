@@ -275,3 +275,45 @@ export async function modifierAbonnementV4(id: string, formData: FormData): Prom
   revaliderAbonnements();
   return {};
 }
+
+/** Détail V4 : supprimer. Les prélèvements déjà passés restent (lien remis à vide par la base). */
+export async function supprimerAbonnementV4(id: string): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const { error } = await supabase.from("subscriptions").delete().eq("id", id).eq("user_id", user.id);
+  if (error) {
+    console.error("[abonnements-v4] abonnement non supprimé", error);
+    return { erreur: "L'abonnement n'a pas été supprimé. Réessaie." };
+  }
+
+  revaliderAbonnements();
+  return {};
+}
+
+/** Détail V4 : les 3 derniers prélèvements, lus à l'ouverture du détail. */
+export async function derniersPrelevementsV4(
+  id: string,
+): Promise<{ prelevements?: { date: string; montant: number }[]; erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("occurred_on, amount")
+    .eq("subscription_id", id)
+    .eq("user_id", user.id)
+    .order("occurred_on", { ascending: false })
+    .limit(3);
+  if (error) {
+    console.error("[abonnements-v4] prélèvements non lus", error);
+    return { erreur: "Prélèvements indisponibles pour l'instant." };
+  }
+  return { prelevements: (data ?? []).map((t) => ({ date: t.occurred_on, montant: Number(t.amount) })) };
+}

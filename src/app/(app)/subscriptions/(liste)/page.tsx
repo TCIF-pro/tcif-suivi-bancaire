@@ -15,12 +15,14 @@ import { AbonnementsV4 } from "./AbonnementsV4";
 export default async function SubscriptionsPage({
   searchParams,
 }: {
-  // V4 seulement (AbonnementsV4.tsx) : le compte affiché.
-  searchParams: Promise<{ compte?: string }>;
+  // V4 seulement (AbonnementsV4.tsx) : le compte affiché, la feuille ou le
+  // détail à ouvrir à l'arrivée (anciennes adresses, voir new/ et [id]/edit/).
+  searchParams: Promise<{ compte?: string; nouveau?: string; abo?: string }>;
 }) {
   // Comptes V4 : la nouvelle page. Sans le marqueur, rien ne change.
   if (voitInterfaceV4(await utilisateurConnecte())) {
-    return <AbonnementsV4 compte={(await searchParams).compte} />;
+    const { compte, nouveau, abo } = await searchParams;
+    return <AbonnementsV4 compte={compte} nouveau={nouveau === "1"} abo={abo} />;
   }
 
   const supabase = await createClient();

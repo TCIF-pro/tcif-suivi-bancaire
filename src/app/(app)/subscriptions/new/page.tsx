@@ -1,4 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { SubscriptionForm } from "../components/SubscriptionForm";
 import { createSubscription } from "../actions";
 
@@ -9,6 +11,9 @@ interface NewSubscriptionPageProps {
 export default async function NewSubscriptionPage({
   searchParams,
 }: NewSubscriptionPageProps) {
+  // Comptes V4 : la feuille « Nouvel abonnement » de la liste.
+  if (voitInterfaceV4(await utilisateurConnecte())) redirect("/subscriptions?nouveau=1");
+
   const { erreur } = await searchParams;
   const supabase = await createClient();
   const [{ data: categories }, { data: accounts }] = await Promise.all([

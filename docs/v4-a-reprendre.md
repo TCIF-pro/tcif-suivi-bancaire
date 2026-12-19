@@ -37,11 +37,27 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   l'utilise pour pré-remplir. Quand la feuille V4 saura se pré-remplir depuis
   un lien, y renvoyer les comptes V4.
 
+## Abonnements (chantier 6)
+
+- **La pause n'existe plus en V4** (décision de Tom). La colonne `is_active`
+  reste : la V4 ne montre que les abonnements actifs, crée avec `true` et n'y
+  touche jamais en modifiant ; la tâche du matin et l'ancienne interface la
+  lisent toujours. Un abonnement en pause est donc invisible en V4 (aucun au
+  19/12/2026 sur la PROD).
+- **Notes** : la V4 ne les montre pas et n'y touche pas (celles de l'ancienne
+  interface restent en base).
+
 ## Chantier 8 (réglages)
 
 - Choix du thème Clair / Auto / Sombre (demande une migration) ; Sombre forcé
   pour les anciens écrans.
 - L'œil « cacher de l'accueil » sur téléphone.
+- **Créer un abonnement épargne** (virement automatique vers un livret) dans
+  la feuille V4 « Nouvel abonnement ». Aujourd'hui, la V4 sait seulement
+  modifier les 2 qui existent (montant, nom, rythme, jour, compte prélevé ;
+  le livret d'arrivée ne change pas). Les comptes V4 n'ont plus l'ancien
+  formulaire (`/subscriptions/new` ouvre la feuille V4) : d'ici là, pas de
+  nouvel abonnement épargne pour eux.
 
 ## Bascule (chantier 10)
 
@@ -56,5 +72,22 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   `/transactions/{id}/edit` (celle des notifications Apple Pay) : pour les
   comptes V4, elle renvoie déjà vers le détail dans Opérations.
   `TransactionForm` sert encore à `/transactions/new` (voir plus haut).
+- **Abonnements** : avant de retirer la pause de l'ancienne interface,
+  vérifier qu'aucun abonnement n'est en pause (SQL Editor, lecture seule) :
+
+  ```sql
+  select count(*) from public.subscriptions where not is_active;
+  ```
+
+  S'il y en a, demander à Tom : les réactiver ou les supprimer. Puis retirer
+  l'ancienne liste (la partie « sans marqueur » de
+  `subscriptions/(liste)/page.tsx`, `SubscriptionList`,
+  `ToggleSubscriptionButton`, `DeleteSubscriptionButton`), l'ancien
+  squelette de `subscriptions/(liste)/loading.tsx`, et les anciens
+  formulaires (`subscriptions/new`, `subscriptions/[id]/edit`,
+  `SubscriptionForm`, les actions `createSubscription`,
+  `updateSubscription`, `deleteSubscription`, `toggleSubscriptionActive`).
+  Garder les deux adresses : pour les comptes V4, elles renvoient déjà vers
+  la feuille (`?nouveau=1`) et le détail (`?abo=…`).
 - Passer la migration 0034 (`cache_accueil`) sur la PROD avant la mise en
   ligne ; `apple-pay` sur `main` avant `v4-socle`.

@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { notFound, redirect } from "next/navigation";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { SubscriptionForm } from "../../components/SubscriptionForm";
 import { updateSubscription } from "../../actions";
 
@@ -13,6 +14,9 @@ export default async function EditSubscriptionPage({
   searchParams,
 }: EditSubscriptionPageProps) {
   const { id } = await params;
+  // Comptes V4 : le détail de l'abonnement, sur la liste.
+  if (voitInterfaceV4(await utilisateurConnecte())) redirect(`/subscriptions?abo=${encodeURIComponent(id)}`);
+
   const { erreur } = await searchParams;
   const supabase = await createClient();
 

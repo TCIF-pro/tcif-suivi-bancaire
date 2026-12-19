@@ -12,7 +12,7 @@ import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v
 // comptes visibles, lus une fois ; le choix du compte et les filtres trient
 // sur place (ListeAbonnementsV4.tsx).
 
-export async function AbonnementsV4({ compte }: { compte?: string }) {
+export async function AbonnementsV4({ compte, nouveau, abo }: { compte?: string; nouveau?: boolean; abo?: string }) {
   const supabase = await createClient();
   const today = todayDateString();
   const [comptes, { categories }] = await Promise.all([comptesV4(today), donneesAjoutV4()]);
@@ -35,6 +35,8 @@ export async function AbonnementsV4({ compte }: { compte?: string }) {
       comptePrincipal={comptePrincipal(comptes)?.id ?? comptes[0]?.id ?? ""}
       today={today}
       compteInitial={compte}
+      nouveau={nouveau}
+      aboOuvert={abo}
     />
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useState } from "react";
 import { Feuille } from "@/components/v4/Feuille";
 import {
   echeance,
@@ -14,14 +13,15 @@ import {
   type FiltreAbonnements,
 } from "@/lib/abonnements-v4";
 import { dateCourte } from "@/lib/accueil-v4";
-import { iconeCategorie } from "@/lib/ajout-v4";
 import { formatCurrency } from "@/lib/format";
 import { montantV4 } from "@/lib/montant-v4";
 import { MontantV4 } from "@/components/v4/MontantV4";
-import { ICONES_CATEGORIE, ICONES_OPERATION, Trace } from "@/components/v4/Icone";
+import { Trace } from "@/components/v4/Icone";
 import { PastilleCompte } from "@/components/v4/PastilleCompte";
-import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v4";
+import { CARTE, CARTES, ENTETE, FILTRES, iconeAbonnement, LIGNE, PAGE, TABLEAU } from "./formes-v4";
 import { FormulaireAbonnementV4 } from "./FeuilleAbonnementV4";
+import { DetailAbonnementV4 } from "./DetailAbonnementV4";
+import { LARGE, useFenetreLarge } from "@/components/v4/fenetre-large";
 
 // Partie vivante de la page Abonnements V4 (AbonnementsV4.tsx) : le compte,
 // les cartes, les filtres et la liste. Tout est déjà chargé (quelques
@@ -31,6 +31,10 @@ import { FormulaireAbonnementV4 } from "./FeuilleAbonnementV4";
 // - téléphone : compte et « + », cartes Prochain et Par mois, filtres, liste ;
 // - 1 024 px : titre et « Nouvel abonnement », trois cartes (Par an en plus),
 //   filtres, tableau.
+// Détail (étape C) : feuille du bas depuis la liste, panneau à droite depuis
+// le tableau quand la place suffit (1 280 px), comme dans Opérations.
+// Anciennes adresses (comptes V4) : /subscriptions/new arrive ici avec
+// ?nouveau=1 (la feuille s'ouvre), /subscriptions/…/edit avec ?abo=… (le détail).
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
@@ -38,15 +42,13 @@ const ETIQUETTE = "v4-etiquette text-[10px] tracking-[0.12em]";
 
 const TOUS = { id: "", nom: "Tous les comptes" };
 const EVENEMENT = "v4:abonnement";
+const EVENEMENT_DETAIL = "v4:detail-abonnement";
+
+type Choisi = { a: AbonnementV4; ou: "feuille" | "panneau" | "lien" };
 
 /** Le gros chiffre : plus petit quand il est long, pour tenir dans la demi-carte du téléphone. */
 const taille = (texte: string, grand: string) =>
   texte.length > 9 ? `text-[26px] ${grand}` : texte.length > 6 ? `text-[32px] ${grand}` : `text-[40px] ${grand}`;
-
-function icone(a: AbonnementV4) {
-  if (a.epargne) return ICONES_OPERATION.virement;
-  return a.categorie ? ICONES_CATEGORIE[iconeCategorie(a.categorie)] : ICONES_CATEGORIE.abonnement;
-}
 
 /** « −29,99 € » : rouge, ou noir pour un virement d'épargne (ni dépense ni entrée). */
 function Prix({ a, className = "" }: { a: AbonnementV4; className?: string }) {
@@ -76,6 +78,8 @@ export function ListeAbonnementsV4({
   comptePrincipal,
   today,
   compteInitial,
+  nouveau = false,
+  aboOuvert,
 }: {
   abonnements: AbonnementV4[];
   comptes: { id: string; nom: string }[];
@@ -84,12 +88,28 @@ export function ListeAbonnementsV4({
   comptePrincipal: string;
   today: string;
   compteInitial?: string;
+  /** ?nouveau=1 : la feuille s'ouvre à l'arrivée. */
+  nouveau?: boolean;
+  /** ?abo=… : le détail à ouvrir à l'arrivée. */
+  aboOuvert?: string;
 }) {
   const [compte, setCompte] = useState(comptes.some((c) => c.id === compteInitial) ? compteInitial! : "");
   const [filtre, setFiltre] = useState<FiltreAbonnements>("tous");
   // La feuille : null pour un nouvel abonnement. Recréée à chaque ouverture.
   const [edite, setEdite] = useState<AbonnementV4 | null>(null);
-  const [tour, setTour] = useState(0);
+  const [tour, setTour] = useState(nouveau ? 1 : 0);
+  const large = useFenetreLarge();
+  const [choisi, setChoisi] = useState<Choisi | null>(() => {
+    const a = tous.find((x) => x.id === aboOuvert);
+    return a ? { a, ou: "lien" } : null;
+  });
+  // Toujours la version à jour (après Modifier) ; après Supprimer, celle
+  // gardée, le temps que la feuille se ferme.
+  const detail = choisi && (tous.find((x) => x.id === choisi.a.id) ?? choisi.a);
+  // Arrivée par une adresse : panneau si la place suffit, feuille sinon.
+  const ou = choisi?.ou === "lien" ? (large ? "panneau" : "feuille") : choisi?.ou;
+  const aFeuille = detail && ou === "feuille" ? detail : null;
+  const aPanneau = detail && ou === "panneau" ? detail : null;
 
   const tousLesComptes = compte === "";
   const abonnements = tousLesComptes ? tous : tous.filter((a) => a.compteId === compte);
@@ -97,13 +117,32 @@ export function ListeAbonnementsV4({
   const totaux = totauxAbonnements(abonnements);
   const prochain = abonnements[0];
 
-  /** Ouvre la feuille, vide ou préremplie : son contenu est prêt avant qu'elle ne s'ouvre. */
+  // Les feuilles s'ouvrent une fois leur contenu en place.
+  useEffect(() => {
+    if (tour) window.dispatchEvent(new Event(EVENEMENT));
+  }, [tour]);
+  useEffect(() => {
+    if (aFeuille) window.dispatchEvent(new Event(EVENEMENT_DETAIL));
+  }, [aFeuille]);
+
+  // ?nouveau=1 a servi : un retour sur la page ne rouvre pas la feuille.
+  useEffect(() => {
+    if (nouveau) retirerDeLAdresse("nouveau");
+  }, [nouveau]);
+
+  /** Ouvre la feuille « Nouvel abonnement », vide ou préremplie (Modifier, depuis le détail). */
   function ouvrirFeuille(a: AbonnementV4 | null) {
-    flushSync(() => {
-      setEdite(a);
-      setTour((t) => t + 1);
-    });
-    window.dispatchEvent(new Event(EVENEMENT));
+    setEdite(a);
+    setTour((t) => t + 1);
+  }
+
+  function ouvrirDetail(a: AbonnementV4, depuisTableau: boolean) {
+    setChoisi({ a, ou: depuisTableau && matchMedia(LARGE).matches ? "panneau" : "feuille" });
+  }
+
+  function fermerDetail() {
+    setChoisi(null);
+    retirerDeLAdresse("abo");
   }
 
   function choisirCompte(id: string) {
@@ -233,35 +272,39 @@ export function ListeAbonnementsV4({
               const quand = echeance(a.prochain, today);
               const ou = ouVa(a, tousLesComptes);
               return (
-                <li key={a.id} className={LIGNE}>
-                  <span className="squircle-sm flex h-[42px] w-[42px] shrink-0 items-center justify-center bg-v4-tuile">
-                    <Trace d={icone(a)} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                    {/* Le compte et le livret : une petite étiquette à côté du nom. */}
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-[15px] font-semibold">{a.nom}</span>
-                      {ou && (
-                        <span className="v4-etiquette max-w-[45%] shrink-0 truncate rounded-md bg-v4-tuile px-1.5 py-0.5 text-[9px] tracking-[0.1em] text-v4-discret">
-                          {ou}
-                        </span>
-                      )}
+                <li key={a.id}>
+                  <button type="button" onClick={() => ouvrirDetail(a, false)} className={`v4-appui ${LIGNE}`}>
+                    <span className="squircle-sm flex h-[42px] w-[42px] shrink-0 items-center justify-center bg-v4-tuile">
+                      <Trace d={iconeAbonnement(a)} />
                     </span>
-                    <span className={`${ETIQUETTE} truncate tracking-[0.1em] text-v4-discret`}>{rythmeTexte(a)}</span>
-                  </span>
-                  <span className="flex shrink-0 flex-col items-end gap-0.5">
-                    <Prix a={a} className="text-[19px]" />
-                    <span className={`${ETIQUETTE} tracking-[0.06em] ${quand.proche ? "text-v4-depense-petit" : "text-v4-discret"}`}>
-                      {quand.texte}
+                    <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                      {/* Le compte et le livret : une petite étiquette à côté du nom. */}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-[15px] font-semibold">{a.nom}</span>
+                        {ou && (
+                          <span className="v4-etiquette max-w-[45%] shrink-0 truncate rounded-md bg-v4-tuile px-1.5 py-0.5 text-[9px] tracking-[0.1em] text-v4-discret">
+                            {ou}
+                          </span>
+                        )}
+                      </span>
+                      <span className={`${ETIQUETTE} truncate tracking-[0.1em] text-v4-discret`}>{rythmeTexte(a)}</span>
                     </span>
-                  </span>
+                    <span className="flex shrink-0 flex-col items-end gap-0.5">
+                      <Prix a={a} className="text-[19px]" />
+                      <span className={`${ETIQUETTE} tracking-[0.06em] ${quand.proche ? "text-v4-depense-petit" : "text-v4-discret"}`}>
+                        {quand.texte}
+                      </span>
+                    </span>
+                  </button>
                 </li>
               );
             })}
           </ul>
 
-          {/* PC : le tableau. */}
-          <div className={`v4-monte hidden lg:block ${TABLEAU}`} style={rang(3)}>
+          {/* PC : le tableau, et le panneau du détail à sa droite (sans la
+              colonne Rythme, que le panneau montre). */}
+          <div className="v4-monte hidden items-start gap-4 lg:flex" style={rang(3)}>
+          <div className={`min-w-0 flex-1 ${TABLEAU}`}>
             <table className="w-full table-fixed border-collapse text-left">
               <thead className={`${ETIQUETTE} text-v4-discret`}>
                 <tr className="[&>th]:px-1.5 [&>th]:pt-2.5 [&>th]:pb-3 [&>th]:font-normal">
@@ -269,14 +312,19 @@ export function ListeAbonnementsV4({
                     <span className="sr-only">Catégorie</span>
                   </th>
                   <th scope="col">Nom</th>
-                  <th scope="col" className="w-[30%]">
-                    Rythme
-                  </th>
+                  {!aPanneau && (
+                    <th scope="col" className="w-[30%]">
+                      Rythme
+                    </th>
+                  )}
                   <th scope="col" className="w-[110px]">
                     Prochain
                   </th>
                   <th scope="col" className="w-[120px] text-right">
                     Montant
+                  </th>
+                  <th scope="col" className="w-7">
+                    <span className="sr-only">Détail</span>
                   </th>
                 </tr>
               </thead>
@@ -285,24 +333,40 @@ export function ListeAbonnementsV4({
                   const quand = echeance(a.prochain, today);
                   const ou = ouVa(a, tousLesComptes);
                   return (
-                    <tr key={a.id} className="[&>td]:h-[62px] [&>td]:border-t [&>td]:border-dashed [&>td]:border-v4-trait [&>td]:px-1.5">
+                    <tr
+                      key={a.id}
+                      onClick={() => ouvrirDetail(a, true)}
+                      className={`cursor-pointer [&>td]:h-[62px] [&>td]:border-t [&>td]:border-dashed [&>td]:border-v4-trait [&>td]:px-1.5 ${
+                        aPanneau?.id === a.id ? "[&>td]:bg-v4-tuile" : "hover:[&>td]:bg-v4-tuile/50"
+                      }`}
+                    >
                       <td>
                         <span className="squircle-sm flex h-10 w-10 items-center justify-center bg-v4-tuile">
-                          <Trace d={icone(a)} taille={18} />
+                          <Trace d={iconeAbonnement(a)} taille={18} />
                         </span>
                       </td>
                       <td>
                         <span className="flex min-w-0 flex-col gap-0.5">
-                          <span className="truncate text-[15px] font-semibold">{a.nom}</span>
+                          {/* Le nom est le bouton (clavier, lecteur d'écran) ; un clic n'importe où sur la ligne suffit. */}
+                          <button
+                            type="button"
+                            aria-pressed={aPanneau?.id === a.id}
+                            className="max-w-full truncate text-left text-[15px] font-semibold outline-offset-4 focus-visible:outline-2 focus-visible:outline-v4-accent"
+                          >
+                            {a.nom}
+                          </button>
                           {ou && <span className={`${ETIQUETTE} truncate tracking-[0.1em] text-v4-discret`}>{ou}</span>}
                         </span>
                       </td>
-                      <td className="truncate text-sm text-v4-discret">{rythmeTexte(a)}</td>
+                      {!aPanneau && <td className="truncate text-sm text-v4-discret">{rythmeTexte(a)}</td>}
                       <td className={`${ETIQUETTE} text-[11px] tracking-[0.08em] ${quand.proche ? "text-v4-depense-petit" : "text-v4-discret"}`}>
                         {quand.texte}
                       </td>
                       <td className="text-right">
                         <Prix a={a} className="text-[20px]" />
+                      </td>
+                      <td className="text-v4-discret">
+                        <Trace d="M8 5l5 5-5 5" epaisseur={1.8} taille={16} />
                       </td>
                     </tr>
                   );
@@ -310,8 +374,38 @@ export function ListeAbonnementsV4({
               </tbody>
             </table>
           </div>
+          {/* Collé à 24 px du haut de l'écran, il défile à l'intérieur (comme
+              dans Opérations). Neuf à chaque abonnement : il repart du haut. */}
+          {aPanneau && (
+            <aside
+              key={aPanneau.id}
+              aria-label={`Abonnement ${aPanneau.nom}`}
+              className="squircle sticky top-6 flex max-h-[calc(100dvh-5.5rem)] w-[340px] shrink-0 flex-col gap-2 overflow-y-auto bg-v4-carte p-5 [&_.bg-v4-carte]:bg-v4-tuile"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="v4-etiquette text-v4-discret">Détail</h2>
+                <button
+                  type="button"
+                  onClick={fermerDetail}
+                  aria-label="Fermer le détail"
+                  className="v4-appui squircle-sm flex h-9 w-9 items-center justify-center bg-v4-tuile"
+                >
+                  <Trace d="M5 5l10 10M15 5L5 15" epaisseur={2} taille={14} />
+                </button>
+              </div>
+              <DetailAbonnementV4 a={aPanneau} today={today} onModifier={() => ouvrirFeuille(aPanneau)} onFerme={fermerDetail} />
+            </aside>
+          )}
+          </div>
         </>
       )}
+
+      {/* Le détail : téléphone, fenêtre moyenne, ou tableau sans la place du panneau. */}
+      <Feuille titre="Abonnement" evenement={EVENEMENT_DETAIL} onFerme={fermerDetail}>
+        {aFeuille && (
+          <DetailAbonnementV4 key={aFeuille.id} a={aFeuille} today={today} onModifier={() => ouvrirFeuille(aFeuille)} />
+        )}
+      </Feuille>
 
       <Feuille titre={edite ? "Modifier l'abonnement" : "Nouvel abonnement"} evenement={EVENEMENT}>
         <FormulaireAbonnementV4
@@ -325,4 +419,12 @@ export function ListeAbonnementsV4({
       </Feuille>
     </div>
   );
+}
+
+/** Retire un paramètre de l'adresse sans recharger la page. */
+function retirerDeLAdresse(nom: string) {
+  const adresse = new URL(window.location.href);
+  if (!adresse.searchParams.has(nom)) return;
+  adresse.searchParams.delete(nom);
+  window.history.replaceState(window.history.state, "", adresse);
 }

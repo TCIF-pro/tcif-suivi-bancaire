@@ -1,6 +1,16 @@
 // Formes de la page Abonnements V4, partagées par la page (ListeAbonnementsV4.tsx)
 // et son squelette (AbonnementsV4.tsx) : un fichier sans « use client », lisible des deux côtés.
 
+import type { AbonnementV4 } from "@/lib/abonnements-v4";
+import { iconeCategorie } from "@/lib/ajout-v4";
+import { ICONES_CATEGORIE, ICONES_OPERATION } from "@/components/v4/Icone";
+
+/** L'icône d'un abonnement : sa catégorie, le virement pour l'épargne. */
+export function iconeAbonnement(a: AbonnementV4) {
+  if (a.epargne) return ICONES_OPERATION.virement;
+  return a.categorie ? ICONES_CATEGORIE[iconeCategorie(a.categorie)] : ICONES_CATEGORIE.abonnement;
+}
+
 export const PAGE = "v4-texte flex flex-col gap-2.5 text-v4-encre lg:gap-4";
 export const ENTETE = "flex items-center justify-between gap-3 lg:px-1 lg:pt-1.5";
 export const CARTES = "grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-4";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
 import { Bloc } from "@/components/Squelette";
@@ -9,6 +9,7 @@ import { montantV4, type SensMontant } from "@/lib/montant-v4";
 import { FILTRES, garde, parJour, type FiltreOperations, type OperationV4 } from "@/lib/operations-v4";
 import { ICONES_OPERATION, Tourne, Trace } from "@/components/v4/Icone";
 import { PastilleCompte } from "@/components/v4/PastilleCompte";
+import { LARGE, useFenetreLarge } from "@/components/v4/fenetre-large";
 import { DetailOperationV4 } from "./DetailOperationV4";
 import { SiAttente, useAttente } from "./AttenteOperationsV4";
 
@@ -22,21 +23,6 @@ import { SiAttente, useAttente } from "./AttenteOperationsV4";
 // l'ouvre à l'arrivée.
 
 const EVENEMENT_DETAIL = "v4:detail";
-const LARGE = "(min-width: 1280px)";
-
-/** La fenêtre laisse-t-elle la place au panneau à côté du tableau ? (faux côté serveur) */
-function useFenetreLarge() {
-  return useSyncExternalStore(
-    (prevenir) => {
-      const requete = matchMedia(LARGE);
-      requete.addEventListener("change", prevenir);
-      return () => requete.removeEventListener("change", prevenir);
-    },
-    () => matchMedia(LARGE).matches,
-    () => false,
-  );
-}
-
 const NOMS_TYPE = { expense: "Dépense", income: "Entrée", savings: "Virement" } as const;
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
