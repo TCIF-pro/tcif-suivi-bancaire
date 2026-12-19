@@ -35,6 +35,10 @@ import { DetailAbonnementV4 } from "./DetailAbonnementV4";
 // (décision de Tom, même à 1 280 × 720).
 // Anciennes adresses (comptes V4) : /subscriptions/new arrive ici avec
 // ?nouveau=1 (la feuille s'ouvre), /subscriptions/…/edit avec ?abo=… (le détail).
+// Abonnements « Entrée » (0035, décisions de Tom) : en vert dans la liste ;
+// « Prochain » ne montre que les dépenses ; avec au moins une entrée, « Par
+// mois » et « Par an » donnent la différence en gros, dépenses et entrées
+// dessous. Sans entrée, rien ne change.
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
@@ -48,18 +52,47 @@ const EVENEMENT_DETAIL = "v4:detail-abonnement";
 const taille = (texte: string, grand: string) =>
   texte.length > 9 ? `text-[26px] ${grand}` : texte.length > 6 ? `text-[32px] ${grand}` : `text-[40px] ${grand}`;
 
-/** « −29,99 € » : rouge, ou noir pour un virement d'épargne (ni dépense ni entrée). */
+/** « −29,99 € » : rouge ; « +20,00 € » vert pour une entrée ; noir pour un virement d'épargne. */
 function Prix({ a, className = "" }: { a: AbonnementV4; className?: string }) {
-  const { signe, chiffres } = montantV4(-a.montant);
+  const { signe, chiffres } = montantV4(a.entree ? a.montant : -a.montant);
   return (
     <span
       className={`v4-chiffres shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${
-        a.epargne ? "text-v4-encre" : "text-v4-depense-petit"
+        a.epargne ? "text-v4-encre" : a.entree ? "text-v4-entree-petit" : "text-v4-depense-petit"
       } ${className}`}
     >
       {signe}
       {chiffres}&nbsp;€
     </span>
+  );
+}
+
+/**
+ * « −45,00 € dépenses » et « +200,00 € entrées » : deux lignes dans la
+ * demi-carte du téléphone, une phrase sur PC.
+ */
+function DepensesEntrees({ depenses, entrees, long = false }: { depenses: number; entrees: number; long?: boolean }) {
+  const moins = (
+    <span className="font-semibold text-v4-depense-petit tabular-nums">
+      {depenses > 0 && "−"}
+      {montantV4(depenses).chiffres}&nbsp;€
+    </span>
+  );
+  const plus = (
+    <span className="font-semibold text-v4-entree-petit tabular-nums">+{montantV4(entrees).chiffres}&nbsp;€</span>
+  );
+  if (long) {
+    return (
+      <>
+        {moins} de dépenses · {plus} d&apos;entrées
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="truncate text-[12px] text-v4-discret">{moins} dépenses</span>
+      <span className="truncate text-[12px] text-v4-discret">{plus} entrées</span>
+    </>
   );
 }
 
@@ -105,7 +138,9 @@ export function ListeAbonnementsV4({
   const abonnements = tousLesComptes ? tous : tous.filter((a) => a.compteId === compte);
   const visibles = abonnements.filter((a) => gardeAbonnement(filtre, a));
   const totaux = totauxAbonnements(abonnements);
-  const prochain = abonnements[0];
+  // La carte qui prévient : la prochaine dépense, pas l'argent qui arrive.
+  const prochain = abonnements.find((a) => !a.entree);
+  const { entrees } = totaux;
 
   // Les feuilles s'ouvrent une fois leur contenu en place.
   useEffect(() => {
@@ -201,36 +236,59 @@ export function ListeAbonnementsV4({
           ) : (
             <>
               <span className="v4-chiffres text-[40px] leading-[0.9] lg:text-[56px]">—</span>
-              <span className="text-sm font-semibold">Aucun abonnement</span>
+              <span className="text-sm font-semibold">{abonnements.length ? "Aucun prélèvement" : "Aucun abonnement"}</span>
             </>
           )}
         </section>
 
-        {/* Le coût ramené au mois (calculé par la base), et sur un an. */}
-        <section aria-label="Coût par mois" className={`v4-monte ${CARTE} bg-v4-carte`} style={rang(1)}>
-          <h2 className={`${ETIQUETTE} text-v4-discret`}>Par mois</h2>
-          <MontantV4
-            valeur={-totaux.parMois}
-            className={`leading-[0.9] ${taille(montantV4(totaux.parMois).chiffres + " €", "lg:text-[56px]")}`}
-          />
-          <span className="flex flex-col gap-0.5 lg:hidden">
-            <span className="text-[13px] font-semibold tabular-nums">
-              {totaux.parAn > 0 && "−"}
-              {montantV4(totaux.parAn).chiffres}&nbsp;€ par an
+        {/* Le coût ramené au mois (calculé par la base), et sur un an. Avec des
+            entrées : la différence en gros, dépenses et entrées dessous. */}
+        {entrees ? (
+          <section aria-label="Par mois : entrées moins dépenses" className={`v4-monte ${CARTE} bg-v4-carte`} style={rang(1)}>
+            <h2 className={`${ETIQUETTE} text-v4-discret`}>Par mois</h2>
+            <MontantV4
+              valeur={entrees.differenceParMois}
+              className={`leading-[0.9] ${taille(montantV4(entrees.differenceParMois).chiffres + " €", "lg:text-[56px]")}`}
+            />
+            <span className="flex flex-col gap-0.5 lg:hidden">
+              <DepensesEntrees depenses={totaux.parMois} entrees={entrees.parMois} />
             </span>
-            <span className={`${ETIQUETTE} text-v4-discret`}>{nombre}</span>
-          </span>
-          <span className="hidden text-sm text-v4-discret lg:block">{nombre}, les annuels ramenés au mois.</span>
-        </section>
+            <span className="hidden text-sm text-v4-discret lg:block">
+              <DepensesEntrees depenses={totaux.parMois} entrees={entrees.parMois} long />
+            </span>
+          </section>
+        ) : (
+          <section aria-label="Coût par mois" className={`v4-monte ${CARTE} bg-v4-carte`} style={rang(1)}>
+            <h2 className={`${ETIQUETTE} text-v4-discret`}>Par mois</h2>
+            <MontantV4
+              valeur={-totaux.parMois}
+              className={`leading-[0.9] ${taille(montantV4(totaux.parMois).chiffres + " €", "lg:text-[56px]")}`}
+            />
+            <span className="flex flex-col gap-0.5 lg:hidden">
+              <span className="text-[13px] font-semibold tabular-nums">
+                {totaux.parAn > 0 && "−"}
+                {montantV4(totaux.parAn).chiffres}&nbsp;€ par an
+              </span>
+              <span className={`${ETIQUETTE} text-v4-discret`}>{nombre}</span>
+            </span>
+            <span className="hidden text-sm text-v4-discret lg:block">{nombre}, les annuels ramenés au mois.</span>
+          </section>
+        )}
 
-        {/* PC : le coût sur un an. */}
-        <section aria-label="Coût par an" className={`v4-monte ${CARTE} hidden bg-v4-carte lg:flex`} style={rang(2)}>
+        {/* PC : sur un an. */}
+        <section aria-label={entrees ? "Par an : entrées moins dépenses" : "Coût par an"} className={`v4-monte ${CARTE} hidden bg-v4-carte lg:flex`} style={rang(2)}>
           <h2 className={`${ETIQUETTE} text-v4-discret`}>Par an</h2>
           <MontantV4
-            valeur={-totaux.parAn}
-            className={`leading-[0.9] ${montantV4(totaux.parAn).chiffres.length > 8 ? "text-[48px]" : "text-[56px]"}`}
+            valeur={entrees ? entrees.differenceParAn : -totaux.parAn}
+            className={`leading-[0.9] ${montantV4(entrees ? entrees.differenceParAn : totaux.parAn).chiffres.length > 8 ? "text-[48px]" : "text-[56px]"}`}
           />
-          <span className="text-sm text-v4-discret">Soit {formatCurrency(totaux.parJour)} par jour.</span>
+          {entrees ? (
+            <span className="text-sm text-v4-discret">
+              <DepensesEntrees depenses={totaux.parAn} entrees={entrees.parAn} long />
+            </span>
+          ) : (
+            <span className="text-sm text-v4-discret">Soit {formatCurrency(totaux.parJour)} par jour.</span>
+          )}
         </section>
       </div>
 
@@ -281,7 +339,7 @@ export function ListeAbonnementsV4({
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
                       <Prix a={a} className="text-[19px]" />
-                      <span className={`${ETIQUETTE} tracking-[0.06em] ${quand.proche ? "text-v4-depense-petit" : "text-v4-discret"}`}>
+                      <span className={`${ETIQUETTE} tracking-[0.06em] ${quand.proche && !a.entree ? "text-v4-depense-petit" : "text-v4-discret"}`}>
                         {quand.texte}
                       </span>
                     </span>
@@ -344,7 +402,7 @@ export function ListeAbonnementsV4({
                         </span>
                       </td>
                       <td className="truncate text-sm text-v4-discret">{rythmeTexte(a)}</td>
-                      <td className={`${ETIQUETTE} text-[11px] tracking-[0.08em] ${quand.proche ? "text-v4-depense-petit" : "text-v4-discret"}`}>
+                      <td className={`${ETIQUETTE} text-[11px] tracking-[0.08em] ${quand.proche && !a.entree ? "text-v4-depense-petit" : "text-v4-discret"}`}>
                         {quand.texte}
                       </td>
                       <td className="text-right">

@@ -20,6 +20,7 @@ import { iconeAbonnement } from "./formes-v4";
 // - Supprimer et Modifier restent toujours visibles, collés en bas (feuille
 //   ou panneau) : s'il manque de la place, le détail défile au-dessus
 //   (décision de Tom).
+// - Abonnement « Entrée » (0035) : en vert, « + », et « Dernières entrées ».
 
 const CONFIRMATION_MS = 6000;
 const ETIQUETTE = "v4-etiquette text-[10px] tracking-[0.12em]";
@@ -83,7 +84,9 @@ export function DetailAbonnementV4({
   }
 
   const quand = echeance(a.prochain, today);
-  const couleur = a.epargne ? "text-v4-encre" : "text-v4-depense";
+  const couleur = a.epargne ? "text-v4-encre" : a.entree ? "text-v4-entree" : "text-v4-depense";
+  const signe = a.entree ? "+" : "−";
+  const derniers = a.entree ? "Dernières entrées" : "Derniers prélèvements";
   const ou = a.epargne ? `→ ${a.vers ?? "livret"}` : a.compte;
   const chiffres = montantV4(a.montant).chiffres;
   // Plus petit quand il est long : il tient dans le panneau PC (340 px).
@@ -107,7 +110,8 @@ export function DetailAbonnementV4({
 
         <div className="flex h-20 items-center justify-center gap-2 lg:h-[104px]">
           <span className={`v4-chiffres flex items-end tabular-nums ${taille} ${couleur}`}>
-            −{chiffres}
+            {signe}
+            {chiffres}
             <span className="text-[0.46em] leading-[1.6] text-v4-discret">&nbsp;€</span>
           </span>
           <span className={`${ETIQUETTE} self-end pb-4 text-v4-discret lg:pb-5`}>/ {a.rythme === "monthly" ? "mois" : "an"}</span>
@@ -126,7 +130,8 @@ export function DetailAbonnementV4({
           <div className="squircle-sm flex min-w-0 flex-col gap-2 bg-v4-carte px-4 py-3.5 lg:py-4">
             <span className={`${ETIQUETTE} text-v4-discret`}>Par an</span>
             <span className={`v4-chiffres flex min-h-7 items-end text-[28px] tabular-nums ${couleur}`}>
-              −{montantV4(coutParAn(a)).chiffres}
+              {signe}
+              {montantV4(coutParAn(a)).chiffres}
               <span className="text-[0.5em] leading-[1.5] text-v4-discret">&nbsp;€</span>
             </span>
             <span className="text-[13px] leading-snug text-v4-discret">
@@ -135,8 +140,8 @@ export function DetailAbonnementV4({
           </div>
         </div>
 
-        <section aria-label="Derniers prélèvements" className="squircle-sm flex flex-col bg-v4-carte px-4 pt-3 pb-1.5">
-          <h3 className={`${ETIQUETTE} pb-1.5 text-v4-discret`}>Derniers prélèvements</h3>
+        <section aria-label={derniers} className="squircle-sm flex flex-col bg-v4-carte px-4 pt-3 pb-1.5">
+          <h3 className={`${ETIQUETTE} pb-1.5 text-v4-discret`}>{derniers}</h3>
           {prelevements === null ? (
             [0, 1, 2].map((i) => (
               <div key={i} className="flex h-11 items-center justify-between border-t border-dashed border-v4-trait">
@@ -146,7 +151,9 @@ export function DetailAbonnementV4({
             ))
           ) : prelevements === "indisponible" || prelevements.length === 0 ? (
             <p className="flex h-11 items-center border-t border-dashed border-v4-trait text-sm text-v4-discret">
-              {prelevements === "indisponible" ? "Prélèvements indisponibles pour l'instant." : "Aucun prélèvement pour l'instant."}
+              {prelevements === "indisponible"
+                ? `${a.entree ? "Entrées" : "Prélèvements"} indisponibles pour l'instant.`
+                : `${a.entree ? "Aucune entrée" : "Aucun prélèvement"} pour l'instant.`}
             </p>
           ) : (
             <ul>
@@ -155,10 +162,11 @@ export function DetailAbonnementV4({
                   <span className="v4-etiquette text-xs tracking-[0.06em]">{dateCourte(p.date, true)}</span>
                   <span
                     className={`v4-chiffres text-[17px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
-                      a.epargne ? "" : "text-v4-depense-petit"
+                      a.epargne ? "" : a.entree ? "text-v4-entree-petit" : "text-v4-depense-petit"
                     }`}
                   >
-                    −{montantV4(p.montant).chiffres}&nbsp;€
+                    {signe}
+                    {montantV4(p.montant).chiffres}&nbsp;€
                   </span>
                 </li>
               ))}

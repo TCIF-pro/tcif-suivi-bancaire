@@ -21,6 +21,13 @@ import { creerAbonnementV4, modifierAbonnementV4 } from "../actions";
 //   feuille montre la même, calculée par la même règle (src/lib).
 // - Abonnement épargne (modifier seulement) : pas de catégorie, le livret
 //   d'arrivée est affiché sans pouvoir changer (chantier 8).
+// - Dépense ou Entrée (migration 0035, pas pour l'épargne) : une entrée est
+//   verte, sans catégorie proposée d'avance, et son jour est celui où
+//   l'argent arrive sur le compte, pas celui où le client est prélevé
+//   (décision de Tom).
+// - Écran bas (820 px de haut ou moins, téléphone comme PC) : la feuille se
+//   resserre (montant, champs, bouton), sauf les jours du téléphone, pour
+//   que le bouton reste visible sur un petit iPhone.
 // - Entrée enregistre sur PC : depuis un champ, ou quand le focus est resté
 //   sur la feuille (les boutons ne le prennent pas au clic).
 // - Le bouton répond tout de suite : « Enregistrement… », puis « Enregistré ✓ »
@@ -61,15 +68,14 @@ export function FormulaireAbonnementV4({
   const [texteMontant, setTexteMontant] = useState(a ? enTexte(a.montant) : "");
   const [nom, setNom] = useState(a?.nom ?? "");
   const [rythme, setRythme] = useState<SubscriptionFrequency>(a?.rythme ?? "monthly");
+  const [sens, setSens] = useState<"expense" | "income">(a?.entree ? "income" : "expense");
   // Nouveau : aujourd'hui par défaut (le « Prochain » le dit).
   const [jour, setJour] = useState(a?.jour ?? Number(today.slice(8)));
   const [mois, setMois] = useState(moisDe(a?.prochain ?? today));
+  // Nouveau : « Abonnements » pour une dépense.
+  const parDefaut = categories.find((c) => c.name.toLocaleLowerCase("fr") === "abonnements") ?? null;
   const [categorie, setCategorie] = useState(
-    a
-      ? a.categorieId
-        ? { id: a.categorieId, name: a.categorie ?? "" }
-        : null
-      : (categories.find((c) => c.name.toLocaleLowerCase("fr") === "abonnements") ?? null),
+    a ? (a.categorieId ? { id: a.categorieId, name: a.categorie ?? "" } : null) : parDefaut,
   );
   const [compteId, setCompteId] = useState(a?.compteId ?? compteParDefaut);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -81,6 +87,7 @@ export function FormulaireAbonnementV4({
 
   const annuel = rythme === "annual";
   const epargne = a?.epargne === true;
+  const entree = sens === "income" && !epargne;
   const montant = montantSaisi(texteMontant);
   const comptesPossibles = epargne ? comptes.filter((c) => c.id !== a.versId) : comptes;
   const compte = comptesPossibles.find((c) => c.id === compteId) ?? comptesPossibles[0];
@@ -112,6 +119,12 @@ export function FormulaireAbonnementV4({
       setErreur(null);
       maj(valeur);
     };
+  }
+
+  function choisirSens(choix: "expense" | "income") {
+    changer(setSens)(choix);
+    // Nouveau : « Abonnements » va avec une dépense, pas avec une entrée.
+    if (!a) setCategorie((c) => (choix === "income" ? (c?.id === parDefaut?.id ? null : c) : (c ?? parDefaut)));
   }
 
   function envoyer(e: React.FormEvent<HTMLFormElement>) {
@@ -149,7 +162,7 @@ export function FormulaireAbonnementV4({
       // du téléphone ne s'ouvre pas tout seul). Nouveau : sur le montant.
       tabIndex={-1}
       data-focus-initial={a ? "" : undefined}
-      className="flex flex-col gap-2 outline-none lg:min-h-0 lg:ecran-bas:gap-1.5"
+      className="flex flex-col gap-2 outline-none lg:min-h-0 ecran-bas:gap-1.5"
     >
       <input type="hidden" name="amount" value={texteMontant.replace(/,$/, "")} />
       <input type="hidden" name="frequency" value={rythme} />
@@ -157,16 +170,17 @@ export function FormulaireAbonnementV4({
       <input type="hidden" name="mois" value={mois} />
       <input type="hidden" name="category_id" value={epargne ? "" : (categorie?.id ?? "")} />
       <input type="hidden" name="account_id" value={compte?.id ?? ""} />
+      <input type="hidden" name="sens" value={entree ? "income" : "expense"} />
 
-      {/* Le gros montant : rouge, noir pour un virement d'épargne, gris à 0. */}
-      <label className="flex h-[84px] shrink-0 flex-col items-center justify-center gap-0.5 lg:ecran-bas:h-[68px]">
+      {/* Le gros montant : rouge, vert pour une entrée, noir pour un virement d'épargne, gris à 0. */}
+      <label className="flex h-[84px] shrink-0 flex-col items-center justify-center gap-0.5 ecran-bas:h-[68px]">
         <span className={ETIQUETTE}>Montant</span>
         <span
-          className={`v4-chiffres flex items-end text-[60px] tabular-nums lg:ecran-bas:text-[48px] ${
-            montant > 0 ? (epargne ? "text-v4-encre" : "text-v4-depense") : "text-v4-discret"
+          className={`v4-chiffres flex items-end text-[60px] tabular-nums ecran-bas:text-[48px] ${
+            montant > 0 ? (epargne ? "text-v4-encre" : entree ? "text-v4-entree" : "text-v4-depense") : "text-v4-discret"
           }`}
         >
-          {montant > 0 && <span aria-hidden="true">−</span>}
+          {montant > 0 && <span aria-hidden="true">{entree ? "+" : "−"}</span>}
           <input
             data-focus-initial={a ? undefined : ""}
             inputMode="decimal"
@@ -194,14 +208,34 @@ export function FormulaireAbonnementV4({
 
       {/* Le milieu : sur PC, il défile seul si la feuille manque de place
           (marges négatives : la rangée des catégories garde ses bords). */}
-      <div className="flex flex-col gap-2 lg:-mx-4 lg:-my-1 lg:min-h-0 lg:overflow-y-auto lg:px-4 lg:py-1 lg:ecran-bas:gap-1.5 lg:[&>*]:shrink-0">
-        <label className={`${CHAMP} lg:ecran-bas:h-10`}>
+      <div className="flex flex-col gap-2 lg:-mx-4 lg:-my-1 lg:min-h-0 lg:overflow-y-auto lg:px-4 lg:py-1 ecran-bas:gap-1.5 lg:[&>*]:shrink-0">
+        {/* L'argent part ou arrive ; un virement d'épargne reste un virement. */}
+        {!epargne && (
+          <div role="group" aria-label="Sens" className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
+            {(["expense", "income"] as const).map((choix) => (
+              <button
+                key={choix}
+                type="button"
+                aria-pressed={sens === choix}
+                onMouseDown={GARDE_LE_FOCUS}
+                onClick={() => choisirSens(choix)}
+                className={`v4-appui squircle-sm h-[38px] text-sm font-semibold ecran-bas:h-9 ${
+                  sens === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
+                }`}
+              >
+                {choix === "expense" ? "Dépense" : "Entrée"}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <label className={`${CHAMP} ecran-bas:h-10`}>
           <span className={`${ETIQUETTE} w-11 shrink-0`}>Nom</span>
           <input
             name="name"
             value={nom}
             maxLength={80}
-            placeholder="Ex. Box internet"
+            placeholder={entree ? "Ex. Client Dupont" : "Ex. Box internet"}
             autoCapitalize="sentences"
             enterKeyHint="done"
             onChange={(e) => changer(setNom)(e.target.value)}
@@ -217,7 +251,7 @@ export function FormulaireAbonnementV4({
               aria-pressed={rythme === choix}
               onMouseDown={GARDE_LE_FOCUS}
               onClick={() => changer(setRythme)(choix)}
-              className={`v4-appui squircle-sm h-[38px] text-sm font-semibold lg:ecran-bas:h-9 ${
+              className={`v4-appui squircle-sm h-[38px] text-sm font-semibold ecran-bas:h-9 ${
                 rythme === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
               }`}
             >
@@ -226,16 +260,24 @@ export function FormulaireAbonnementV4({
           ))}
         </div>
 
-        {/* Le jour (et le mois) du prélèvement, et ce que ça donne. */}
+        {/* Le jour (et le mois) du prélèvement, ou de l'arrivée de l'argent, et ce que ça donne. */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2 px-1 pt-1">
-            <span className={ETIQUETTE}>{annuel ? "Prélevé le (mois puis jour)" : "Prélevé le"}</span>
+            <span className={ETIQUETTE}>
+              {entree
+                ? annuel
+                  ? "Quand l'argent arrive"
+                  : "Jour où l'argent arrive"
+                : annuel
+                  ? "Prélevé le (mois puis jour)"
+                  : "Prélevé le"}
+            </span>
             <span aria-live="polite" className={`${ETIQUETTE} text-v4-encre`}>
               Prochain : {ecart === 0 ? "aujourd'hui" : ecart === 1 ? "demain" : dateCourte(prochain, true)}
             </span>
           </div>
           {annuel && (
-            <div ref={lesMois} role="group" aria-label="Mois du prélèvement" className={`${RANGEE} lg:grid-cols-12`}>
+            <div ref={lesMois} role="group" aria-label={entree ? "Mois où l'argent arrive" : "Mois du prélèvement"} className={`${RANGEE} lg:grid-cols-12`}>
               {MOIS.map((nomMois, i) => (
                 <button
                   key={nomMois}
@@ -244,7 +286,7 @@ export function FormulaireAbonnementV4({
                   aria-label={new Date(2026, i, 1).toLocaleDateString("fr-FR", { month: "long" })}
                   onMouseDown={GARDE_LE_FOCUS}
                   onClick={() => changer(setMois)(i + 1)}
-                  className={`v4-appui squircle-sm v4-etiquette h-[38px] shrink-0 px-3 text-xs tracking-[0.08em] lg:px-0 lg:ecran-bas:h-9 ${
+                  className={`v4-appui squircle-sm v4-etiquette h-[38px] shrink-0 px-3 text-xs tracking-[0.08em] lg:px-0 ecran-bas:h-9 ${
                     mois === i + 1 ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
                   }`}
                 >
@@ -253,7 +295,7 @@ export function FormulaireAbonnementV4({
               ))}
             </div>
           )}
-          <div ref={jours} role="group" aria-label="Jour du prélèvement" className={`${RANGEE} lg:grid-cols-16`}>
+          <div ref={jours} role="group" aria-label={entree ? "Jour où l'argent arrive" : "Jour du prélèvement"} className={`${RANGEE} lg:grid-cols-16`}>
             {JOURS.map((n) => (
               <button
                 key={n}
@@ -280,7 +322,7 @@ export function FormulaireAbonnementV4({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 lg:ecran-bas:[&>*]:h-10">
+        <div className="grid grid-cols-2 gap-2 ecran-bas:[&>*]:h-10">
           <Choix etiquette={epargne ? "De" : "Compte"} valeur={`${compte?.nom ?? "Aucun"} ⌄`} large={!epargne}>
             <select value={compte?.id ?? ""} onChange={(e) => changer(setCompteId)(e.target.value)}>
               {comptesPossibles.map((c) => (
@@ -310,7 +352,9 @@ export function FormulaireAbonnementV4({
         disabled={!pret}
         aria-busy={enCours && !fait}
         aria-live="polite"
-        className="v4-appui squircle flex h-[62px] shrink-0 items-center justify-between gap-3 bg-v4-inverse px-6 text-v4-sur-inverse disabled:opacity-40 lg:ecran-bas:h-[52px]"
+        className={`v4-appui squircle flex h-[62px] shrink-0 items-center justify-between gap-3 px-6 disabled:opacity-40 ecran-bas:h-[52px] ${
+          entree ? "bg-v4-entree text-[#141414]" : "bg-v4-inverse text-v4-sur-inverse"
+        }`}
       >
         <span className="inline-flex items-center gap-2 text-[17px] font-semibold">
           {fait ? (
@@ -329,10 +373,11 @@ export function FormulaireAbonnementV4({
         {montant > 0 && (
           <span
             className={`v4-chiffres text-[20px] font-extrabold whitespace-nowrap [font-stretch:75%] ${
-              epargne ? "" : "text-v4-depense"
+              epargne || entree ? "" : "text-v4-depense"
             }`}
           >
-            −{montantV4(montant).chiffres}&nbsp;€/{annuel ? "an" : "mois"}
+            {entree ? "+" : "−"}
+            {montantV4(montant).chiffres}&nbsp;€/{annuel ? "an" : "mois"}
           </span>
         )}
       </button>

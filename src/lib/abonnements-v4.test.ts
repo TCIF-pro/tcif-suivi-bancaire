@@ -27,6 +27,7 @@ const abo = (champs: Partial<AbonnementV4>): AbonnementV4 => ({
   compteId: "perso",
   compte: "Perso",
   epargne: false,
+  entree: false,
   versId: null,
   vers: null,
   notes: null,
@@ -85,6 +86,23 @@ describe("totaux", () => {
 
   it("rien : zéro partout", () => {
     expect(totauxAbonnements([])).toEqual({ parMois: 0, parAn: 0, parJour: 0, nombre: 0 });
+  });
+
+  it("sans entrée, rien de plus (les dépenses comme avant)", () => {
+    expect(totauxAbonnements(liste).entrees).toBeUndefined();
+  });
+
+  it("avec des entrées : dépenses à part, entrées et différence, au centime", () => {
+    const clients = [
+      abo({ id: "c1", nom: "Client A", montant: 20, parMois: 20, entree: true }),
+      abo({ id: "c2", nom: "Client B", montant: 20, parMois: 20, entree: true }),
+      abo({ id: "c3", nom: "Client C", rythme: "annual", montant: 120, parMois: 10, entree: true }),
+    ];
+    const t = totauxAbonnements([...liste, ...clients]);
+    // Les dépenses ne bougent pas.
+    expect({ ...t, entrees: undefined, nombre: 4 }).toEqual(totauxAbonnements(liste));
+    expect(t.nombre).toBe(7);
+    expect(t.entrees).toEqual({ parMois: 50, parAn: 600, differenceParMois: -44.48, differenceParAn: -533.76 });
   });
 });
 

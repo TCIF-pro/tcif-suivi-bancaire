@@ -155,7 +155,9 @@ export async function toggleSubscriptionActive(id: string, isActive: boolean) {
 //   et en modifiant seulement si le rythme, le jour ou le mois change ;
 // - is_active, les notes, l'épargne (is_savings) et le livret d'arrivée ne
 //   sont jamais touchés en modifiant ; une création est active, sans notes,
-//   et pas un abonnement épargne (chantier 8).
+//   et pas un abonnement épargne (chantier 8) ;
+// - le sens (migration 0035) : dépense ou entrée, au choix ; un abonnement
+//   épargne reste une dépense.
 // ---------------------------------------------------------------------------
 
 function lireAbonnementV4(formData: FormData) {
@@ -168,6 +170,7 @@ function lireAbonnementV4(formData: FormData) {
     mois: Number(formData.get("mois")),
     category_id: categorie ? String(categorie) : null,
     account_id: String(formData.get("account_id") ?? ""),
+    sens: formData.get("sens") === "income" ? ("income" as const) : ("expense" as const),
   };
 }
 
@@ -211,6 +214,7 @@ export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: 
     is_savings: false,
     transfer_account_id: null,
     notes: null,
+    sens: lu.sens,
   });
   if (error) {
     console.error("[abonnements-v4] abonnement non créé", error);
@@ -261,8 +265,8 @@ export async function modifierAbonnementV4(id: string, formData: FormData): Prom
       amount: lu.amount,
       frequency: lu.frequency,
       account_id: lu.account_id,
-      // Épargne : pas de catégorie dans la feuille, celle enregistrée reste.
-      ...(actuel.is_savings ? {} : { category_id: lu.category_id }),
+      // Épargne : pas de catégorie ni de sens dans la feuille, ceux enregistrés restent.
+      ...(actuel.is_savings ? {} : { category_id: lu.category_id, sens: lu.sens }),
       ...(prochain ? { next_billing_date: prochain, jour_prelevement: lu.jour } : {}),
     })
     .eq("id", id)

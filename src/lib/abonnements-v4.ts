@@ -33,6 +33,11 @@ export interface AbonnementV4 {
   compte: string | null;
   /** Abonnement « épargne » : un virement automatique vers un livret. */
   epargne: boolean;
+  /**
+   * Abonnement « Entrée » (migration 0035) : l'argent arrive (ex. un client
+   * qui paie par prélèvement) ; le jour choisi est celui où il arrive.
+   */
+  entree: boolean;
   versId: string | null;
   /** Nom du livret d'arrivée (épargne seulement). */
   vers: string | null;
@@ -75,14 +80,32 @@ export function coutParAn(a: Pick<AbonnementV4, "rythme" | "montant">): number {
   return Math.round((a.rythme === "monthly" ? a.montant * 12 : a.montant) * 100) / 100;
 }
 
+/**
+ * Les dépenses (épargne comprise) par mois, par an et par jour ; et, s'il y a
+ * des abonnements « Entrée », ce qu'ils rapportent et la différence
+ * (entrées moins dépenses). Sans entrée, rien ne change.
+ */
 export function totauxAbonnements(abonnements: AbonnementV4[]) {
   const centimes = (l: number[]) => l.reduce((t, v) => t + Math.round(v * 100), 0) / 100;
-  const parAn = centimes(abonnements.map(coutParAn));
+  const depenses = abonnements.filter((a) => !a.entree);
+  const entrees = abonnements.filter((a) => a.entree);
+  const parMois = centimes(depenses.map((a) => a.parMois));
+  const parAn = centimes(depenses.map(coutParAn));
+  const entreesParMois = centimes(entrees.map((a) => a.parMois));
+  const entreesParAn = centimes(entrees.map(coutParAn));
   return {
-    parMois: centimes(abonnements.map((a) => a.parMois)),
+    parMois,
     parAn,
     parJour: Math.round((parAn / 365) * 100) / 100,
     nombre: abonnements.length,
+    entrees: entrees.length
+      ? {
+          parMois: entreesParMois,
+          parAn: entreesParAn,
+          differenceParMois: centimes([entreesParMois, -parMois]),
+          differenceParAn: centimes([entreesParAn, -parAn]),
+        }
+      : undefined,
   };
 }
 
@@ -149,7 +172,7 @@ export async function chargerAbonnementsV4(supabase: SupabaseClient, comptes: Co
   const { data, error } = await supabase
     .from("subscriptions")
     .select(
-      "id, name, amount, frequency, next_billing_date, jour_prelevement, monthly_equivalent_amount, category_id, categories(name), account_id, is_savings, transfer_account_id, notes, created_at",
+      "id, name, amount, frequency, next_billing_date, jour_prelevement, monthly_equivalent_amount, category_id, categories(name), account_id, is_savings, transfer_account_id, sens, notes, created_at",
     )
     .eq("is_active", true)
     .or(filtreComptesVisibles(comptes.map((c) => c.id)));
@@ -171,6 +194,7 @@ export async function chargerAbonnementsV4(supabase: SupabaseClient, comptes: Co
     compteId: s.account_id,
     compte: nom(s.account_id),
     epargne: s.is_savings === true,
+    entree: s.sens === "income",
     versId: s.is_savings ? s.transfer_account_id : null,
     vers: s.is_savings ? nom(s.transfer_account_id) : null,
     notes: s.notes,

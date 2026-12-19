@@ -8,6 +8,7 @@ import { ICONES_CATEGORIE, ICONES_OPERATION } from "@/components/v4/Icone";
 /** L'icône d'un abonnement : sa catégorie, le virement pour l'épargne. */
 export function iconeAbonnement(a: AbonnementV4) {
   if (a.epargne) return ICONES_OPERATION.virement;
+  if (a.entree && !a.categorie) return ICONES_OPERATION.entree;
   return a.categorie ? ICONES_CATEGORIE[iconeCategorie(a.categorie)] : ICONES_CATEGORIE.abonnement;
 }
 
