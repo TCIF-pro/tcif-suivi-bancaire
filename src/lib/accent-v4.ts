@@ -60,10 +60,15 @@ export function texteSur(fond: string): string {
  * Variables CSS d'une couleur V4, à poser en style. `light-dark()` choisit la
  * nuance selon le thème de l'élément (Clair, Sombre ou Auto) : aucun script.
  */
-export function styleAccentV4(id: CouleurV4Id): Record<"--v4-accent" | "--v4-sur-accent", string> {
+export function styleAccentV4(
+  id: CouleurV4Id,
+): Record<"--v4-accent" | "--v4-sur-accent" | "--v4-accent-inverse", string> {
   const { light, dark } = COULEURS_V4[id];
   return {
     "--v4-accent": `light-dark(${light}, ${dark})`,
     "--v4-sur-accent": `light-dark(${texteSur(light)}, ${texteSur(dark)})`,
+    // Texte sur une carte noire (fond inversé) : la nuance faite pour le noir
+    // (blanc cassé pour le Noir), et la claire si la carte devient claire.
+    "--v4-accent-inverse": `light-dark(${dark}, ${light})`,
   };
 }

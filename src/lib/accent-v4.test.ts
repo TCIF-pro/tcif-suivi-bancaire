@@ -52,6 +52,11 @@ describe("texte posé sur la couleur", () => {
     expect(styleAccentV4("noir")).toEqual({
       "--v4-accent": "light-dark(#141414, #f4f2ec)",
       "--v4-sur-accent": "light-dark(#ffffff, #141414)",
+      "--v4-accent-inverse": "light-dark(#f4f2ec, #141414)",
     });
+  });
+
+  it("sur la carte noire, les 5 couleurs se lisent en petit (4,5:1 au moins)", () => {
+    for (const { dark } of Object.values(COULEURS_V4)) expect(contraste(dark, "#141414")).toBeGreaterThanOrEqual(4.5);
   });
 });

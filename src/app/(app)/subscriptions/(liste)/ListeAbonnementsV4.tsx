@@ -188,11 +188,13 @@ export function ListeAbonnementsV4({
                   {echeance(prochain.prochain, today).court}
                 </span>
               </span>
-              {/* Nom, montant et date en clair sur le noir, assez gros pour se lire. */}
+              {/* Nom, montant et date en clair sur le noir, assez gros pour se lire ;
+                  le montant dans la couleur de la personne (nuance faite pour le noir). */}
               <span className="flex min-w-0 flex-col gap-0.5 lg:gap-1">
                 <span className="truncate text-[15px] font-semibold lg:text-[17px]">{prochain.nom}</span>
                 <span className="truncate text-[13px] font-medium text-v4-sur-inverse/75 tabular-nums lg:text-[15px]">
-                  −{montantV4(prochain.montant).chiffres}&nbsp;€ · le {dateCourte(prochain.prochain)}
+                  <span className="font-semibold text-v4-accent-inverse">−{montantV4(prochain.montant).chiffres}&nbsp;€</span> · le{" "}
+                  {dateCourte(prochain.prochain)}
                 </span>
               </span>
             </>

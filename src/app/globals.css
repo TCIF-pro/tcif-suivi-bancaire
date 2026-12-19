@@ -361,6 +361,8 @@ html[data-interface="v4"] {
      light-dark() reste celui du navigateur et suit bien chaque élément. */
   --color-v4-accent: var(--v4-accent);
   --color-v4-sur-accent: var(--v4-sur-accent);
+  /* La couleur de la personne sur une carte noire (Abonnements, « Prochain »). */
+  --color-v4-accent-inverse: var(--v4-accent-inverse);
 }
 
 /* Fond blanc cassé (noir en sombre) avec sa fine trame de points. */

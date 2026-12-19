@@ -51,6 +51,9 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 
 - Choix du thème Clair / Auto / Sombre (demande une migration) ; Sombre forcé
   pour les anciens écrans.
+  En Sombre, la carte « Prochain » des Abonnements devient claire et le montant
+  y prend la nuance claire de la couleur : rouge-orange (#ff5a36, ≈ 2,8:1) et
+  vert (#1f8a4c, ≈ 4,0:1) y passent sous 4,5:1. À foncer pour ce cas-là.
 - L'œil « cacher de l'accueil » sur téléphone.
 - **Créer un abonnement épargne** (virement automatique vers un livret) dans
   la feuille V4 « Nouvel abonnement ». Aujourd'hui, la V4 sait seulement
