@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, use, useOptimistic } from "react";
+import { Suspense, use, useEffect, useLayoutEffect, useOptimistic, useRef, useState } from "react";
 import type { CompteV4 } from "@/lib/accueil-v4";
 import { montantV4 } from "@/lib/montant-v4";
 import { Bloc } from "@/components/Squelette";
@@ -53,54 +53,220 @@ function estActif(pathname: string, href: string) {
   return pathname.startsWith(href);
 }
 
+// --- Barre du bas : animations (retour de Tom du 19/12/2026) ---------------
+//
+// Quand l'onglet change, rien ne saute : la pastille noire glisse vers le
+// nouvel onglet en prenant sa largeur, le nom du nouvel onglet s'ouvre en
+// fondu pendant que l'ancien se referme, les icônes, le « + » et le fond de la
+// barre glissent à leur nouvelle place. Technique « FLIP » : on note où tout
+// était, la barre prend sa nouvelle mise en page, puis chaque élément repart
+// de son ancienne place. Transform et opacité, sauf la largeur de la pastille
+// et du fond (deux éléments posés à part : rien d'autre n'est recalculé) et
+// le rideau des noms (clip-path : un nom ne déborde jamais de la pastille ni
+// sur l'icône voisine). Ce qui glisse, c'est le contenu des onglets, pas les
+// liens : la pastille reste ainsi sous toutes les icônes (z-index), même
+// pendant le mouvement. Animation du navigateur, sans dépendance. Moins
+// d'animations demandé : tout se met en place sans mouvement.
+
+/** 320 ms, léger rebond : dépasse d'environ 3 % puis se pose (décision de Tom). */
+const DUREE = 320;
+const GLISSE: KeyframeAnimationOptions = { duration: DUREE, easing: "cubic-bezier(0.25, 1, 0.4, 1.1)" };
+/** Le nom de l'ancien onglet s'efface plus vite, avant que l'icône voisine n'arrive sur lui. */
+const FONDU_SORTIE: KeyframeAnimationOptions = { duration: 180, easing: "ease-out" };
+
+type Boite = { x: number; l: number };
+type Releve = {
+  actif: string | null;
+  /** Bord gauche du contenu des onglets et du « + », depuis le centre de l'écran (la barre y est centrée). */
+  x: Record<string, number>;
+  pastille: Boite | null;
+  fond: Boite;
+};
+
+/** Où est chaque élément, tel qu'on le voit (animation en cours comprise). */
+function releve(nav: HTMLElement, actif: string | null): Releve {
+  const centre = window.innerWidth / 2;
+  const boite = (e: Element): Boite => {
+    const r = e.getBoundingClientRect();
+    return { x: r.left - centre, l: r.width };
+  };
+  const x: Record<string, number> = {};
+  nav.querySelectorAll<HTMLElement>("[data-glisse]").forEach((e) => (x[e.dataset.glisse!] = boite(e).x));
+  const pastille = nav.querySelector("[data-pastille]");
+  return { actif, x, pastille: pastille && boite(pastille), fond: boite(nav.querySelector("[data-fond]")!) };
+}
+
+/** Lance les animations et les renvoie (pour pouvoir les arrêter, sans toucher aux transitions CSS des couleurs). */
+function anime(nav: HTMLElement, depart: Releve, arrivee: Releve): Animation[] {
+  const lancees: Animation[] = [];
+  const decale = (dx: number): Keyframe => ({ transform: `translateX(${dx}px)` });
+  const anime = (e: Element, images: Keyframe[], options: number | KeyframeAnimationOptions = GLISSE) =>
+    lancees.push(e.animate(images, options));
+
+  // Le contenu des onglets et le « + » repartent de leur ancienne place.
+  nav.querySelectorAll<HTMLElement>("[data-glisse]").forEach((e) => {
+    const cle = e.dataset.glisse!;
+    const dx = (depart.x[cle] ?? arrivee.x[cle]) - arrivee.x[cle];
+    if (Math.abs(dx) > 0.5) anime(e, [decale(dx), { transform: "none" }]);
+  });
+
+  // Le fond blanc reprend sa nouvelle largeur en douceur.
+  anime(
+    nav.querySelector("[data-fond]")!,
+    [
+      { ...decale(depart.fond.x - arrivee.fond.x), width: `${depart.fond.l}px` },
+      { transform: "none", width: `${arrivee.fond.l}px` },
+    ],
+  );
+
+  // La pastille, dans le nouvel onglet, part de l'ancienne.
+  const pastille = nav.querySelector<HTMLElement>("[data-pastille]");
+  if (pastille && arrivee.pastille) {
+    anime(
+      pastille,
+      depart.pastille
+        ? [
+            { ...decale(depart.pastille.x - arrivee.pastille.x), width: `${depart.pastille.l}px` },
+            { transform: "none", width: `${arrivee.pastille.l}px` },
+          ]
+        : [
+            { opacity: 0, transform: "scale(0.9)" },
+            { opacity: 1, transform: "none" },
+          ],
+    );
+  }
+
+  // Le nom du nouvel onglet s'ouvre, celui de l'ancien se referme, en même
+  // temps : un rideau au rythme des icônes (jamais sur la voisine), et un
+  // fondu. Le nouveau ne se montre qu'une fois la pastille presque arrivée
+  // (texte clair : hors de la pastille, il serait blanc sur blanc).
+  const ouvert = "inset(-25% 0 -25% 0)";
+  const ferme = "inset(-25% 100% -25% 0)";
+  nav.querySelectorAll<HTMLElement>("[data-nom]").forEach((nom) => {
+    const cle = nom.dataset.nom!;
+    if (cle === arrivee.actif && cle !== depart.actif) {
+      anime(nom, [{ clipPath: ferme }, { clipPath: ouvert }]);
+      anime(nom, [{ opacity: 0 }, { opacity: 0, offset: 0.35, easing: "ease-out" }, { opacity: 1 }], DUREE);
+    } else if (cle === depart.actif && cle !== arrivee.actif) {
+      anime(nom, [{ clipPath: ouvert }, { clipPath: ferme }]);
+      anime(nom, [{ opacity: 1 }, { opacity: 0 }], FONDU_SORTIE);
+    }
+  });
+  return lancees;
+}
+
+const moinsDAnimations = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Téléphone : pilule flottante en bas (Accueil, Opérations, +, Abonnements, Factures). */
 export function BarreV4() {
   const pathname = usePathname();
   const [accueil, operations, abonnements, factures] = LIENS;
+  // La pastille part dès le toucher, sans attendre la page suivante (décision
+  // de Tom) : l'onglet visé compte tant que l'adresse n'a pas changé.
+  const [vise, setVise] = useState<{ href: string; depuis: string } | null>(null);
+  const actif = vise?.depuis === pathname ? vise.href : (LIENS.find((l) => estActif(pathname, l.href))?.href ?? null);
+  const barre = useRef<HTMLElement>(null);
+  const avant = useRef<Releve | null>(null);
+  const actifNote = useRef(actif);
+  const enCours = useRef<Animation[]>([]);
+
+  // Places de départ à jour quand rien ne bouge : polices chargées, écran tourné.
+  useEffect(() => {
+    const nav = barre.current!;
+    const noter = () => {
+      if (enCours.current.every((a) => a.playState === "finished")) avant.current = releve(nav, actifNote.current);
+    };
+    document.fonts?.ready.then(noter);
+    window.addEventListener("resize", noter);
+    return () => window.removeEventListener("resize", noter);
+  }, []);
+
+  // L'onglet a changé : la nouvelle mise en page est en place, pas encore
+  // dessinée. Chaque élément repart de là où on le voyait.
+  useLayoutEffect(() => {
+    const nav = barre.current!;
+    const depart = avant.current;
+    enCours.current.forEach((a) => a.cancel());
+    const arrivee = releve(nav, actif);
+    avant.current = arrivee;
+    actifNote.current = actif;
+    enCours.current = depart && depart.actif !== actif && !moinsDAnimations() ? anime(nav, depart, arrivee) : [];
+  }, [actif]);
+
+  function viser(e: React.MouseEvent, href: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || href === actif) return;
+    // Les places exactes au moment du toucher, même au milieu d'une animation.
+    avant.current = releve(barre.current!, actif);
+    setVise({ href, depuis: pathname });
+  }
 
   function lien({ href, label, icone }: Lien) {
-    if (estActif(pathname, href)) {
-      // Page active : pastille noire avec son nom. Mesuré en Geist : la pilule
-      // la plus large (« Abonnements ») fait 371 px, elle tient sur un iPhone
-      // de 390 px. Sous 380 px le nom est caché (le lecteur d'écran le lit).
-      return (
-        <Link
-          key={href}
-          href={href}
-          aria-current="page"
-          className="squircle-sm flex h-12 items-center gap-2 bg-v4-inverse px-3.5 text-sm font-semibold text-v4-sur-inverse"
-        >
-          <Icone d={icone} taille={18} />
-          <span className="max-[379px]:sr-only">{label}</span>
-        </Link>
-      );
-    }
+    const choisi = href === actif;
     return (
       <Link
         key={href}
         href={href}
-        aria-label={label}
-        className="flex h-12 w-12 items-center justify-center text-v4-discret"
+        onClick={(e) => viser(e, href)}
+        aria-current={estActif(pathname, href) ? "page" : undefined}
+        aria-label={choisi ? undefined : label}
+        // Page active : pastille noire avec son nom. Mesuré en Geist : la
+        // pilule la plus large (« Abonnements ») fait 373 px, elle tient sur un
+        // iPhone de 390 px. Sous 380 px le nom est caché (le lecteur d'écran le
+        // lit). L'icône s'éclaircit une fois la pastille sous elle (75 ms),
+        // s'assombrit vite en partant.
+        className={`group relative flex h-12 shrink-0 items-center motion-reduce:transition-none ${
+          choisi
+            ? "px-3.5 text-v4-sur-inverse transition-colors delay-75 duration-200 ease-out"
+            : "w-12 justify-center text-v4-discret transition-colors duration-150 ease-out"
+        }`}
       >
-        <Icone d={icone} />
+        {/* Sous toutes les icônes de la barre (z-0), même quand elle glisse. */}
+        {choisi && <span key="pastille" data-pastille aria-hidden="true" className="squircle-sm absolute inset-0 z-0 bg-v4-inverse" />}
+        {/* Ce qui glisse. Petit appui : l'icône (et son nom) s'enfonce sous le doigt. */}
+        <span
+          key="contenu"
+          data-glisse={href}
+          className="relative z-[1] flex items-center transition-transform duration-150 group-active:scale-[0.94] motion-reduce:transition-none"
+        >
+          <span
+            className={`flex transition-transform duration-300 motion-reduce:transition-none ${choisi ? "scale-90" : ""}`}
+          >
+            <Icone d={icone} />
+          </span>
+          {/* Toujours là : ouvert sur l'onglet actif, replié et transparent ailleurs. */}
+          <span
+            data-nom={href}
+            aria-hidden={choisi ? undefined : true}
+            className={`text-sm font-semibold whitespace-nowrap ${
+              choisi ? "ml-2 max-[379px]:sr-only" : "pointer-events-none absolute left-7 opacity-0"
+            }`}
+          >
+            {label}
+          </span>
+        </span>
       </Link>
     );
   }
 
   return (
     <nav
+      ref={barre}
       aria-label="Navigation principale"
       // Détachée du bas de l'écran, au-dessus de la barre d'accueil de l'iPhone.
-      className="squircle-sm fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-1/2 z-20 flex h-16 -translate-x-1/2 items-center gap-1 bg-v4-carte px-2 shadow-[0_10px_30px_rgb(0_0_0/0.14)] md:hidden"
+      // Pas de rectangle gris au toucher (iPhone) : l'appui suffit.
+      className="fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-1/2 z-20 flex h-16 -translate-x-1/2 items-center gap-1 px-2 [-webkit-tap-highlight-color:transparent] md:hidden"
     >
+      {/* Le fond blanc, à part : sa largeur suit l'onglet choisi en douceur. */}
+      <span data-fond aria-hidden="true" className="squircle-sm absolute inset-0 bg-v4-carte shadow-[0_10px_30px_rgb(0_0_0/0.14)]" />
       {lien(accueil)}
       {lien(operations)}
-      {/* Ouvre la feuille « Ajouter une dépense » (AjoutV4). */}
+      {/* Ouvre la feuille « Ajouter une dépense » (AjoutV4). Inchangé : il glisse seulement avec la barre. */}
       <button
         type="button"
+        data-glisse="plus"
         onClick={ouvrirAjout}
         aria-label="Ajouter une opération"
-        className="squircle-sm flex h-12 w-12 items-center justify-center bg-v4-accent text-v4-sur-accent"
+        className="squircle-sm relative z-[1] flex h-12 w-12 items-center justify-center bg-v4-accent text-v4-sur-accent"
       >
         <Icone d={PLUS} epaisseur={2.2} />
       </button>
