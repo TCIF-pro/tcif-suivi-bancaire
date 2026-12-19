@@ -2,6 +2,13 @@ import { ajouterMoisJourFixe } from "@/lib/dates";
 
 export type SubscriptionFrequency = "monthly" | "annual";
 
+// Le type de l'opération qu'un abonnement crée à chaque échéance. La tâche du
+// matin et « À venir » (Opérations V4) suivent cette même règle : un
+// virement d'épargne, une entrée (migration 0035) ou, sinon, une dépense.
+export function typeDeTransaction(a: { is_savings?: boolean | null; sens?: string | null }): "savings" | "income" | "expense" {
+  return a.is_savings ? "savings" : a.sens === "income" ? "income" : "expense";
+}
+
 // Jour du mois d'une date « aaaa-mm-jj ».
 export function jourDe(date: string): number {
   return Number(date.slice(8, 10));

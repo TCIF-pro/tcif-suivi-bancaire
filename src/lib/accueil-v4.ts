@@ -201,6 +201,8 @@ export async function chargerAccueilV4(
       .from("subscriptions")
       .select("id, name, amount, next_billing_date")
       .eq("is_active", true)
+      // Des prélèvements : l'argent qui part, pas les abonnements « Entrée ».
+      .eq("sens", "expense")
       .gte("next_billing_date", today)
       .or(filtre)
       .order("next_billing_date", { ascending: true })

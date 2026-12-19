@@ -572,3 +572,12 @@ le Mac et sur l'iPhone.
 
 - [ ] `0034_cache_accueil.sql` (l'œil qui cache un compte de l'accueil) à
       passer sur la PROD **avant** la mise en ligne de la V4.
+
+### Chantier 6 : abonnements « Entrée »
+
+- [x] `0035_abonnements_entree.sql` sur TEST (19/12/2026).
+- [ ] `0035_abonnements_entree.sql` sur la PROD, SQL Editor → Run, **avant**
+      de pousser le code qui la lit (la tâche du matin, le solde prévu,
+      l'ancien tableau de bord et l'ancienne liste lisent `sens`), avec 0033
+      et 0034. Vérifier ensuite : `select count(*) from public.subscriptions
+      where sens <> 'expense';` doit donner 0.

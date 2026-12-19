@@ -86,7 +86,9 @@ async function getMonthKpis(today: string, accountId?: string) {
   let subscriptionsQuery = supabase
     .from("subscriptions")
     .select("monthly_equivalent_amount")
-    .eq("is_active", true);
+    .eq("is_active", true)
+    // L'ancienne interface ignore les abonnements « Entrée » (0035), créés en V4.
+    .eq("sens", "expense");
   subscriptionsQuery = accountId
     ? subscriptionsQuery.eq("account_id", accountId)
     : subscriptionsQuery.or(filtreComptesVisibles(comptesVisibles));
@@ -177,6 +179,7 @@ async function getUpcomingSubscriptions(
     .from("subscriptions")
     .select("id, name, amount, next_billing_date, account_id, is_savings")
     .eq("is_active", true)
+    .eq("sens", "expense")
     .gte("next_billing_date", today)
     .lte("next_billing_date", fin)
     .order("next_billing_date", { ascending: true });

@@ -377,3 +377,26 @@ describe("courbe : solde jour par jour", () => {
     expect(courbeDe(serie, "1M", "2026-10-01", TODAY)).toBeNull();
   });
 });
+
+describe("abonnements « Entrée » (migration 0035)", () => {
+  const abo = (champs: Partial<AbonnementPrevu>): AbonnementPrevu => ({
+    id: "x", name: "Box", amount: 30, frequency: "monthly", next_billing_date: "2026-12-22", jour_prelevement: null,
+    is_savings: false, account_id: "perso", transfer_account_id: null, categorie: "Abonnements", ...champs,
+  });
+
+  it("les prélèvements d'avant 0035 ne changent pas, sens absent ou « expense »", () => {
+    const avant = prelevementsAVenir([abo({}), abo({ id: "l", is_savings: true, transfer_account_id: "livret" })], "perso", TODAY);
+    expect(prelevementsAVenir([abo({ sens: "expense" }), abo({ id: "l", is_savings: true, transfer_account_id: "livret", sens: "expense" })], "perso", TODAY)).toEqual(avant);
+    expect(avant.map((o) => [o.montant, o.type, o.meta])).toEqual([[-30, "expense", "Prélèvement · le 22.12"], [-30, "savings", "Prélèvement · le 22.12"]]);
+  });
+
+  it("une entrée à venir arrive en plus, avec « Abonnement »", () => {
+    const [o] = prelevementsAVenir([abo({ name: "Client Dupont", amount: 20, next_billing_date: "2026-12-29", sens: "income", categorie: null })], "perso", TODAY);
+    expect(o).toMatchObject({ montant: 20, type: "income", meta: "Abonnement · le 29.12", libelle: "Client Dupont" });
+  });
+
+  it("passée, l'entrée ajoutée par la tâche du matin dit « Abonnement », la dépense « Prélèvement »", () => {
+    expect(ligne({ source: "subscription", type: "income", amount: 20 })).toMatchObject({ meta: "Abonnement", source: "Abonnement", montant: 20 });
+    expect(ligne({ source: "subscription" })).toMatchObject({ meta: "Prélèvement", source: "Prélèvement" });
+  });
+});

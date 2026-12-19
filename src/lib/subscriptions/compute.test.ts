@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextOccurrence } from "./compute";
+import { nextOccurrence, typeDeTransaction } from "./compute";
 import { ajouterMoisJourFixe, daysBetween } from "@/lib/dates";
 
 // Les échéances d'une année entière, à partir d'une première date.
@@ -75,5 +75,19 @@ describe("daysBetween", () => {
   it("compte les jours, passage à l'heure d'hiver compris", () => {
     expect(daysBetween("2026-10-20", "2026-10-30")).toBe(10);
     expect(daysBetween("2026-12-31", "2027-01-01")).toBe(1);
+  });
+});
+
+describe("typeDeTransaction (tâche du matin et « À venir »)", () => {
+  it("les abonnements d'avant 0035 gardent leur type, sens absent ou « expense »", () => {
+    for (const sens of [undefined, null, "expense"]) {
+      expect(typeDeTransaction({ is_savings: false, sens })).toBe("expense");
+      expect(typeDeTransaction({ is_savings: null, sens })).toBe("expense");
+      expect(typeDeTransaction({ is_savings: true, sens })).toBe("savings");
+    }
+  });
+
+  it("un abonnement « Entrée » crée une entrée", () => {
+    expect(typeDeTransaction({ is_savings: false, sens: "income" })).toBe("income");
   });
 });

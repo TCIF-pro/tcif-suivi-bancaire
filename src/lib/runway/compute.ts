@@ -28,6 +28,9 @@ export interface RunwaySubscriptionInput {
   // Jour de prélèvement d'origine (voir nextOccurrence). À défaut, celui de
   // nextBillingDate.
   jourPrelevement?: number | null;
+  // Abonnement « Entrée » (migration 0035) : l'argent arrive au lieu de
+  // partir. Absent : une dépense, comme tous les abonnements jusqu'ici.
+  sens?: "expense" | "income";
 }
 
 // Une transaction datée dans le futur : elle ne se produit qu'UNE fois, à sa
@@ -97,27 +100,45 @@ export function computeRunway(
   let restants: Evenement[] = [
     ...subscriptions.map((s) => ({
       date: s.nextBillingDate,
-      delta: -enCentimes(s.amount),
+      delta: s.sens === "income" ? enCentimes(s.amount) : -enCentimes(s.amount),
       frequence: s.frequency,
       jour: s.jourPrelevement ?? jourDe(s.nextBillingDate),
     })),
     ...oneOffs.map((o) => ({ date: o.date, delta: enCentimes(o.amount), frequence: null, jour: jourDe(o.date) })),
   ];
 
-  // Ce que coûtent les abonnements sur une année complète : 12 prélèvements
-  // pour un mensuel, 1 pour un annuel. C'est ce qui fait baisser le solde
-  // année après année, une fois les opérations ponctuelles passées.
-  const coutAnnuel = subscriptions.reduce(
-    (total, s) => total + enCentimes(s.amount) * (s.frequency === "monthly" ? 12 : 1),
-    0,
-  );
+  // Ce que prélèvent les abonnements sur une année complète : 12 prélèvements
+  // pour un mensuel, 1 pour un annuel. C'est aussi le plus que le solde peut
+  // perdre en un an, puisque les entrées ne font que le remonter.
+  const parAn = (s: RunwaySubscriptionInput) => enCentimes(s.amount) * (s.frequency === "monthly" ? 12 : 1);
+  const depensesAnnuelles = subscriptions.reduce((total, s) => (s.sens === "income" ? total : total + parAn(s)), 0);
+  // Ce qu'ils font perdre en un an, entrées déduites : c'est ce qui fait
+  // baisser le solde année après année, une fois les opérations ponctuelles
+  // passées. Sans entrée, les deux nombres sont égaux.
+  const avecEntrees = subscriptions.some((s) => s.sens === "income");
+  const coutAnnuel = depensesAnnuelles - subscriptions.reduce((total, s) => (s.sens === "income" ? total + parAn(s) : total), 0);
+  // Voir « Les entrées couvrent les dépenses », plus bas.
+  let horizon: string | null = null;
 
   let balance = enCentimes(currentBalance);
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     // Plus rien ne fait baisser le solde : il ne sera jamais à zéro.
-    if (restants.length === 0 || (coutAnnuel <= 0 && !restants.some((e) => e.delta < 0))) {
+    if (!restants.some((e) => e.delta < 0)) {
       return infini;
+    }
+    const queDesAbonnements = restants.every((e) => e.frequence !== null);
+
+    // --- Les entrées couvrent les dépenses ------------------------------
+    //
+    // Il ne reste que des abonnements, et ils rapportent sur un an au moins
+    // ce qu'ils coûtent : le solde ne baisse plus d'une année sur l'autre.
+    // Une fois le dernier commencé, s'il tient 4 ans (un cycle complet du
+    // calendrier, 29 février compris) sans toucher zéro, il n'y touchera
+    // jamais. Impossible sans abonnement « Entrée ».
+    if (coutAnnuel <= 0 && queDesAbonnements && horizon === null) {
+      const leDernier = restants.reduce((a, b) => (a.date > b.date ? a : b));
+      horizon = ajouterMoisJourFixe(leDernier.date, 48, leDernier.jour);
     }
 
     // --- Saut d'années ---------------------------------------------------
@@ -133,11 +154,24 @@ export function computeRunway(
     // jour de prélèvement, ramené à la fin des mois courts : sauter 12 × n
     // mois d'un coup tombe donc exactement sur la même date que les avancer
     // un par un.
-    const sautPossible = coutAnnuel > 0 && restants.every((e) => e.frequence !== null);
+    //
+    // Avec des entrées, la marge d'une année se compte en dépenses seules
+    // (une entrée de décembre ne rattrape pas un trou de janvier), et chaque
+    // abonnement doit avoir commencé : sauter des années compterait sinon des
+    // entrées qui ne sont pas encore arrivées.
+    //
+    // ponytail: entrées presque égales aux dépenses (écart sous ~0,4 % des
+    // dépenses) et solde sous une année de dépenses : le pas à pas peut buter
+    // sur MAX_ITERATIONS et répondre « jamais à zéro » pour une rupture à plus
+    // de 250 ans. Mesurer le vrai creux d'une année si un jour ça compte.
+    const sautPossible = coutAnnuel > 0 && queDesAbonnements;
     if (sautPossible) {
-      const annees = Math.floor((balance - coutAnnuel) / coutAnnuel);
-      if (annees >= 1) {
-        const plusProche = restants.reduce((a, b) => (a.date < b.date ? a : b));
+      const annees = Math.floor((balance - depensesAnnuelles) / coutAnnuel);
+      const plusProche = restants.reduce((a, b) => (a.date < b.date ? a : b));
+      const tousCommences =
+        !avecEntrees ||
+        restants.every((e) => ajouterMoisJourFixe(e.date, e.frequence === "monthly" ? -1 : -12, e.jour) < plusProche.date);
+      if (annees >= 1 && tousCommences) {
         if (Number(plusProche.date.slice(0, 4)) + annees > DERNIERE_ANNEE_CALCULABLE) {
           // Cas extrême : on estime la fin à partir du rythme annuel.
           return {
@@ -160,6 +194,9 @@ export function computeRunway(
     // --- Pas à pas : le prochain événement ------------------------------
     restants.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const prochain = restants[0];
+    if (horizon !== null && prochain.date >= horizon) {
+      return infini;
+    }
 
     balance += prochain.delta;
 

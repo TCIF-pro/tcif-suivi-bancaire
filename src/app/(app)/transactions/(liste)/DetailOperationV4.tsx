@@ -141,7 +141,7 @@ export function DetailOperationV4({
           {(applePay || d.origine === "subscription") && (
             <span className="v4-etiquette flex items-center gap-1 text-[10px] tracking-[0.1em] text-v4-discret">
               <Trace d={ECLAIR} taille={10} epaisseur={2} />
-              Ajouté tout seul · {applePay ? "Apple Pay" : "Prélèvement"}
+              Ajouté tout seul · {applePay ? "Apple Pay" : op.type === "income" ? "Abonnement" : "Prélèvement"}
             </span>
           )}
         </span>

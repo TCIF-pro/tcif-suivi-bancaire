@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nextOccurrence } from "@/lib/subscriptions/compute";
+import { nextOccurrence, typeDeTransaction } from "@/lib/subscriptions/compute";
 
 // Étape « prélèvements d'abonnements » de la tâche du matin : crée les
 // transactions des abonnements arrivés à échéance, puis avance leur prochaine
@@ -15,7 +15,7 @@ const MAX_ITERATIONS_PER_SUBSCRIPTION = 60;
 export async function genererPrelevements(supabase: SupabaseClient, today: string) {
   const { data: subscriptions } = await supabase
     .from("subscriptions")
-    .select("id, user_id, name, amount, frequency, next_billing_date, jour_prelevement, category_id, account_id, is_savings, transfer_account_id")
+    .select("id, user_id, name, amount, frequency, next_billing_date, jour_prelevement, category_id, account_id, is_savings, transfer_account_id, sens")
     .eq("is_active", true)
     .lte("next_billing_date", today);
 
@@ -23,6 +23,7 @@ export async function genererPrelevements(supabase: SupabaseClient, today: strin
 
   for (const sub of subscriptions ?? []) {
     let dueDate = sub.next_billing_date;
+    const type = typeDeTransaction(sub);
 
     for (let i = 0; i < MAX_ITERATIONS_PER_SUBSCRIPTION && dueDate <= today; i++) {
       const { error, count } = await supabase
@@ -33,12 +34,13 @@ export async function genererPrelevements(supabase: SupabaseClient, today: strin
             // Un abonnement marqué « épargne » génère une transaction
             // d'épargne : elle sort du solde comme une dépense, mais n'est
             // comptée ni dans les totaux de dépenses ni dans le graphique
-            // par catégorie.
-            type: sub.is_savings ? "savings" : "expense",
+            // par catégorie. Un abonnement « Entrée » (0035) génère une
+            // entrée, le jour où l'argent arrive sur le compte.
+            type,
             // Compte d'arrivée : renseigné pour un virement d'épargne, nul
             // sinon. Sans lui, l'argent quitterait le compte courant sans
             // être recrédité sur le livret.
-            transfer_account_id: sub.is_savings ? sub.transfer_account_id : null,
+            transfer_account_id: type === "savings" ? sub.transfer_account_id : null,
             amount: sub.amount,
             occurred_on: dueDate,
             label: sub.name,

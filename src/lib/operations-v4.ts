@@ -5,7 +5,7 @@ import { iconeCategorie, sansAccents, type IconeCategorie } from "./ajout-v4";
 import { addDaysToDateString, addMonthsToDateString, daysBetween, startOfMonthDateString } from "./dates";
 import { formatHeure } from "./format";
 import { relationName } from "./supabase/relations";
-import { nextOccurrence, type SubscriptionFrequency } from "./subscriptions/compute";
+import { nextOccurrence, typeDeTransaction, type SubscriptionFrequency } from "./subscriptions/compute";
 
 // Page Opérations de la V4 (chantier 5) : un compte, un mois.
 //
@@ -265,9 +265,11 @@ export function operationV4(
   const aVenir = t.occurred_on > today;
   const applePay = t.source === "apple_pay";
   const especes = estEspeces(type, t.label, t.categorie);
+  // L'argent d'un abonnement « Entrée » arrive : ce n'est pas un prélèvement.
+  const prelevementOuAbonnement = type === "income" ? "Abonnement" : "Prélèvement";
   const nature =
     t.source === "subscription"
-      ? "Prélèvement"
+      ? prelevementOuAbonnement
       : type === "savings"
         ? montant > 0 && !aVenir
           ? "Virement reçu"
@@ -294,7 +296,7 @@ export function operationV4(
       : applePay
         ? "Apple Pay"
         : t.source === "subscription"
-          ? "Prélèvement"
+          ? prelevementOuAbonnement
           : t.source === "invoice"
             ? "Facture"
             : type === "savings"
@@ -323,6 +325,8 @@ export interface AbonnementPrevu {
   next_billing_date: string;
   jour_prelevement: number | null;
   is_savings: boolean | null;
+  /** 'income' pour un abonnement « Entrée » (0035) ; absent ou 'expense' sinon. */
+  sens?: string | null;
   account_id: string | null;
   transfer_account_id: string | null;
   categorie: string | null;
@@ -337,7 +341,7 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
   const limite = addDaysToDateString(today, jours);
   const prevus: OperationV4[] = [];
   for (const a of abos) {
-    const type: TypeOperation = a.is_savings ? "savings" : "expense";
+    const type: TypeOperation = typeDeTransaction(a);
     const montant = deltaPourCompte({ type, amount: a.amount, account_id: a.account_id, transfer_account_id: a.transfer_account_id }, compteId);
     let date = a.next_billing_date;
     // Garde-fou : 60 tours au plus, même pour une date restée très en arrière.
@@ -354,7 +358,7 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
           especes: false,
           aVenir: true,
           prelevement: true,
-          meta: `Prélèvement · le ${dateCourte(date)}`,
+          meta: `${type === "income" ? "Abonnement" : "Prélèvement"} · le ${dateCourte(date)}`,
           source: "À venir",
           icone: iconeDe(type, a.categorie, false),
           detail: null,
@@ -564,7 +568,7 @@ export async function chargerOperationsV4(
     enCours
       ? supabase
           .from("subscriptions")
-          .select("id, name, amount, frequency, next_billing_date, jour_prelevement, is_savings, account_id, transfer_account_id, categories(name)")
+          .select("id, name, amount, frequency, next_billing_date, jour_prelevement, is_savings, sens, account_id, transfer_account_id, categories(name)")
           .eq("is_active", true)
           .or(filtre)
           .then(({ data }) => data ?? [])

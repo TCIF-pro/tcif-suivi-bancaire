@@ -42,6 +42,8 @@ export default async function SubscriptionsPage({
       "id, name, amount, frequency, next_billing_date, is_active, monthly_equivalent_amount, categories(name), accounts!subscriptions_account_id_fkey(name)",
     )
     .or(filtreComptesVisibles(comptesVisibles))
+    // L'ancienne interface ignore les abonnements « Entrée » (0035), créés en V4.
+    .eq("sens", "expense")
     .order("is_active", { ascending: false })
     .order("next_billing_date", { ascending: true });
   if (error) console.error("[abonnements] liste non chargée", error);
