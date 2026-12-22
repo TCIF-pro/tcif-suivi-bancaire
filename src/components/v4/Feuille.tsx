@@ -23,8 +23,11 @@ export const useFermerFeuille = () => useContext(FermerContexte);
  * `data-focus-initial` s'il y en a un. Le contenu se ferme avec
  * useFermerFeuille() ; `onFerme` est appelé une fois la feuille fermée.
  * `droite` : sur PC (1 024 px), panneau qui glisse depuis la droite.
- * Sinon, sur PC, la feuille monte jusqu'à 16 px du haut de l'écran ; sur un
- * écran bas (820 px ou moins), la petite barre grise disparaît.
+ * Sinon, sur PC, la feuille monte jusqu'à 16 px du haut de l'écran, et sur
+ * téléphone jusqu'à 40 px du haut de la place visible (dvh : sans la barre de
+ * Safari). Sur un écran bas (820 px ou moins, PC ou téléphone), la petite
+ * barre grise disparaît. Le contenu qui veut garder son bouton en bas prend
+ * min-h-0 et fait défiler seulement son milieu (AjoutV4, FeuilleAbonnementV4).
  */
 export function Feuille({
   titre,
@@ -95,11 +98,11 @@ export function Feuille({
         onClick={(e) => e.target === e.currentTarget && fermer()}
       >
         <div
-          className={`flex max-h-[92dvh] flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] ${
+          className={`flex max-h-[calc(100dvh-2.5rem)] flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-lg:ecran-bas:pb-[max(1rem,env(safe-area-inset-bottom))] ${
             droite ? "lg:h-full lg:max-h-none lg:gap-3 lg:p-5" : "lg:max-h-[calc(100dvh-1rem)] lg:ecran-bas:pb-4"
           }`}
         >
-          <span aria-hidden="true" className={`h-[5px] w-[38px] shrink-0 self-center rounded-full bg-v4-trait ${droite ? "lg:hidden" : "lg:ecran-bas:hidden"}`} />
+          <span aria-hidden="true" className={`h-[5px] w-[38px] shrink-0 self-center rounded-full bg-v4-trait ecran-bas:hidden ${droite ? "lg:hidden" : ""}`} />
           {/* En-tête des maquettes : ✕ à gauche, titre au centre. */}
           <div className="flex items-center justify-between gap-3">
             <button

@@ -521,7 +521,9 @@ dialog.v4-feuille {
   margin: auto auto 0;
   width: 100%;
   max-width: 100%;
-  max-height: 92dvh;
+  /* La place vraiment visible (dvh : sans la barre de Safari), moins 40 px
+     en haut ; même valeur dans Feuille.tsx. */
+  max-height: calc(100dvh - 2.5rem);
   padding: 0;
   border: 0;
   border-radius: 38px 38px 0 0;

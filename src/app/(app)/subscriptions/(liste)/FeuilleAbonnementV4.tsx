@@ -162,7 +162,7 @@ export function FormulaireAbonnementV4({
       // du téléphone ne s'ouvre pas tout seul). Nouveau : sur le montant.
       tabIndex={-1}
       data-focus-initial={a ? "" : undefined}
-      className="flex flex-col gap-2 outline-none lg:min-h-0 ecran-bas:gap-1.5"
+      className="flex min-h-0 flex-col gap-2 outline-none ecran-bas:gap-1.5"
     >
       <input type="hidden" name="amount" value={texteMontant.replace(/,$/, "")} />
       <input type="hidden" name="frequency" value={rythme} />
@@ -206,9 +206,9 @@ export function FormulaireAbonnementV4({
         </span>
       </label>
 
-      {/* Le milieu : sur PC, il défile seul si la feuille manque de place
-          (marges négatives : la rangée des catégories garde ses bords). */}
-      <div className="flex flex-col gap-2 lg:-mx-4 lg:-my-1 lg:min-h-0 lg:overflow-y-auto lg:px-4 lg:py-1 ecran-bas:gap-1.5 lg:[&>*]:shrink-0">
+      {/* Le milieu : il défile seul si la feuille manque de place, le bouton
+          reste visible en bas (marges négatives : la rangée des catégories garde ses bords). */}
+      <div className="-mx-4 -my-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1 ecran-bas:gap-1.5 [&>*]:shrink-0">
         {/* L'argent part ou arrive ; un virement d'épargne reste un virement. */}
         {!epargne && (
           <div role="group" aria-label="Sens" className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">

@@ -191,7 +191,7 @@ function Formulaire({
   }
 
   return (
-    <form onSubmit={envoyer} onKeyDown={auClavier} className="flex flex-col gap-2 lg:min-h-0 lg:ecran-bas:gap-1.5">
+    <form onSubmit={envoyer} onKeyDown={auClavier} className="flex min-h-0 flex-col gap-2 ecran-bas:gap-1.5">
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="amount" value={saisie.replace(/,$/, "")} />
       <input type="hidden" name="occurred_on" value={date ?? today} />
@@ -205,14 +205,14 @@ function Formulaire({
         ref={montantAffiche}
         data-focus-initial
         tabIndex={-1}
-        className={`v4-chiffres flex h-[84px] shrink-0 items-center justify-center whitespace-nowrap tabular-nums outline-none lg:ecran-bas:h-[60px] ${
+        className={`v4-chiffres flex h-[84px] shrink-0 items-center justify-center whitespace-nowrap tabular-nums outline-none ecran-bas:h-[60px] ${
           montant > 0 ? t.couleur : "text-v4-discret"
         } ${
           affiche.length > 9
-            ? "text-[44px] lg:ecran-bas:text-[36px]"
+            ? "text-[44px] ecran-bas:text-[36px]"
             : affiche.length > 6
-              ? "text-[56px] lg:ecran-bas:text-[44px]"
-              : "text-[70px] lg:ecran-bas:text-[52px]"
+              ? "text-[56px] ecran-bas:text-[44px]"
+              : "text-[70px] ecran-bas:text-[52px]"
         }`}
       >
         {montant > 0 && t.signe}
@@ -220,9 +220,9 @@ function Formulaire({
         <span className="text-[0.48em] text-v4-discret">&nbsp;€</span>
       </output>
 
-      {/* Le milieu : sur PC, il défile seul si la feuille manque de place
-          (marges négatives : la rangée des catégories garde ses bords). */}
-      <div className="flex flex-col gap-2 lg:-mx-4 lg:-my-1 lg:min-h-0 lg:overflow-y-auto lg:px-4 lg:py-1 lg:ecran-bas:gap-1.5 lg:[&>*]:shrink-0">
+      {/* Le milieu : il défile seul si la feuille manque de place, le pavé et
+          le bouton restent visibles en bas (marges négatives : la rangée des catégories garde ses bords). */}
+      <div className="-mx-4 -my-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1 ecran-bas:gap-1.5 [&>*]:shrink-0">
         <div role="group" aria-label="Type d'opération" className="squircle-sm grid grid-cols-3 gap-1 bg-v4-carte p-1">
           {ORDRE.map((choix) => (
             <button
@@ -234,7 +234,7 @@ function Formulaire({
                 setErreur(null);
                 setType(choix);
               }}
-              className={`squircle-sm h-10 text-sm font-semibold lg:ecran-bas:h-9 ${
+              className={`squircle-sm h-10 text-sm font-semibold ecran-bas:h-9 ${
                 type === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
               }`}
             >
@@ -248,7 +248,7 @@ function Formulaire({
         {type !== "savings" && <ChoixCategorie categories={lues} choisie={categorie} onChoisir={setChoixCategorie} />}
 
         {/* Libellé facultatif : le texte grisé montre ce qui sera enregistré. */}
-        <label className={`${CHAMP} lg:ecran-bas:h-10`}>
+        <label className={`${CHAMP} ecran-bas:h-10`}>
           <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">
             Libellé<span className="sr-only"> (facultatif)</span>
           </span>
@@ -269,7 +269,7 @@ function Formulaire({
                 type="button"
                 onMouseDown={GARDE_LE_FOCUS}
                 onClick={() => appliquer(rapide)}
-                className="squircle-sm flex h-9 shrink-0 lg:ecran-bas:h-8 items-center gap-1.5 bg-v4-carte px-3 text-sm font-semibold whitespace-nowrap"
+                className="squircle-sm flex h-9 shrink-0 ecran-bas:h-8 items-center gap-1.5 bg-v4-carte px-3 text-sm font-semibold whitespace-nowrap"
               >
                 <span aria-hidden="true" className={rapide.type === "income" ? "text-v4-entree-petit" : "text-v4-depense-petit"}>
                   {rapide.type === "income" ? "+" : "−"}
@@ -280,7 +280,7 @@ function Formulaire({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 lg:ecran-bas:[&>label]:h-10">
+        <div className="grid grid-cols-2 gap-2 ecran-bas:[&>label]:h-10">
           <Choix etiquette={type === "savings" ? "De" : "Compte"} valeur={`${compte?.name ?? "Aucun"} ⌄`}>
             <select value={compte?.id ?? ""} onChange={(e) => setChoixCompte(e.target.value)}>
               {comptes.map((c) => (
@@ -307,7 +307,7 @@ function Formulaire({
         </div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-3 gap-2 lg:ecran-bas:gap-1.5">
+      <div className="grid shrink-0 grid-cols-3 gap-2 ecran-bas:gap-1.5">
         {TOUCHES.map((touche) => (
           <button
             key={touche}
@@ -323,7 +323,7 @@ function Formulaire({
             onPointerLeave={() => clearTimeout(appuiLong.current)}
             onPointerCancel={() => clearTimeout(appuiLong.current)}
             onContextMenu={(e) => e.preventDefault()}
-            className="squircle-sm v4-chiffres flex h-12 items-center justify-center bg-v4-carte text-[28px] font-extrabold lg:ecran-bas:h-[38px] lg:ecran-bas:text-2xl select-none [-webkit-touch-callout:none] [font-stretch:75%] transition-transform duration-100 active:scale-[0.94] motion-reduce:transition-none"
+            className="squircle-sm v4-chiffres flex h-12 items-center justify-center bg-v4-carte text-[28px] font-extrabold ecran-bas:h-[38px] ecran-bas:text-2xl select-none [-webkit-touch-callout:none] [font-stretch:75%] transition-transform duration-100 active:scale-[0.94] motion-reduce:transition-none"
           >
             {touche === "effacer" ? "⌫" : touche}
           </button>
@@ -340,7 +340,7 @@ function Formulaire({
         type="submit"
         disabled={!pret || enCours}
         aria-busy={enCours}
-        className={`squircle flex h-[62px] shrink-0 items-center lg:ecran-bas:h-[52px] justify-between gap-3 px-6 disabled:opacity-40 ${t.bouton}`}
+        className={`squircle flex h-[62px] shrink-0 items-center ecran-bas:h-[52px] justify-between gap-3 px-6 disabled:opacity-40 ${t.bouton}`}
       >
         <span className="text-[17px] font-semibold">{enCours ? "Enregistrement…" : t.verbe}</span>
         {montant > 0 && (

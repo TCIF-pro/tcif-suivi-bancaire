@@ -123,7 +123,7 @@ export function DetailOperationV4({
   }
 
   return (
-    <form onSubmit={enregistrer} className="flex flex-col gap-2">
+    <form onSubmit={enregistrer} className="flex min-h-0 flex-col gap-2">
       <input type="hidden" name="amount" value={texteMontant.replace(/,$/, "")} />
       <input type="hidden" name="occurred_on" value={date} />
       <input type="hidden" name="account_id" value={compteId} />
@@ -131,133 +131,138 @@ export function DetailOperationV4({
       <input type="hidden" name="category_id" value={virement ? "" : (categorie?.id ?? "")} />
       <input type="hidden" name="label" value={libelle.trim() || defaut} />
 
-      {/* Qui est-ce : icône, libellé, et d'où vient l'opération si elle est arrivée seule. */}
-      <div className="flex items-center gap-3 pt-1">
-        <span className="squircle-sm flex h-12 w-12 shrink-0 items-center justify-center bg-v4-carte">
-          <Trace d={ICONES_OPERATION[op.icone]} taille={24} />
-        </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="truncate text-[19px] font-semibold">{libelle.trim() || defaut}</span>
-          {(applePay || d.origine === "subscription") && (
-            <span className="v4-etiquette flex items-center gap-1 text-[10px] tracking-[0.1em] text-v4-discret">
-              <Trace d={ECLAIR} taille={10} epaisseur={2} />
-              Ajouté tout seul · {applePay ? "Apple Pay" : op.type === "income" ? "Abonnement" : "Prélèvement"}
+      {/* Le milieu défile seul si la place manque : les boutons restent
+          visibles en bas (marges négatives : la rangée des catégories garde
+          ses bords). */}
+      <div className="-mx-4 -my-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1 [&>*]:shrink-0">
+        {/* Qui est-ce : icône, libellé, et d'où vient l'opération si elle est arrivée seule. */}
+        <div className="flex items-center gap-3 pt-1">
+          <span className="squircle-sm flex h-12 w-12 shrink-0 items-center justify-center bg-v4-carte">
+            <Trace d={ICONES_OPERATION[op.icone]} taille={24} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-1">
+            <span className="truncate text-[19px] font-semibold">{libelle.trim() || defaut}</span>
+            {(applePay || d.origine === "subscription") && (
+              <span className="v4-etiquette flex items-center gap-1 text-[10px] tracking-[0.1em] text-v4-discret">
+                <Trace d={ECLAIR} taille={10} epaisseur={2} />
+                Ajouté tout seul · {applePay ? "Apple Pay" : op.type === "income" ? "Abonnement" : "Prélèvement"}
+              </span>
+            )}
+          </span>
+        </div>
+
+        {/* Le montant : bloqué pour Apple Pay, sinon on le touche pour le changer. */}
+        <div className="flex flex-col items-center gap-1 py-2">
+          {applePay ? (
+            <span className={`v4-chiffres flex items-end text-[56px] tabular-nums ${couleur}`}>
+              {signe}
+              {montantV4(d.montant).chiffres}
+              <span className="text-[0.46em] leading-[1.6] text-v4-discret">&nbsp;€</span>
+            </span>
+          ) : (
+            <label className={`v4-chiffres flex items-end text-[56px] tabular-nums ${montant > 0 ? couleur : "text-v4-discret"}`}>
+              <span className="sr-only">Montant</span>
+              <span aria-hidden="true">{signe}</span>
+              <input
+                inputMode="decimal"
+                enterKeyHint="done"
+                autoComplete="off"
+                value={texteMontant}
+                onChange={(e) => {
+                  const texte = e.target.value.replace(".", ",").replace(/\s/g, "");
+                  if (/^\d{0,6}(,\d{0,2})?$/.test(texte)) {
+                    setErreur(null);
+                    setTexteMontant(texte);
+                  }
+                }}
+                // Le champ prend la largeur du montant ; à défaut (vieux
+                // navigateurs), une largeur estimée en chiffres.
+                style={{ "--largeur": `${Math.max(texteMontant.length, 1)}ch` } as React.CSSProperties}
+                className="w-[var(--largeur)] bg-transparent text-center tabular-nums outline-none [field-sizing:content] supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:min-w-[1ch] focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8"
+              />
+              <span aria-hidden="true" className="text-[0.46em] leading-[1.6] text-v4-discret">
+                &nbsp;€
+              </span>
+            </label>
+          )}
+          {applePay && (
+            <span className="text-sm text-v4-discret">
+              {jourAffiche(op.date, today)} à {formatHeure(d.creeLe)}
             </span>
           )}
-        </span>
-      </div>
+        </div>
 
-      {/* Le montant : bloqué pour Apple Pay, sinon on le touche pour le changer. */}
-      <div className="flex flex-col items-center gap-1 py-2">
-        {applePay ? (
-          <span className={`v4-chiffres flex items-end text-[56px] tabular-nums ${couleur}`}>
-            {signe}
-            {montantV4(d.montant).chiffres}
-            <span className="text-[0.46em] leading-[1.6] text-v4-discret">&nbsp;€</span>
-          </span>
-        ) : (
-          <label className={`v4-chiffres flex items-end text-[56px] tabular-nums ${montant > 0 ? couleur : "text-v4-discret"}`}>
-            <span className="sr-only">Montant</span>
-            <span aria-hidden="true">{signe}</span>
-            <input
-              inputMode="decimal"
-              enterKeyHint="done"
-              autoComplete="off"
-              value={texteMontant}
-              onChange={(e) => {
-                const texte = e.target.value.replace(".", ",").replace(/\s/g, "");
-                if (/^\d{0,6}(,\d{0,2})?$/.test(texte)) {
-                  setErreur(null);
-                  setTexteMontant(texte);
-                }
-              }}
-              // Le champ prend la largeur du montant ; à défaut (vieux
-              // navigateurs), une largeur estimée en chiffres.
-              style={{ "--largeur": `${Math.max(texteMontant.length, 1)}ch` } as React.CSSProperties}
-              className="w-[var(--largeur)] bg-transparent text-center tabular-nums outline-none [field-sizing:content] supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:min-w-[1ch] focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8"
-            />
-            <span aria-hidden="true" className="text-[0.46em] leading-[1.6] text-v4-discret">
-              &nbsp;€
-            </span>
-          </label>
-        )}
-        {applePay && (
-          <span className="text-sm text-v4-discret">
-            {jourAffiche(op.date, today)} à {formatHeure(d.creeLe)}
-          </span>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Choix etiquette={virement ? "De" : "Compte"} valeur={`${nomCompte(compteId)} ⌄`} large={applePay && !virement}>
-          <select value={compteId} onChange={(e) => setCompteId(e.target.value)}>
-            {comptes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nom}
-              </option>
-            ))}
-          </select>
-        </Choix>
-        {virement && (
-          <Choix etiquette="Vers" valeur={`${versId ? nomCompte(versId) : "Aucun"} ⌄`}>
-            <select value={versId} onChange={(e) => setVersId(e.target.value)}>
-              {comptes
-                .filter((c) => c.id !== compteId)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nom}
-                  </option>
-                ))}
+        <div className="grid grid-cols-2 gap-2">
+          <Choix etiquette={virement ? "De" : "Compte"} valeur={`${nomCompte(compteId)} ⌄`} large={applePay && !virement}>
+            <select value={compteId} onChange={(e) => setCompteId(e.target.value)}>
+              {comptes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nom}
+                </option>
+              ))}
             </select>
           </Choix>
+          {virement && (
+            <Choix etiquette="Vers" valeur={`${versId ? nomCompte(versId) : "Aucun"} ⌄`}>
+              <select value={versId} onChange={(e) => setVersId(e.target.value)}>
+                {comptes
+                  .filter((c) => c.id !== compteId)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nom}
+                    </option>
+                  ))}
+              </select>
+            </Choix>
+          )}
+          {!applePay && (
+            <Choix etiquette="Date" valeur={jourAffiche(date, today)} large={virement}>
+              <ChampDate valeur={date} onChange={setDate} />
+            </Choix>
+          )}
+        </div>
+
+        {!virement && (
+          <div className="flex flex-col gap-1.5">
+            <span className="v4-etiquette px-1 text-[10px] tracking-[0.12em] text-v4-discret">Catégorie</span>
+            <ChoixCategorie categories={categories} choisie={categorie} onChoisir={setCategorie} enGrille={panneau} />
+          </div>
         )}
-        {!applePay && (
-          <Choix etiquette="Date" valeur={jourAffiche(date, today)} large={virement}>
-            <ChampDate valeur={date} onChange={setDate} />
-          </Choix>
-        )}
+
+        <label className={CHAMP}>
+          <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">Libellé</span>
+          <input
+            value={libelle}
+            maxLength={80}
+            placeholder={defaut}
+            onChange={(e) => setLibelle(e.target.value)}
+            className={`${SAISIE_TEXTE} text-right`}
+          />
+        </label>
+
+        <label className="squircle-sm flex flex-col gap-1 bg-v4-carte px-3.5 pt-2.5 pb-2 outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent">
+          <span className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">
+            Notes<span className="sr-only"> (facultatif)</span>
+          </span>
+          <textarea
+            name="notes"
+            rows={2}
+            maxLength={500}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className="min-h-12 resize-none bg-transparent text-base outline-none"
+          />
+        </label>
       </div>
 
-      {!virement && (
-        <div className="flex flex-col gap-1.5">
-          <span className="v4-etiquette px-1 text-[10px] tracking-[0.12em] text-v4-discret">Catégorie</span>
-          <ChoixCategorie categories={categories} choisie={categorie} onChoisir={setCategorie} enGrille={panneau} />
-        </div>
-      )}
-
-      <label className={CHAMP}>
-        <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">Libellé</span>
-        <input
-          value={libelle}
-          maxLength={80}
-          placeholder={defaut}
-          onChange={(e) => setLibelle(e.target.value)}
-          className={`${SAISIE_TEXTE} text-right`}
-        />
-      </label>
-
-      <label className="squircle-sm flex flex-col gap-1 bg-v4-carte px-3.5 pt-2.5 pb-2 outline-offset-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-v4-accent">
-        <span className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">
-          Notes<span className="sr-only"> (facultatif)</span>
-        </span>
-        <textarea
-          name="notes"
-          rows={2}
-          maxLength={500}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className="min-h-12 resize-none bg-transparent text-base outline-none"
-        />
-      </label>
-
       {erreur && (
-        <p role="alert" className="text-center text-sm font-semibold text-v4-depense-petit">
+        <p role="alert" className="shrink-0 text-center text-sm font-semibold text-v4-depense-petit">
           {erreur}
         </p>
       )}
 
       {/* Le bouton qui travaille reste net ; l'autre se grise. */}
-      <div className="grid grid-cols-2 gap-2 pt-1">
+      <div className="grid shrink-0 grid-cols-2 gap-2 pt-1">
         <button
           type="button"
           onClick={supprimer}
@@ -299,7 +304,7 @@ export function DetailOperationV4({
         </button>
       </div>
 
-      {applePay && <p className="text-center text-xs text-v4-discret">Le montant vient d&apos;Apple Pay, il est exact.</p>}
+      {applePay && <p className="shrink-0 text-center text-xs text-v4-discret">Le montant vient d&apos;Apple Pay, il est exact.</p>}
     </form>
   );
 }

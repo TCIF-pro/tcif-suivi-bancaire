@@ -64,8 +64,8 @@ export function ChampDate({ valeur, onChange }: { valeur: string; onChange: (dat
 
 type Categorie = { id: string; name: string };
 
-// Vignettes moins hautes sur un PC à écran bas (feuille d'ajout, AjoutV4.tsx).
-const HAUTEUR_VIGNETTE = "h-[72px] lg:ecran-bas:h-[60px]";
+// Vignettes moins hautes sur un écran bas, PC ou téléphone (feuille d'ajout, AjoutV4.tsx).
+const HAUTEUR_VIGNETTE = "h-[72px] ecran-bas:h-[60px]";
 // Un clic de souris ne prend pas le focus : il reste où il était (le montant
 // de la feuille d'ajout, où Entrée ajoute). Au clavier, Tab y va toujours.
 export const GARDE_LE_FOCUS = (e: React.MouseEvent) => e.preventDefault();
