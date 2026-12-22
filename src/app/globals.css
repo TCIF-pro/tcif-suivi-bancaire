@@ -471,11 +471,30 @@ html[data-interface="v4"] {
   white-space: pre-line;
   line-height: 1;
   animation: v4-roule 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Chaque chiffre part après --depart et s'arrête 0,12 s après le précédent
+     (--i : son rang, posés par MontantV4.tsx). */
+  animation-delay: calc(var(--depart, 0s) + var(--i, 0) * 0.12s);
 }
 @keyframes v4-roule {
   from {
     transform: translateY(0);
   }
+}
+
+/* Accueil (AccueilV4, classe v4-accueil) plus vif, pour lire les chiffres
+   vite à l'arrivée (retour de Tom, 22/12/2026) : cartes en 0,5 s, chiffres
+   finis vers 0,8 s, barres en 0,6 s. Les autres pages gardent leur rythme.
+   « Réduire les animations » les coupe toujours (bloc plus bas). */
+.v4-accueil .v4-monte {
+  animation-duration: 0.5s;
+  animation-delay: calc(var(--rang, 0) * 0.05s);
+}
+.v4-accueil .v4-roue > span {
+  animation-duration: 0.55s;
+  animation-delay: calc(var(--depart, 0s) * 0.4 + var(--i, 0) * 0.03s);
+}
+.v4-accueil .v4-remplit {
+  animation-duration: 0.6s;
 }
 
 /* Barres qui se remplissent de gauche à droite (« Dépensé en décembre »),

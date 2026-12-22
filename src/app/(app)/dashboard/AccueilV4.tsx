@@ -114,7 +114,7 @@ export async function AccueilV4() {
   const plusGrosse = Math.max(0, ...depenses.categories.map((c) => c.montant));
 
   return (
-    <div className={`grid ${GRILLE}`}>
+    <div className={`v4-accueil grid ${GRILLE}`}>
       <h1 className="sr-only">Accueil</h1>
 
       {/* 1. Soldes : une carte par compte ; on glisse sur téléphone, côte à côte sur PC. */}
@@ -245,7 +245,7 @@ export async function AccueilV4() {
                 <span className="block h-2.5 overflow-hidden rounded-[5px] bg-v4-tuile">
                   <span
                     className="v4-remplit block h-full rounded-[5px] bg-v4-encre"
-                    style={{ width: `${(c.montant / plusGrosse) * 100}%`, animationDelay: `${0.5 + i * 0.12}s` }}
+                    style={{ width: `${(c.montant / plusGrosse) * 100}%`, animationDelay: `${0.25 + i * 0.05}s` }}
                   />
                 </span>
               </li>

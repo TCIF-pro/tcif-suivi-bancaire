@@ -29,7 +29,12 @@ export function ChiffresQuiRoulent({ texte, depart = 0.25 }: { texte: string; de
   return decouperChiffres(texte).map((c, i) =>
     "chiffre" in c ? (
       <span key={i} className="v4-roue">
-        <span style={{ transform: `translateY(-${10 + c.chiffre}em)`, animationDelay: `${depart + c.rang * 0.12}s` }}>
+        {/* Délai calculé en CSS (globals.css, .v4-roue) : l'accueil le resserre. */}
+        <span
+          style={
+            { transform: `translateY(-${10 + c.chiffre}em)`, "--depart": `${depart}s`, "--i": c.rang } as React.CSSProperties
+          }
+        >
           {COLONNE}
         </span>
       </span>
