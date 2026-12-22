@@ -31,7 +31,7 @@ describe("pavé de chiffres", () => {
     expect(montantSaisi("1234,5")).toBe(1234.5);
     expect(montantSaisi("12,")).toBe(12);
     expect(montantSaisi("")).toBe(0);
-    expect(saisieAffichee("1234567,5")).toBe("1 234 567,5");
+    expect(saisieAffichee("1234567,5")).toBe("1\u00a0234\u00a0567,5");
     expect(saisieAffichee("")).toBe("0");
     expect(saisieAffichee("0,")).toBe("0,");
   });

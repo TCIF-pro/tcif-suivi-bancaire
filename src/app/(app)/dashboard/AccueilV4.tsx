@@ -3,6 +3,7 @@ import { comptesV4, createClient } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
+import { montantV4 } from "@/lib/montant-v4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
 import { BoutonAjout } from "../components/AjoutV4";
 
@@ -19,6 +20,19 @@ import { BoutonAjout } from "../components/AjoutV4";
 // d'animations.
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
+
+// Caractères d'un montant, signe compris (« −1 250,00 » : 9). Sur téléphone,
+// les plus longs prennent une taille plus petite pour tenir dans leur carte à
+// 375 px (mesuré : soldes dès « −123 456,78 », tuiles dès « −1 250,00 »).
+// ponytail: au-delà (solde de 14 caractères, prélèvement de 100 000 €), ça
+// déborde encore ; une taille de plus si ça arrive.
+// « 1 460 » jours : espace insécable normale entre milliers, comme les montants V4.
+const enJours = (jours: number) => jours.toLocaleString("fr-FR").replace(/\s/g, "\u00a0");
+
+const longueur = (valeur: number, solde = false) => {
+  const { signe, chiffres } = montantV4(valeur, { solde });
+  return signe.length + chiffres.length;
+};
 
 // Formes partagées avec le squelette de chargement (SqueletteAccueilV4).
 const GRILLE = "v4-texte grid-cols-2 gap-2.5 text-v4-encre lg:grid-cols-3 lg:gap-4";
@@ -127,7 +141,11 @@ export async function AccueilV4() {
                   </span>
                 )}
               </div>
-              <MontantV4 valeur={c.solde} solde className="text-[56px]" />
+              <MontantV4
+                valeur={c.solde}
+                solde
+                className={`text-[56px] ${longueur(c.solde, true) > 12 ? "max-md:text-[42px]" : longueur(c.solde, true) > 10 ? "max-md:text-[48px]" : ""}`}
+              />
             </section>
           ))}
         </div>
@@ -146,9 +164,9 @@ export async function AccueilV4() {
             </span>
           ) : (
             <span className="v4-chiffres inline-flex text-[64px] tabular-nums lg:text-[96px] lg:leading-[0.9]">
-              <span className="sr-only">{tresorerie.jours.toLocaleString("fr-FR")}</span>
+              <span className="sr-only">{enJours(tresorerie.jours)}</span>
               <span aria-hidden="true" className="inline-flex">
-                <ChiffresQuiRoulent texte={tresorerie.jours.toLocaleString("fr-FR")} depart={0.45} />
+                <ChiffresQuiRoulent texte={enJours(tresorerie.jours)} depart={0.45} />
               </span>
             </span>
           )}
@@ -170,7 +188,11 @@ export async function AccueilV4() {
               <div key={p.id} className={TUILE}>
                 <span className="v4-etiquette text-[10px] tracking-[0.1em] text-v4-discret">Le {dateCourte(p.date)}</span>
                 <span className="truncate text-sm font-semibold lg:text-[15px]">{p.nom}</span>
-                <MontantV4 valeur={-p.montant} taille="petit" className="text-[18px] lg:text-[22px]" />
+                <MontantV4
+                  valeur={-p.montant}
+                  taille="petit"
+                  className={`text-[18px] lg:text-[22px] ${longueur(-p.montant) > 9 ? "max-md:text-[15px]" : longueur(-p.montant) > 8 ? "max-md:text-[16px]" : ""}`}
+                />
               </div>
             ))}
           </div>

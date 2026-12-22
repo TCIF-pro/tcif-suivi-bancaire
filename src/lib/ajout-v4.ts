@@ -32,10 +32,10 @@ export function montantSaisi(saisie: string): number {
   return lireMontant(saisie.replace(/,$/, "")) ?? 0;
 }
 
-/** « 1234,5 » s'affiche « 1 234,5 » pendant la frappe (espace fine, comme les montants). */
+/** « 1234,5 » s'affiche « 1 234,5 » pendant la frappe (espace insécable normale, comme les montants V4). */
 export function saisieAffichee(saisie: string): string {
   const [entiers, decimales] = saisie.split(",");
-  const groupes = (entiers || "0").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const groupes = (entiers || "0").replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return decimales === undefined ? groupes : `${groupes},${decimales}`;
 }
 

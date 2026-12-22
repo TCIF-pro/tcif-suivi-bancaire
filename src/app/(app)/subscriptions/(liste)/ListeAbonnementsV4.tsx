@@ -12,7 +12,6 @@ import {
   type FiltreAbonnements,
 } from "@/lib/abonnements-v4";
 import { dateCourte } from "@/lib/accueil-v4";
-import { formatCurrency } from "@/lib/format";
 import { montantV4 } from "@/lib/montant-v4";
 import { MontantV4 } from "@/components/v4/MontantV4";
 import { Trace } from "@/components/v4/Icone";
@@ -287,7 +286,7 @@ export function ListeAbonnementsV4({
               <DepensesEntrees depenses={totaux.parAn} entrees={entrees.parAn} long />
             </span>
           ) : (
-            <span className="text-sm text-v4-discret">Soit {formatCurrency(totaux.parJour)} par jour.</span>
+            <span className="text-sm text-v4-discret">Soit {montantV4(totaux.parJour).chiffres}&nbsp;€ par jour.</span>
           )}
         </section>
       </div>

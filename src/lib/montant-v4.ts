@@ -12,7 +12,8 @@ export interface MontantV4 {
   sens: SensMontant;
   /** Vrai signe moins (U+2212), « + » ou rien à zéro. */
   signe: "−" | "+" | "";
-  /** Le montant sans signe ni « € », à la française : « 1 284,50 ». */
+  /** Le montant sans signe ni « € », à la française : « 1 284,50 », milliers
+   *  séparés par une espace insécable normale (U+00A0). */
   chiffres: string;
 }
 
@@ -25,7 +26,9 @@ export function montantV4(valeur: number, { solde = false } = {}): MontantV4 {
   return {
     sens,
     signe: sens === "depense" ? "−" : sens === "entree" ? "+" : "",
-    chiffres: formatCurrency(Math.abs(centimes) / 100).replace(/\s€$/, ""),
+    // Espace insécable normale entre milliers : la fine d'Intl (U+202F) se
+    // voyait à peine dans les gros chiffres (« 16833,24 »).
+    chiffres: formatCurrency(Math.abs(centimes) / 100).replace(/\s€$/, "").replace(/\s/g, "\u00a0"),
   };
 }
 
