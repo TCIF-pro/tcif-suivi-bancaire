@@ -66,7 +66,7 @@ export function DetailFactureV4({
         </div>
 
         <div className="flex flex-col items-center gap-2 py-2 ecran-bas:py-0">
-          <span className={`v4-chiffres flex items-end tabular-nums ${taille} ${couleur}`}>
+          <span className={`v4-chiffres v4-montant flex items-end tabular-nums ${taille} ${couleur}`}>
             {valeur === null ? (
               <>
                 —<span className="sr-only">montant à compléter</span>
@@ -107,7 +107,10 @@ export function DetailFactureV4({
             {f.envoyee ? "Encaissée" : "Payée"}
           </p>
         )}
-        <p className="px-3 text-center text-sm text-v4-discret">{aideFacture(f, compteAide, vientDAccepter)}</p>
+        {/* Payée, la phrase dit le montant (« C'est noté : −64,20 € ») : floue avec lui. */}
+        <p className={`px-3 text-center text-sm text-v4-discret ${f.etat === "payee" ? "v4-montant" : ""}`}>
+          {aideFacture(f, compteAide, vientDAccepter)}
+        </p>
       </div>
     </div>
   );

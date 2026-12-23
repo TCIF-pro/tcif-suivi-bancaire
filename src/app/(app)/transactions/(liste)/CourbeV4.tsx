@@ -171,14 +171,14 @@ function Trace({
       <div className="flex items-end justify-between gap-2">
         <span className="v4-etiquette flex min-w-0 flex-col gap-[3px] text-[10px] tracking-[0.12em]">
           <span className="truncate">{jour}</span>
-          <span className={COULEURS[montantV4(point.mouvement).sens]}>{mouvement}</span>
+          <span className={`v4-montant ${COULEURS[montantV4(point.mouvement).sens]}`}>{mouvement}</span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-0.5">
           <span className="v4-etiquette text-[10px] tracking-[0.12em] text-v4-discret">
             {point.prevu ? "Prévu" : "Sur le compte"}
           </span>
           <span
-            className={`v4-chiffres text-[22px] tabular-nums ${
+            className={`v4-chiffres v4-montant text-[22px] tabular-nums ${
               point.prevu ? "text-v4-discret" : point.solde < 0 ? "text-v4-depense" : ""
             }`}
           >
@@ -249,7 +249,7 @@ function Trace({
 
       <div className="v4-etiquette flex justify-between gap-2 text-[10px] tracking-[0.12em] text-v4-discret">
         <span>{court(premier)}</span>
-        <span className={`text-center ${COULEURS[montantV4(c.variation).sens]}`}>
+        <span className={`v4-montant text-center ${COULEURS[montantV4(c.variation).sens]}`}>
           {euros(c.variation)} {NOMS_DUREE[duree] || `en ${MOIS.format(dateUTC(mois))}`}
         </span>
         <span>{dernier === today ? "Auj." : court(dernier)}</span>

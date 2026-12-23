@@ -56,7 +56,7 @@ function Prix({ a, className = "" }: { a: AbonnementV4; className?: string }) {
   const { signe, chiffres } = montantV4(a.entree ? a.montant : -a.montant);
   return (
     <span
-      className={`v4-chiffres shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${
+      className={`v4-chiffres v4-montant shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${
         a.epargne ? "text-v4-encre" : a.entree ? "text-v4-entree-petit" : "text-v4-depense-petit"
       } ${className}`}
     >
@@ -72,13 +72,13 @@ function Prix({ a, className = "" }: { a: AbonnementV4; className?: string }) {
  */
 function DepensesEntrees({ depenses, entrees, long = false }: { depenses: number; entrees: number; long?: boolean }) {
   const moins = (
-    <span className="font-semibold text-v4-depense-petit tabular-nums">
+    <span className="v4-montant font-semibold text-v4-depense-petit tabular-nums">
       {depenses > 0 && "−"}
       {montantV4(depenses).chiffres}&nbsp;€
     </span>
   );
   const plus = (
-    <span className="font-semibold text-v4-entree-petit tabular-nums">+{montantV4(entrees).chiffres}&nbsp;€</span>
+    <span className="v4-montant font-semibold text-v4-entree-petit tabular-nums">+{montantV4(entrees).chiffres}&nbsp;€</span>
   );
   if (long) {
     return (
@@ -227,7 +227,7 @@ export function ListeAbonnementsV4({
               <span className="flex min-w-0 flex-col gap-0.5 lg:gap-1">
                 <span className="truncate text-[15px] font-semibold lg:text-[17px]">{prochain.nom}</span>
                 <span className="truncate text-[13px] font-medium text-v4-sur-inverse/75 tabular-nums lg:text-[15px]">
-                  <span className="font-semibold text-v4-accent-inverse">−{montantV4(prochain.montant).chiffres}&nbsp;€</span> · le{" "}
+                  <span className="v4-montant font-semibold text-v4-accent-inverse">−{montantV4(prochain.montant).chiffres}&nbsp;€</span> · le{" "}
                   {dateCourte(prochain.prochain)}
                 </span>
               </span>
@@ -265,8 +265,11 @@ export function ListeAbonnementsV4({
             />
             <span className="flex flex-col gap-0.5 lg:hidden">
               <span className="text-[13px] font-semibold tabular-nums">
-                {totaux.parAn > 0 && "−"}
-                {montantV4(totaux.parAn).chiffres}&nbsp;€ par an
+                <span className="v4-montant">
+                  {totaux.parAn > 0 && "−"}
+                  {montantV4(totaux.parAn).chiffres}&nbsp;€
+                </span>{" "}
+                par an
               </span>
               <span className={`${ETIQUETTE} text-v4-discret`}>{nombre}</span>
             </span>
@@ -286,7 +289,7 @@ export function ListeAbonnementsV4({
               <DepensesEntrees depenses={totaux.parAn} entrees={entrees.parAn} long />
             </span>
           ) : (
-            <span className="text-sm text-v4-discret">Soit {montantV4(totaux.parJour).chiffres}&nbsp;€ par jour.</span>
+            <span className="text-sm text-v4-discret">Soit <span className="v4-montant">{montantV4(totaux.parJour).chiffres}&nbsp;€</span> par jour.</span>
           )}
         </section>
       </div>

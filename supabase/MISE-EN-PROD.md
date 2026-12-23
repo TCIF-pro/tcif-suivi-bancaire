@@ -581,3 +581,12 @@ le Mac et sur l'iPhone.
       l'ancien tableau de bord et l'ancienne liste lisent `sens`), avec 0033
       et 0034. Vérifier ensuite : `select count(*) from public.subscriptions
       where sens <> 'expense';` doit donner 0.
+
+### Chantier 8 : réglages V4
+
+- [ ] `0036_reglages_v4.sql` sur TEST (thème, couleur et « rythme de
+      dépense » de la V4).
+- [ ] `0036_reglages_v4.sql` sur la PROD, SQL Editor → Run, **avant** de
+      pousser le code de la V4, avec 0033 à 0035. Vérifier ensuite :
+      `select count(*) from public.user_settings where theme_v4 is not null
+      or couleur_v4 is not null or rythme_depense;` doit donner 0.

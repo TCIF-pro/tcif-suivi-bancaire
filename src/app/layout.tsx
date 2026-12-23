@@ -3,7 +3,9 @@ import { Archivo, Bricolage_Grotesque, Figtree, Geist, Geist_Mono, IBM_Plex_Mono
 import { createClient } from "@/lib/supabase/server";
 import { nuancesAccent } from "@/lib/accent-colors";
 import { voitInterfaceV4 } from "@/lib/auth/roles";
-import { couleurV4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
+import { cookies } from "next/headers";
+import { couleurChoisieV4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
+import { classeThemeV4, COOKIE_CACHE_MONTANTS, estThemeV4, type ThemeV4 } from "@/lib/reglages-v4";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -104,6 +106,7 @@ async function getAppearance(): Promise<{
   accent: { light: string; dark: string };
   /** Couleur V4, seulement pour les comptes qui voient la V4. */
   v4: CouleurV4Id | null;
+  themeV4: ThemeV4;
 }> {
   const supabase = await createClient();
   const {
@@ -116,22 +119,27 @@ async function getAppearance(): Promise<{
     // c'est celui d'un compte neuf (valeur par défaut posée par la migration
     // 0019), la première connexion s'enchaîne donc sans à-coup, et un écran
     // sombre est plus confortable de nuit sur téléphone.
-    return { theme: "dark", accent: nuancesAccent("brass", null), v4: null };
+    return { theme: "dark", accent: nuancesAccent("brass", null), v4: null, themeV4: "clair" };
   }
 
   // La teinte (couleur personnalisée, migration 0031) est lue À PART : si la
   // colonne manque, seule cette lecture échoue, et le thème comme la couleur
   // restent ceux de la personne au lieu de retomber sur les valeurs par défaut.
-  const [{ data: settings }, { data: personnalisee }] = await Promise.all([
+  // Thème et couleur de la V4 (migration 0036) : lus à part aussi, et
+  // seulement pour la V4. Sans la colonne, ceux d'avant restent.
+  const avecV4 = voitInterfaceV4(user);
+  const [{ data: settings }, { data: personnalisee }, { data: reglagesV4 }] = await Promise.all([
     supabase.from("user_settings").select("theme, accent_color").single(),
     supabase.from("user_settings").select("accent_teinte").maybeSingle(),
+    avecV4 ? supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
   const theme = settings?.theme === "dark" ? "dark" : "light";
   return {
     theme,
     accent: nuancesAccent(settings?.accent_color, personnalisee?.accent_teinte),
-    v4: voitInterfaceV4(user) ? couleurV4(settings?.accent_color, personnalisee?.accent_teinte) : null,
+    v4: avecV4 ? couleurChoisieV4(reglagesV4?.couleur_v4, settings?.accent_color, personnalisee?.accent_teinte) : null,
+    themeV4: estThemeV4(reglagesV4?.theme_v4) ? reglagesV4.theme_v4 : "clair",
   };
 }
 
@@ -140,17 +148,19 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { theme, accent, v4 } = await getAppearance();
+  const { theme, accent, v4, themeV4 } = await getAppearance();
+  // « Cacher les montants » : réglage de l'appareil (cookie), V4 seulement.
+  const cacheMontants = v4 !== null && (await cookies()).get(COOKIE_CACHE_MONTANTS)?.value === "1";
 
   return (
     <html
       lang="fr"
       // Nouvelle interface (V4) : ses couleurs et polices ne s'appliquent que
       // sous cet attribut. Sans le marqueur, l'attribut est absent et la page
-      // reste identique à l'actuelle. En V4 le thème est Auto (globals.css) :
-      // jamais de classe `dark`, le téléphone décide.
+      // reste identique à l'actuelle. En V4, jamais de classe `dark` : le
+      // thème V4 (Clair, Sombre ou Auto) a ses propres classes (globals.css).
       data-interface={v4 ? "v4" : undefined}
-      className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} ${v4 ? `${archivo.variable} ${geist.variable} ${geistMono.variable}` : ""} h-full antialiased ${theme === "dark" && !v4 ? "dark" : ""}`}
+      className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} ${v4 ? `${archivo.variable} ${geist.variable} ${geistMono.variable} ${classeThemeV4(themeV4)} ${cacheMontants ? "v4-cache-montants" : ""}` : ""} h-full antialiased ${theme === "dark" && !v4 ? "dark" : ""}`}
       style={
         {
           "--accent-light": accent.light,

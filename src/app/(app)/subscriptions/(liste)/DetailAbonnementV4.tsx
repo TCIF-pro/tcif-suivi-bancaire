@@ -109,7 +109,7 @@ export function DetailAbonnementV4({
         </div>
 
         <div className="flex h-20 items-center justify-center gap-2 lg:h-[104px]">
-          <span className={`v4-chiffres flex items-end tabular-nums ${taille} ${couleur}`}>
+          <span className={`v4-chiffres v4-montant flex items-end tabular-nums ${taille} ${couleur}`}>
             {signe}
             {chiffres}
             <span className="text-[0.46em] leading-[1.6] text-v4-discret">&nbsp;€</span>
@@ -129,7 +129,7 @@ export function DetailAbonnementV4({
           </div>
           <div className="squircle-sm flex min-w-0 flex-col gap-2 bg-v4-carte px-4 py-3.5 lg:py-4">
             <span className={`${ETIQUETTE} text-v4-discret`}>Par an</span>
-            <span className={`v4-chiffres flex min-h-7 items-end text-[28px] tabular-nums ${couleur}`}>
+            <span className={`v4-chiffres v4-montant flex min-h-7 items-end text-[28px] tabular-nums ${couleur}`}>
               {signe}
               {montantV4(coutParAn(a)).chiffres}
               <span className="text-[0.5em] leading-[1.5] text-v4-discret">&nbsp;€</span>
@@ -161,7 +161,7 @@ export function DetailAbonnementV4({
                 <li key={p.date} className="flex h-11 items-center justify-between border-t border-dashed border-v4-trait">
                   <span className="v4-etiquette text-xs tracking-[0.06em]">{dateCourte(p.date, true)}</span>
                   <span
-                    className={`v4-chiffres text-[17px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
+                    className={`v4-chiffres v4-montant text-[17px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
                       a.epargne ? "" : a.entree ? "text-v4-entree-petit" : "text-v4-depense-petit"
                     }`}
                   >

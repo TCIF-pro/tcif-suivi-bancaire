@@ -5,6 +5,18 @@
 @custom-variant v4 ([data-interface="v4"] &);
 /* Écran bas (portable de 13 pouces, fenêtre réduite) : le menu V4 se resserre. */
 @custom-variant ecran-bas (@media (max-height: 820px));
+/* Thème sombre de la V4 : Sombre, ou Auto sur un appareil en sombre
+   (classes posées sur <html> par src/app/layout.tsx). */
+@custom-variant v4-sombre {
+  &:where(.v4-sombre, .v4-sombre *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(.v4-auto, .v4-auto *) {
+      @slot;
+    }
+  }
+}
 
 /* =========================================================
    Palette « Horizon » (V2)
@@ -251,11 +263,11 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
    lib/auth/roles.ts) ou aux classes v4-* : sans le marqueur, rien ne change.
 
    Thème : Clair par défaut, même si l'appareil est en sombre (décision du
-   18/12/2026). Auto et Sombre restent prêts pour les Réglages V4 (chantier
-   8, qui posera .v4-auto ou .v4-sombre sur <html>) : `color-scheme` dit au
-   navigateur quel thème suivre, `light-dark()` choisit la nuance. C'est du
-   CSS, appliqué avant le premier affichage, donc sans flash. La page
-   d'essai montre .v4-auto et .v4-sombre.
+   18/12/2026). Sombre et Auto se choisissent dans les Réglages V4
+   (chantier 8, colonne theme_v4) : src/app/layout.tsx pose .v4-sombre ou
+   .v4-auto sur <html>. `color-scheme` dit au navigateur quel thème suivre,
+   `light-dark()` choisit la nuance. C'est du CSS, appliqué avant le premier
+   affichage, donc sans flash.
 
    ⚠️ Les couleurs `light-dark()` s'écrivent dans @theme inline plus bas, donc
    directement dans chaque classe (bg-v4-carte...), jamais dans une variable
@@ -303,11 +315,11 @@ html[data-interface="v4"] {
   --font-plex-mono: var(--font-geist-mono);
 }
 
-/* Thème Auto, appareil en sombre : copie du bloc .dark ci-dessus (garder les
-   états et l'accent identiques), couleurs neutres de la V4. Le thème Sombre
-   forcé (chantier 8) aura besoin des mêmes valeurs, sans la condition. */
-@media (prefers-color-scheme: dark) {
-  [data-interface="v4"].v4-auto {
+/* Thème Sombre, ou Auto sur un appareil en sombre : copie du bloc .dark
+   ci-dessus (garder les états et l'accent identiques), couleurs neutres de
+   la V4. */
+[data-interface="v4"] {
+  @variant v4-sombre {
     --background: #0b0b0b;
     --surface: #171716;
     --sidebar: #171716;
@@ -446,6 +458,15 @@ html[data-interface="v4"] {
   &:active {
     transform: scale(0.96);
   }
+}
+
+/* « Cacher les montants » (Réglages V4) : chaque montant (classe v4-montant)
+   devient flou, sur cet appareil seulement (cookie lu par src/app/layout.tsx).
+   Les lecteurs d'écran le lisent toujours. Les montants qu'on est en train de
+   taper (feuilles d'ajout et de modification) restent nets. */
+.v4-cache-montants .v4-montant {
+  filter: blur(0.3em);
+  user-select: none;
 }
 
 /* Cartes qui montent l'une après l'autre : style="--rang: 0, 1, 2..." */

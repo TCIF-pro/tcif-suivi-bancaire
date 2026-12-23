@@ -21,7 +21,7 @@ function Case({ nom, valeur, lu, depart, children }: { nom: string; valeur: stri
   return (
     <span className="squircle-sm flex min-w-0 flex-col items-center justify-center gap-1.5 bg-v4-carte px-2 py-3.5 text-center">
       <span className={ETIQUETTE}>{nom}</span>
-      <span className="v4-chiffres text-[22px] tabular-nums">
+      <span className="v4-chiffres v4-montant text-[22px] tabular-nums">
         <span className="sr-only">{lu}</span>
         <span aria-hidden="true" className="inline-flex items-end">
           <ChiffresQuiRoulent texte={valeur} depart={depart} />
@@ -78,7 +78,7 @@ export function DetailCategoriesV4({ detail, mois, className = "" }: { detail: D
                       {c.nombre} {c.nombre > 1 ? "opérations" : "opération"} · {c.part}&nbsp;%
                     </span>
                   </span>
-                  <span className="v4-chiffres shrink-0 text-[22px] tabular-nums">{texte(c.montant)}&nbsp;€</span>
+                  <span className="v4-chiffres v4-montant shrink-0 text-[22px] tabular-nums">{texte(c.montant)}&nbsp;€</span>
                 </span>
                 <span className="block h-2 overflow-hidden rounded-full bg-v4-tuile">
                   <span

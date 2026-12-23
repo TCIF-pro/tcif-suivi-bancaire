@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contraste } from "./accent-colors";
-import { COULEURS_V4, couleurV4, styleAccentV4, texteSur } from "./accent-v4";
+import { COULEURS_V4, couleurChoisieV4, couleurV4, styleAccentV4, texteSur } from "./accent-v4";
 
 describe("couleur V4 depuis le réglage actuel", () => {
   it("les 6 couleurs actuelles (décisions de Tom)", () => {
@@ -23,6 +23,12 @@ describe("couleur V4 depuis le réglage actuel", () => {
 
   it("jamais le Noir d'office, quelle que soit la teinte", () => {
     for (let t = 0; t <= 360; t++) expect(couleurV4("custom", t)).not.toBe("noir");
+  });
+
+  it("couleur choisie en V4 d'abord, sinon la traduction", () => {
+    expect(couleurChoisieV4("noir", "slate", null)).toBe("noir");
+    expect(couleurChoisieV4(null, "slate", null)).toBe("vert");
+    expect(couleurChoisieV4("rose", "olive", null)).toBe("violet");
   });
 
   it("réglage absent ou inconnu : Rouge-orange", () => {
@@ -58,5 +64,10 @@ describe("texte posé sur la couleur", () => {
 
   it("sur la carte noire, les 5 couleurs se lisent en petit (4,5:1 au moins)", () => {
     for (const { dark } of Object.values(COULEURS_V4)) expect(contraste(dark, "#141414")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("sur la carte devenue claire (Sombre), aussi : 4,5:1 au moins", () => {
+    for (const { surClair } of Object.values(COULEURS_V4)) expect(contraste(surClair, "#f4f2ec")).toBeGreaterThanOrEqual(4.5);
+    expect(styleAccentV4("rouge-orange")["--v4-accent-inverse"]).toBe("light-dark(#ff5a36, #b13419)");
   });
 });

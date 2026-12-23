@@ -154,7 +154,7 @@ export function DetailOperationV4({
         {/* Le montant : bloqué pour Apple Pay, sinon on le touche pour le changer. */}
         <div className="flex flex-col items-center gap-1 py-2">
           {applePay ? (
-            <span className={`v4-chiffres flex items-end text-[56px] tabular-nums ${couleur}`}>
+            <span className={`v4-chiffres v4-montant flex items-end text-[56px] tabular-nums ${couleur}`}>
               {signe}
               {montantV4(d.montant).chiffres}
               <span className="text-[0.46em] leading-[1.6] text-v4-discret">&nbsp;€</span>

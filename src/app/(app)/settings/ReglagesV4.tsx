@@ -1,0 +1,138 @@
+import { cookies } from "next/headers";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { estAdmin, estDemo, estGratuitAVie, voitApplePay } from "@/lib/auth/roles";
+import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
+import { premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
+import { jourAParis } from "@/lib/dates";
+import { couleurChoisieV4 } from "@/lib/accent-v4";
+import { COOKIE_CACHE_MONTANTS, estThemeV4, initialeProfil } from "@/lib/reglages-v4";
+import { SEUIL_ALERTE_JOURS } from "@/lib/alertes/tresorerie";
+import { JOURS_AVANT_RAPPEL } from "@/lib/alertes/rappel";
+import { Bloc, EcranDeChargement } from "@/components/Squelette";
+import { signOut } from "../actions";
+import { AbonnementSection } from "./components/AbonnementSection";
+import { PageReglagesV4 } from "./PageReglagesV4";
+import { CARTE_SECTION, ENTETE_SECTION, GRILLE, PAGE } from "./formes-v4";
+
+// Réglages de la V4 (chantier 8) : ce que la page lit, côté serveur. Chaque
+// réglage récent est lu à part (comme l'ancienne page) : si une migration
+// manque, seule sa lecture échoue et le reste s'affiche.
+
+export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean }) {
+  const [supabase, user] = await Promise.all([createClient(), utilisateurConnecte()]);
+  if (!user) return null;
+  const demo = estDemo(user);
+  const avecApplePay = voitApplePay(user);
+  // Abonnement TCIF : seulement là où GoCardless est configuré, jamais pour la démo.
+  const avecAbonnement = gocardlessConfigure() && !demo;
+
+  const [
+    { data: v4 },
+    { data: actuel },
+    { data: alertes },
+    { data: comptes },
+    { count: categories },
+    { count: libelles },
+    { data: cle },
+    { data: notifAchat },
+    { data: ligneAbonnement },
+  ] = await Promise.all([
+    supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle(),
+    supabase.from("user_settings").select("accent_color, accent_teinte").maybeSingle(),
+    supabase.from("user_settings").select("alerte_tresorerie, rappel_saisie").maybeSingle(),
+    supabase.from("accounts").select("name").eq("is_archived", false).order("created_at", { ascending: true }),
+    supabase.from("categories").select("id", { count: "exact", head: true }).eq("is_archived", false),
+    supabase.from("quick_labels").select("id", { count: "exact", head: true }),
+    avecApplePay ? supabase.from("apple_pay_cles").select("user_id").maybeSingle() : Promise.resolve({ data: null }),
+    avecApplePay ? supabase.from("user_settings").select("notif_apres_achat").maybeSingle() : Promise.resolve({ data: null }),
+    avecAbonnement
+      ? supabase.from("abonnements").select("statut, impaye_depuis, acces_jusqu_au").maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const prenom = typeof user.user_metadata?.prenom === "string" && user.user_metadata.prenom ? user.user_metadata.prenom : null;
+  const email = user.email ?? "";
+  const admin = estAdmin(user);
+
+  return (
+    <PageReglagesV4
+      profil={{
+        prenom,
+        email,
+        initiale: initialeProfil(prenom, email),
+        gratuitAVie: estGratuitAVie(user),
+        modifiable: !demo,
+      }}
+      applePay={avecApplePay ? { installe: Boolean(cle) } : null}
+      theme={estThemeV4(v4?.theme_v4) ? v4.theme_v4 : "clair"}
+      couleur={couleurChoisieV4(v4?.couleur_v4, actuel?.accent_color, actuel?.accent_teinte)}
+      cacheMontants={(await cookies()).get(COOKIE_CACHE_MONTANTS)?.value === "1"}
+      // Pas d'alertes pour la démo : elle est partagée et n'a pas de vraie boîte mail.
+      alertes={
+        demo
+          ? null
+          : {
+              alerteTresorerie: alertes?.alerte_tresorerie !== false,
+              rappelSaisie: alertes?.rappel_saisie !== false,
+              // L'interrupteur n'existe que si Apple Pay est installé.
+              apresAchat: cle ? notifAchat?.notif_apres_achat !== false : undefined,
+              seuilJours: SEUIL_ALERTE_JOURS,
+              joursRappel: JOURS_AVANT_RAPPEL,
+            }
+      }
+      organisation={{ comptes: (comptes ?? []).map((c) => c.name), categories: categories ?? 0, libelles: libelles ?? 0 }}
+      admin={admin}
+      // Pas pour l'admin (seul accès à /admin) ni pour la démo (partagée).
+      supprimable={!admin && !demo}
+      abonnement={
+        avecAbonnement ? (
+          <AbonnementSection
+            gratuitAVie={estGratuitAVie(user)}
+            statut={(ligneAbonnement?.statut as StatutAbonnement | undefined) ?? null}
+            mandatInvalide={ligneAbonnement?.statut === "annule" && Boolean(ligneAbonnement?.impaye_depuis)}
+            accesJusquAu={ligneAbonnement?.statut === "annule" ? (ligneAbonnement?.acces_jusqu_au ?? null) : null}
+            vientDeSigner={abonnementSigne}
+            premierPrelevement={premierPrelevementPrevu(user.created_at, jourAParis())}
+          />
+        ) : null
+      }
+      deconnexion={
+        <form action={signOut}>
+          <button type="submit" className="v4-appui squircle-sm flex h-12 w-full items-center justify-center bg-v4-carte text-[15px] font-semibold">
+            Se déconnecter
+          </button>
+        </form>
+      }
+    />
+  );
+}
+
+/** Squelette de la page, pendant le chargement (loading.tsx) : les mêmes formes. */
+export function SqueletteReglagesV4({ className = "" }: { className?: string }) {
+  return (
+    <EcranDeChargement quoi="des réglages" className={`${PAGE} ${className}`}>
+      <div className="hidden items-end justify-between px-1 pt-1.5 lg:flex">
+        <span className="text-[32px] font-semibold tracking-[-0.01em]">Réglages</span>
+        <Bloc className="squircle-sm h-11 w-32" />
+      </div>
+      <Bloc className="squircle h-[84px] lg:hidden" />
+      <div className={GRILLE}>
+        {[3, 4].map((lignes, i) => (
+          <div key={i} className="flex flex-col">
+            <div className={ENTETE_SECTION}>
+              <Bloc className="h-2.5 w-24" />
+            </div>
+            <div className={CARTE_SECTION}>
+              {Array.from({ length: lignes }, (_, j) => (
+                <div key={j} className="flex min-h-[60px] items-center gap-3">
+                  <Bloc className="squircle-sm h-9 w-9 shrink-0" />
+                  <Bloc className="h-4 w-32" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </EcranDeChargement>
+  );
+}

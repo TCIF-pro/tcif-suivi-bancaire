@@ -181,7 +181,7 @@ function Montant({ op, className = "" }: { op: OperationV4; className?: string }
   const { sens, signe, chiffres } = montantV4(op.montant);
   const couleur = op.aVenir ? "text-v4-discret" : op.type === "savings" ? "text-v4-encre" : COULEURS[sens];
   return (
-    <span className={`v4-chiffres shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${couleur} ${className}`}>
+    <span className={`v4-chiffres v4-montant shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${couleur} ${className}`}>
       {signe}
       {chiffres}&nbsp;€
     </span>
@@ -306,7 +306,7 @@ export function ListeOperationsV4({
                       {g.titre}
                     </h2>
                     {g.total !== 0 && (
-                      <span className="font-[family-name:var(--font-geist-mono)] text-[11px] tracking-[0.06em] tabular-nums">
+                      <span className="v4-montant font-[family-name:var(--font-geist-mono)] text-[11px] tracking-[0.06em] tabular-nums">
                         {texteMontant(g.total)}
                       </span>
                     )}

@@ -65,7 +65,7 @@ const EVENEMENT_IMPORT = "v4:importer-facture";
 /** « −64,20 € » rouge (reçue), « +650,00 € » vert (envoyée), gris pour un devis ; « — » tant qu'il manque. */
 function Montant({ f, className = "" }: { f: FactureV4; className?: string }) {
   const valeur = montantSigne(f);
-  const forme = `v4-chiffres shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${className}`;
+  const forme = `v4-chiffres v4-montant shrink-0 whitespace-nowrap font-extrabold tabular-nums [font-stretch:75%] ${className}`;
   if (valeur === null) {
     return (
       <span className={`${forme} text-v4-discret`}>
@@ -251,7 +251,7 @@ export function ListeFacturesV4({
             {reste.nombre ? (
               <>
                 Total :{" "}
-                <span className="font-semibold text-v4-accent-inverse tabular-nums">
+                <span className="v4-montant font-semibold text-v4-accent-inverse tabular-nums">
                   {total.signe}
                   {total.chiffres}&nbsp;€
                 </span>

@@ -58,7 +58,7 @@ export function MontantV4({
   className?: string;
 }) {
   const { sens, signe, chiffres } = montantV4(valeur, { solde });
-  const classes = `v4-chiffres whitespace-nowrap tabular-nums ${COULEURS[taille][sens]} ${className}`;
+  const classes = `v4-chiffres v4-montant whitespace-nowrap tabular-nums ${COULEURS[taille][sens]} ${className}`;
 
   if (taille === "petit") {
     return (

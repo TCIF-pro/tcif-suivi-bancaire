@@ -328,7 +328,7 @@ function ComptesV4({ comptes }: { comptes: Promise<CompteV4[]> }) {
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.name}</span>
             {/* Sans « € » à l'écran, comme la maquette ; rouge à découvert. */}
             <span
-              className={`v4-chiffres text-[18px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
+              className={`v4-chiffres v4-montant text-[18px] font-extrabold whitespace-nowrap tabular-nums [font-stretch:75%] ${
                 sens === "depense" && !c.cacheAccueil ? "text-v4-depense-petit" : ""
               }`}
             >

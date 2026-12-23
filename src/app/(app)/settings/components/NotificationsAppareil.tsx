@@ -15,7 +15,7 @@ import {
 // puis transmet son adresse au serveur. Tant qu'aucun appareil n'est abonné,
 // les alertes partent par email.
 
-type Etat =
+export type EtatNotifications =
   | "chargement"
   | "non-configure" // clés VAPID absentes de ce déploiement
   | "a-installer" // iPhone/iPad, app ouverte dans Safari : il faut l'installer
@@ -46,13 +46,18 @@ function estIPhoneOuIPad(): boolean {
   );
 }
 
-export function NotificationsAppareil() {
-  const [etat, setEtat] = useState<Etat>("chargement");
+/**
+ * L'état des notifications sur cet appareil et les gestes pour les activer,
+ * les désactiver ou en recevoir une de test. Partagé par ce bloc et par les
+ * Réglages V4 (NotificationsV4.tsx).
+ */
+export function useNotificationsAppareil() {
+  const [etat, setEtat] = useState<EtatNotifications>("chargement");
   const [enCours, setEnCours] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    async function determinerEtat(): Promise<Etat> {
+    async function determinerEtat(): Promise<EtatNotifications> {
       if (!CLE_PUBLIQUE) return "non-configure";
       const supporte =
         "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -136,6 +141,11 @@ export function NotificationsAppareil() {
     }
   }
 
+  return { etat, enCours, message, activer, desactiver, tester };
+}
+
+export function NotificationsAppareil() {
+  const { etat, enCours, message, activer, desactiver, tester } = useNotificationsAppareil();
   const bouton =
     "inline-flex h-11 items-center rounded-xl px-4 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50";
 

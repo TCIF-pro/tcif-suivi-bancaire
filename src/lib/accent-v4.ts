@@ -2,18 +2,22 @@ import { contraste, teinteValide, type AccentColorId } from "./accent-colors";
 
 // Les 5 couleurs d'accentuation de la V4 (maquette Réglages). Nuance claire =
 // celle de la maquette ; nuance sombre éclaircie pour rester lisible sur le
-// fond noir. `teinte` sert à traduire une couleur personnalisée.
-// L'ordre des clés est l'ordre d'affichage.
+// fond noir. `surClair` : en petit sur une carte claire du thème Sombre (la
+// « carte noire » s'y inverse), foncée là où la claire passe sous 4,5:1 —
+// mêmes nuances que les petits montants. `teinte` sert à traduire une
+// couleur personnalisée. L'ordre des clés est l'ordre d'affichage.
 export const COULEURS_V4 = {
-  "rouge-orange": { label: "Rouge-orange", light: "#ff5a36", dark: "#ff5a36", teinte: 11 },
-  bleu: { label: "Bleu", light: "#2f5bff", dark: "#6c8cff", teinte: 227 },
+  "rouge-orange": { label: "Rouge-orange", light: "#ff5a36", dark: "#ff5a36", surClair: "#b13419", teinte: 11 },
+  bleu: { label: "Bleu", light: "#2f5bff", dark: "#6c8cff", surClair: "#2f5bff", teinte: 227 },
   // Même vert que les entrées d'argent : choix de la maquette, gardé.
-  vert: { label: "Vert", light: "#1f8a4c", dark: "#3ddc84", teinte: 145 },
-  violet: { label: "Violet", light: "#6d3fc4", dark: "#a585f5", teinte: 261 },
-  noir: { label: "Noir", light: "#141414", dark: "#f4f2ec", teinte: null },
+  vert: { label: "Vert", light: "#1f8a4c", dark: "#3ddc84", surClair: "#1f6e40", teinte: 145 },
+  violet: { label: "Violet", light: "#6d3fc4", dark: "#a585f5", surClair: "#6d3fc4", teinte: 261 },
+  noir: { label: "Noir", light: "#141414", dark: "#f4f2ec", surClair: "#141414", teinte: null },
 } as const;
 
 export type CouleurV4Id = keyof typeof COULEURS_V4;
+
+export const estCouleurV4 = (v: unknown): v is CouleurV4Id => typeof v === "string" && Object.hasOwn(COULEURS_V4, v);
 
 const PAR_DEFAUT: CouleurV4Id = "rouge-orange";
 
@@ -48,6 +52,11 @@ export function couleurV4(choix: unknown, teinte: unknown): CouleurV4Id {
     : PAR_DEFAUT;
 }
 
+/** La couleur V4 affichée : celle choisie dans les Réglages V4 (0036), sinon la traduction de l'actuelle. */
+export function couleurChoisieV4(couleurV4Choisie: unknown, choix: unknown, teinte: unknown): CouleurV4Id {
+  return estCouleurV4(couleurV4Choisie) ? couleurV4Choisie : couleurV4(choix, teinte);
+}
+
 const NOIR = "#141414";
 const BLANC = "#ffffff";
 
@@ -63,12 +72,13 @@ export function texteSur(fond: string): string {
 export function styleAccentV4(
   id: CouleurV4Id,
 ): Record<"--v4-accent" | "--v4-sur-accent" | "--v4-accent-inverse", string> {
-  const { light, dark } = COULEURS_V4[id];
+  const { light, dark, surClair } = COULEURS_V4[id];
   return {
     "--v4-accent": `light-dark(${light}, ${dark})`,
     "--v4-sur-accent": `light-dark(${texteSur(light)}, ${texteSur(dark)})`,
     // Texte sur une carte noire (fond inversé) : la nuance faite pour le noir
-    // (blanc cassé pour le Noir), et la claire si la carte devient claire.
-    "--v4-accent-inverse": `light-dark(${dark}, ${light})`,
+    // (blanc cassé pour le Noir), et celle faite pour le clair quand la carte
+    // devient claire (thème Sombre).
+    "--v4-accent-inverse": `light-dark(${dark}, ${surClair})`,
   };
 }

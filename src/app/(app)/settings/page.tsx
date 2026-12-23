@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { estAdmin, estDemo, estGratuitAVie, voitApplePay, voitInterfaceV4 } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import { premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
@@ -20,6 +20,7 @@ import { AbonnementSection } from "./components/AbonnementSection";
 import { SupprimerMonCompte } from "./components/SupprimerMonCompte";
 import { InstallationSection } from "./components/InstallationSection";
 import { CouleurAccent } from "./components/CouleurAccent";
+import { ReglagesV4 } from "./ReglagesV4";
 
 const MESSAGES_ERREUR: Record<string, string> = {
   "categorie-vide": "Le nom ne peut pas être vide.",
@@ -40,11 +41,17 @@ const MESSAGES_ERREUR: Record<string, string> = {
 };
 
 interface SettingsPageProps {
-  searchParams: Promise<{ erreur?: string; abonnement?: string }>;
+  searchParams: Promise<{ erreur?: string; abonnement?: string; ancien?: string }>;
 }
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
-  const { erreur, abonnement } = await searchParams;
+  const { erreur, abonnement, ancien } = await searchParams;
+  // V4 : les nouveaux Réglages. `?ancien=1` montre encore cette page, pour
+  // les réglages pas encore refaits (chantier 8, étapes B à D) ; ses messages
+  // d'erreur (`?erreur=`) aussi, puisque seule cette page sait les afficher.
+  if (voitInterfaceV4(await utilisateurConnecte()) && ancien !== "1" && !erreur) {
+    return <ReglagesV4 abonnementSigne={abonnement === "signe"} />;
+  }
   const supabase = await createClient();
   const {
     data: { user },
@@ -381,14 +388,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
         categories={categories ?? []}
       />
 
-      <section className="max-w-md rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
-        <h2 className="font-display text-base font-bold text-foreground">
-          Apparence
-        </h2>
+      {/* En V4, thème et couleur se choisissent dans les Réglages V4 : ces
+          choix-ci n'y auraient aucun effet (page vue avec ?ancien=1). */}
+      {!voitInterfaceV4(user) && (
+        <section className="max-w-md rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
+          <h2 className="font-display text-base font-bold text-foreground">
+            Apparence
+          </h2>
 
-        {/* En V4 le thème suit l'appareil (Auto) : ce choix n'y aurait aucun
-            effet. Le choix V4 arrive avec les nouveaux Réglages (chantier 8). */}
-        {!voitInterfaceV4(user) && (
           <form action={updateTheme} className="mt-4 flex items-center gap-6">
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input
@@ -416,14 +423,14 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               Appliquer
             </button>
           </form>
-        )}
 
-        <CouleurAccent
-          choixActuel={choixAccent}
-          teinteActuelle={teinteValide(personnalisee?.accent_teinte) ? personnalisee.accent_teinte : null}
-          sombre={settings?.theme === "dark"}
-        />
-      </section>
+          <CouleurAccent
+            choixActuel={choixAccent}
+            teinteActuelle={teinteValide(personnalisee?.accent_teinte) ? personnalisee.accent_teinte : null}
+            sombre={settings?.theme === "dark"}
+          />
+        </section>
+      )}
       <InstallationSection />
 
       {/* Pas pour l'admin (seul accès à /admin) ni pour la démo (partagée). */}

@@ -61,23 +61,32 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 
 ## Chantier 8 (réglages)
 
-- Choix du thème Clair / Auto / Sombre (demande une migration) ; Sombre forcé
-  pour les anciens écrans.
-  En Sombre, la carte « Prochain » des Abonnements devient claire et le montant
-  y prend la nuance claire de la couleur : rouge-orange (#ff5a36, ≈ 2,8:1) et
-  vert (#1f8a4c, ≈ 4,0:1) y passent sous 4,5:1. À foncer pour ce cas-là.
-- L'œil « cacher de l'accueil » sur téléphone.
+- Fait à l'étape A : le thème Clair / Sombre / Auto (migration 0036,
+  colonne `theme_v4`), les anciens écrans en Sombre, et la carte « Prochain »
+  en Sombre (montant foncé sur la carte devenue claire, 4,5:1 au moins).
+- L'œil « cacher de l'accueil » sur téléphone (étape B, Mes comptes).
 - **Créer un abonnement épargne** (virement automatique vers un livret) dans
-  la feuille V4 « Nouvel abonnement ». Aujourd'hui, la V4 sait seulement
-  modifier les 2 qui existent (montant, nom, rythme, jour, compte prélevé ;
-  le livret d'arrivée ne change pas). Les comptes V4 n'ont plus l'ancien
-  formulaire (`/subscriptions/new` ouvre la feuille V4) : d'ici là, pas de
-  nouvel abonnement épargne pour eux.
+  la feuille V4 « Nouvel abonnement » (étape D). Aujourd'hui, la V4 sait
+  seulement modifier les 2 qui existent (montant, nom, rythme, jour, compte
+  prélevé ; le livret d'arrivée ne change pas). Les comptes V4 n'ont plus
+  l'ancien formulaire (`/subscriptions/new` ouvre la feuille V4) : d'ici là,
+  pas de nouvel abonnement épargne pour eux.
+- **Notifications** (décision de Tom) : pas de « Par email aussi » (l'email
+  part déjà quand aucune notification n'est possible), et pas encore de
+  notification « Bientôt : Box internet » avant un prélèvement (aperçu de la
+  maquette 12) : ce serait une nouvelle tâche du matin.
+- **Mon compte** : le bloc « Abonnement » (GoCardless) y est repris tel quel,
+  avec son ancien habillage. À refaire au chantier 9.
 
 ## Bascule (chantier 10)
 
 - Retirer l'ancien squelette et la variante `v4:` des `loading.tsx`
-  (accueil, opérations).
+  (accueil, opérations, réglages).
+- **Réglages** : retirer l'ancienne page (la partie « sans marqueur » de
+  `settings/page.tsx`, `?ancien=1` compris) et les composants qu'elle seule
+  utilise, une fois les étapes B à D du chantier 8 faites. La colonne `theme`
+  et l'ancien choix de couleur ne servent plus : ne pas les supprimer en base
+  sans demander.
 - Retirer le bloc « ÉCRANS ACTUELS » de `src/app/globals.css` et la page
   `/v4-essai`.
 - Retirer l'ancienne liste des transactions (la partie « sans marqueur » de
