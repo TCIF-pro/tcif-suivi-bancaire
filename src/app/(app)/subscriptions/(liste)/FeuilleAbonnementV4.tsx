@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useFermerFeuille } from "@/components/v4/Feuille";
 import { Tourne } from "@/components/v4/Icone";
@@ -19,8 +20,10 @@ import { creerAbonnementV4, modifierAbonnementV4 } from "../actions";
 //   rangées de 16 sur PC ; le mois en plus pour un abonnement annuel.
 // - La prochaine échéance est recalculée par le serveur (actions.ts) ; la
 //   feuille montre la même, calculée par la même règle (src/lib).
-// - Abonnement épargne (modifier seulement) : pas de catégorie, le livret
-//   d'arrivée est affiché sans pouvoir changer (chantier 8).
+// - Abonnement épargne (chantier 8) : 3e choix à la création, un virement
+//   vers un livret choisi (« Vers ») ; sans livret, la feuille renvoie vers
+//   Mes comptes. Pas de catégorie ; en modifiant, le livret est affiché sans
+//   pouvoir changer.
 // - Dépense ou Entrée (migration 0035, pas pour l'épargne) : une entrée est
 //   verte, sans catégorie proposée d'avance, et son jour est celui où
 //   l'argent arrive sur le compte, pas celui où le client est prélevé
@@ -44,6 +47,10 @@ const RANGEE =
 
 const enTexte = (montant: number) => montant.toFixed(2).replace(".", ",");
 
+type Sens = "expense" | "income" | "savings";
+const SENS = ["expense", "income", "savings"] as const;
+const NOM_SENS: Record<Sens, string> = { expense: "Dépense", income: "Entrée", savings: "Épargne" };
+
 /** Ramène le bouton choisi au milieu de sa rangée (téléphone ; sur PC, rien ne glisse). */
 function centrer(rangee: HTMLElement | null) {
   const choisi = rangee?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -60,7 +67,7 @@ export function FormulaireAbonnementV4({
   /** null : nouvel abonnement. */
   abonnement: AbonnementV4 | null;
   categories: { id: string; name: string }[];
-  comptes: { id: string; nom: string }[];
+  comptes: { id: string; nom: string; livret: boolean }[];
   compteParDefaut: string;
   today: string;
 }) {
@@ -68,7 +75,7 @@ export function FormulaireAbonnementV4({
   const [texteMontant, setTexteMontant] = useState(a ? enTexte(a.montant) : "");
   const [nom, setNom] = useState(a?.nom ?? "");
   const [rythme, setRythme] = useState<SubscriptionFrequency>(a?.rythme ?? "monthly");
-  const [sens, setSens] = useState<"expense" | "income">(a?.entree ? "income" : "expense");
+  const [sens, setSens] = useState<Sens>(a?.entree ? "income" : "expense");
   // Nouveau : aujourd'hui par défaut (le « Prochain » le dit).
   const [jour, setJour] = useState(a?.jour ?? Number(today.slice(8)));
   const [mois, setMois] = useState(moisDe(a?.prochain ?? today));
@@ -78,6 +85,8 @@ export function FormulaireAbonnementV4({
     a ? (a.categorieId ? { id: a.categorieId, name: a.categorie ?? "" } : null) : parDefaut,
   );
   const [compteId, setCompteId] = useState(a?.compteId ?? compteParDefaut);
+  const livrets = comptes.filter((c) => c.livret);
+  const [versId, setVersId] = useState(livrets[0]?.id ?? "");
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, demarrer] = useTransition();
   const [fait, setFait] = useState(false);
@@ -86,12 +95,15 @@ export function FormulaireAbonnementV4({
   const lesMois = useRef<HTMLDivElement>(null);
 
   const annuel = rythme === "annual";
-  const epargne = a?.epargne === true;
+  const epargne = a ? a.epargne : sens === "savings";
   const entree = sens === "income" && !epargne;
   const montant = montantSaisi(texteMontant);
-  const comptesPossibles = epargne ? comptes.filter((c) => c.id !== a.versId) : comptes;
+  // Nouvel abonnement épargne : le livret choisi (aucun si l'utilisateur n'en a pas).
+  const livret = a ? null : (livrets.find((c) => c.id === versId) ?? livrets[0] ?? null);
+  const idVers = a ? a.versId : livret?.id;
+  const comptesPossibles = epargne ? comptes.filter((c) => c.id !== idVers) : comptes;
   const compte = comptesPossibles.find((c) => c.id === compteId) ?? comptesPossibles[0];
-  const pret = montant > 0 && nom.trim() !== "" && Boolean(compte);
+  const pret = montant > 0 && nom.trim() !== "" && Boolean(compte) && (!epargne || Boolean(idVers));
   const occupe = enCours || fait;
   const prochain =
     (a ? nouvelleEcheance(a, { rythme, jour, mois }, today) : premiereEcheance(rythme, jour, mois, today)) ??
@@ -121,10 +133,12 @@ export function FormulaireAbonnementV4({
     };
   }
 
-  function choisirSens(choix: "expense" | "income") {
+  function choisirSens(choix: Sens) {
     changer(setSens)(choix);
     // Nouveau : « Abonnements » va avec une dépense, pas avec une entrée.
-    if (!a) setCategorie((c) => (choix === "income" ? (c?.id === parDefaut?.id ? null : c) : (c ?? parDefaut)));
+    if (!a && choix !== "savings") {
+      setCategorie((c) => (choix === "income" ? (c?.id === parDefaut?.id ? null : c) : (c ?? parDefaut)));
+    }
   }
 
   function envoyer(e: React.FormEvent<HTMLFormElement>) {
@@ -171,6 +185,7 @@ export function FormulaireAbonnementV4({
       <input type="hidden" name="category_id" value={epargne ? "" : (categorie?.id ?? "")} />
       <input type="hidden" name="account_id" value={compte?.id ?? ""} />
       <input type="hidden" name="sens" value={entree ? "income" : "expense"} />
+      {epargne && !a && <input type="hidden" name="vers" value={livret?.id ?? ""} />}
 
       {/* Le gros montant : rouge, vert pour une entrée, noir pour un virement d'épargne, gris à 0. */}
       <label className="flex h-[84px] shrink-0 flex-col items-center justify-center gap-0.5 ecran-bas:h-[68px]">
@@ -209,10 +224,11 @@ export function FormulaireAbonnementV4({
       {/* Le milieu : il défile seul si la feuille manque de place, le bouton
           reste visible en bas (marges négatives : la rangée des catégories garde ses bords). */}
       <div className="-mx-4 -my-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1 ecran-bas:gap-1.5 [&>*]:shrink-0">
-        {/* L'argent part ou arrive ; un virement d'épargne reste un virement. */}
-        {!epargne && (
-          <div role="group" aria-label="Sens" className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
-            {(["expense", "income"] as const).map((choix) => (
+        {/* L'argent part, arrive, ou va sur un livret (à la création) ; un
+            virement d'épargne enregistré reste un virement. */}
+        {!a?.epargne && (
+          <div role="group" aria-label="Sens" className={`squircle-sm grid gap-1 bg-v4-carte p-1 ${a ? "grid-cols-2" : "grid-cols-3"}`}>
+            {(a ? (["expense", "income"] as const) : SENS).map((choix) => (
               <button
                 key={choix}
                 type="button"
@@ -223,7 +239,7 @@ export function FormulaireAbonnementV4({
                   sens === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
                 }`}
               >
-                {choix === "expense" ? "Dépense" : "Entrée"}
+                {NOM_SENS[choix]}
               </button>
             ))}
           </div>
@@ -235,7 +251,7 @@ export function FormulaireAbonnementV4({
             name="name"
             value={nom}
             maxLength={80}
-            placeholder={entree ? "Ex. Client Dupont" : "Ex. Box internet"}
+            placeholder={entree ? "Ex. Client Dupont" : epargne ? "Ex. Épargne du mois" : "Ex. Box internet"}
             autoCapitalize="sentences"
             enterKeyHint="done"
             onChange={(e) => changer(setNom)(e.target.value)}
@@ -332,11 +348,31 @@ export function FormulaireAbonnementV4({
               ))}
             </select>
           </Choix>
-          {epargne && (
+          {epargne && a && (
             <div className="squircle-sm flex h-12 min-w-0 items-center justify-between gap-2 bg-v4-carte/60 px-3.5">
               <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">Vers</span>
               <span className="truncate text-sm font-semibold">{a.vers ?? "Livret"}</span>
             </div>
+          )}
+          {epargne && livret && (
+            <Choix etiquette="Vers" valeur={`${livret.nom} ⌄`}>
+              <select value={livret.id} onChange={(e) => changer(setVersId)(e.target.value)}>
+                {livrets.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nom}
+                  </option>
+                ))}
+              </select>
+            </Choix>
+          )}
+          {epargne && !a && !livret && (
+            <p className="col-span-2 px-1 text-sm leading-snug text-v4-discret">
+              Crée d&apos;abord un livret dans{" "}
+              <Link href="/settings/comptes" className="font-semibold text-v4-encre underline underline-offset-2">
+                Mes comptes
+              </Link>
+              .
+            </p>
           )}
         </div>
       </div>

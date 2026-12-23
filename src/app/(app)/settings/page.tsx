@@ -41,15 +41,14 @@ const MESSAGES_ERREUR: Record<string, string> = {
 };
 
 interface SettingsPageProps {
-  searchParams: Promise<{ erreur?: string; abonnement?: string; ancien?: string }>;
+  searchParams: Promise<{ erreur?: string; abonnement?: string }>;
 }
 
 export default async function SettingsPage({ searchParams }: SettingsPageProps) {
-  const { erreur, abonnement, ancien } = await searchParams;
-  // V4 : les nouveaux Réglages. `?ancien=1` montre encore cette page, pour
-  // les réglages pas encore refaits (chantier 8, étapes B à D) ; ses messages
-  // d'erreur (`?erreur=`) aussi, puisque seule cette page sait les afficher.
-  if (voitInterfaceV4(await utilisateurConnecte()) && ancien !== "1" && !erreur) {
+  const { erreur, abonnement } = await searchParams;
+  // V4 : les nouveaux Réglages. Les messages d'erreur (`?erreur=`) montrent
+  // encore cette page, puisque seule elle sait les afficher.
+  if (voitInterfaceV4(await utilisateurConnecte()) && !erreur) {
     return <ReglagesV4 abonnementSigne={abonnement === "signe"} />;
   }
   const supabase = await createClient();
@@ -389,7 +388,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       />
 
       {/* En V4, thème et couleur se choisissent dans les Réglages V4 : ces
-          choix-ci n'y auraient aucun effet (page vue avec ?ancien=1). */}
+          choix-ci n'y auraient aucun effet (page vue avec ?erreur=). */}
       {!voitInterfaceV4(user) && (
         <section className="max-w-md rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
           <h2 className="font-display text-base font-bold text-foreground">

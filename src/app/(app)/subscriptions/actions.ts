@@ -154,8 +154,10 @@ export async function toggleSubscriptionActive(id: string, isActive: boolean) {
 // - la prochaine échéance est calculée ici (premiereEcheance) : à la création,
 //   et en modifiant seulement si le rythme, le jour ou le mois change ;
 // - is_active, les notes, l'épargne (is_savings) et le livret d'arrivée ne
-//   sont jamais touchés en modifiant ; une création est active, sans notes,
-//   et pas un abonnement épargne (chantier 8) ;
+//   sont jamais touchés en modifiant ; une création est active, sans notes ;
+// - une création « épargne » (chantier 8, champ `vers`) : un virement vers un
+//   livret visible de l'utilisateur, autre que le compte prélevé, sans
+//   catégorie ;
 // - le sens (migration 0035) : dépense ou entrée, au choix ; un abonnement
 //   épargne reste une dépense.
 // ---------------------------------------------------------------------------
@@ -201,6 +203,20 @@ export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: 
   const erreur = erreurAbonnementV4(lu);
   if (erreur) return { erreur };
 
+  const vers = String(formData.get("vers") ?? "");
+  if (vers) {
+    if (vers === lu.account_id) return { erreur: "Choisis un autre compte que le livret d'arrivée." };
+    const { data: livret } = await supabase
+      .from("accounts")
+      .select("id")
+      .eq("id", vers)
+      .eq("user_id", user.id)
+      .eq("kind", "savings")
+      .eq("is_archived", false)
+      .maybeSingle();
+    if (!livret) return { erreur: "Choisis le livret d'arrivée." };
+  }
+
   const { error } = await supabase.from("subscriptions").insert({
     user_id: user.id,
     name: lu.name,
@@ -208,13 +224,13 @@ export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: 
     frequency: lu.frequency,
     next_billing_date: premiereEcheance(lu.frequency, lu.jour, lu.mois, todayDateString()),
     jour_prelevement: lu.jour,
-    category_id: lu.category_id,
+    category_id: vers ? null : lu.category_id,
     account_id: lu.account_id,
     is_active: true,
-    is_savings: false,
-    transfer_account_id: null,
+    is_savings: Boolean(vers),
+    transfer_account_id: vers || null,
     notes: null,
-    sens: lu.sens,
+    sens: vers ? "expense" : lu.sens,
   });
   if (error) {
     console.error("[abonnements-v4] abonnement non créé", error);

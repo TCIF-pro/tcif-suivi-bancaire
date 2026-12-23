@@ -68,12 +68,17 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   réafficher) et Épargne (`/dashboard/epargne`, ouverte par la carte du
   livret sur l'accueil). Pas de « Masquer » en V4 (décision de Tom) : un
   compte masqué depuis l'ancienne interface se réaffiche dans Mes comptes.
-- **Créer un abonnement épargne** (virement automatique vers un livret) dans
-  la feuille V4 « Nouvel abonnement » (étape D). Aujourd'hui, la V4 sait
-  seulement modifier les 2 qui existent (montant, nom, rythme, jour, compte
-  prélevé ; le livret d'arrivée ne change pas). Les comptes V4 n'ont plus
-  l'ancien formulaire (`/subscriptions/new` ouvre la feuille V4) : d'ici là,
-  pas de nouvel abonnement épargne pour eux.
+- Fait à l'étape C : catégories, libellés rapides et export CSV dans des
+  feuilles V4.
+- Fait à l'étape D : l'écran « Apple Pay automatique »
+  (`/settings/apple-pay`, marqueur `apple_pay` seulement) avec les vraies
+  étapes, le bloc « Ça marche », les cartes et Désactiver ; et le choix
+  « Épargne » de la feuille « Nouvel abonnement » (virement vers un livret
+  choisi ; sans livret, renvoi vers Mes comptes). Le livret d'arrivée d'un
+  abonnement épargne existant ne change toujours pas en modifiant.
+- Les 4 étapes Apple Pay se cochent à la main (elles se passent sur
+  l'iPhone) : rien n'est gardé, elles repartent décochées à la visite
+  suivante tant qu'aucun achat n'est arrivé.
 - **Notifications** (décision de Tom) : pas de « Par email aussi » (l'email
   part déjà quand aucune notification n'est possible), et pas encore de
   notification « Bientôt : Box internet » avant un prélèvement (aperçu de la
@@ -86,8 +91,9 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 - Retirer l'ancien squelette et la variante `v4:` des `loading.tsx`
   (accueil, opérations, réglages, Mes comptes, Épargne, `/transactions/new`).
 - **Réglages** : retirer l'ancienne page (la partie « sans marqueur » de
-  `settings/page.tsx`, `?ancien=1` compris) et les composants qu'elle seule
-  utilise, une fois les étapes B à D du chantier 8 faites. La colonne `theme`
+  `settings/page.tsx`, l'ancienne section Apple Pay comprise) et les
+  composants qu'elle seule utilise (`InstallationApplePay` ne garde alors que
+  ses textes et `useCleApplePay`). La colonne `theme`
   et l'ancien choix de couleur ne servent plus : ne pas les supprimer en base
   sans demander.
 - Retirer le bloc « ÉCRANS ACTUELS » de `src/app/globals.css` et la page

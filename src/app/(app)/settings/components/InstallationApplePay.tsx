@@ -3,9 +3,22 @@
 import { useState } from "react";
 import { creerCleApplePay, desactiverApplePay } from "../apple-pay-actions";
 
-// Noms vus sur iOS 27.2.1 : l'automatisation fait partie du raccourci, et
-// elle arrive éteinte quand on l'installe par le lien.
-const ETAPES = [
+// Étape 1, partagée avec l'écran V4 (settings/apple-pay).
+export const ETAPE_CLE = {
+  titre: "Copie ta clé et installe le raccourci",
+  texte:
+    "Un appui : ta clé est copiée, et l'iPhone ouvre le raccourci « Ajouter à TCIF ». Ajoute-le, et colle ta clé quand il te la demande.",
+  remplacer:
+    "Si l'iPhone propose de remplacer « Ajouter à TCIF », choisis « Remplacer » : l'ancien avait l'ancienne clé.",
+  bouton: "Copier ma clé et installer le raccourci",
+};
+
+export const SI_ACHAT_REFUSE =
+  "Si un achat ne peut pas être ajouté (montant illisible, autre devise, pas de réseau…), ton iPhone t'affiche pourquoi : ajoute-le alors à la main.";
+
+// Étapes 2 à 4. Noms vus sur iOS 27.2.1 : l'automatisation fait partie du
+// raccourci, et elle arrive éteinte quand on l'installe par le lien.
+export const ETAPES = [
   {
     titre: "Ouvre le raccourci",
     texte: "Ouvre « Ajouter à TCIF » dans l'app Raccourcis. Son automatisation arrive éteinte.",
@@ -22,11 +35,12 @@ const ETAPES = [
   },
 ];
 
-// Les étapes d'installation et le bouton qui crée la clé. Rendu à la même
-// place avant et après l'installation : quand la page se met à jour (section
-// « Actif »), la clé ou le message « copiée » restent affichés.
-export function InstallationApplePay({ installe, lien }: { installe: boolean; lien: string }) {
-  const [ouvert, setOuvert] = useState(!installe);
+/**
+ * Le bouton qui crée la clé : copiée tout de suite (pendant l'appui, pour
+ * Safari), puis l'iPhone ouvre le raccourci. Si la copie est refusée, la clé
+ * s'affiche une fois, avec « Copier ». Partagé avec l'écran V4.
+ */
+export function useCleApplePay(installe: boolean, lien: string) {
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState(false);
   const [cle, setCle] = useState<string | null>(null);
@@ -93,6 +107,16 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
     }
   }
 
+  return { enCours, erreur, cle, copiee, installer, copierAMain };
+}
+
+// Les étapes d'installation et le bouton qui crée la clé. Rendu à la même
+// place avant et après l'installation : quand la page se met à jour (section
+// « Actif »), la clé ou le message « copiée » restent affichés.
+export function InstallationApplePay({ installe, lien }: { installe: boolean; lien: string }) {
+  const [ouvert, setOuvert] = useState(!installe);
+  const { enCours, erreur, cle, copiee, installer, copierAMain } = useCleApplePay(installe, lien);
+
   if (!ouvert) {
     return (
       <button
@@ -111,17 +135,9 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
         <li className="flex gap-3">
           <Numero n={1} />
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-foreground">
-              Copie ta clé et installe le raccourci
-            </p>
-            <p className="text-sm text-muted">
-              Un appui : ta clé est copiée, et l&apos;iPhone ouvre le raccourci « Ajouter à
-              TCIF ». Ajoute-le, et colle ta clé quand il te la demande.
-            </p>
-            <p className="text-sm text-muted">
-              Si l&apos;iPhone propose de remplacer « Ajouter à TCIF », choisis « Remplacer » :
-              l&apos;ancien avait l&apos;ancienne clé.
-            </p>
+            <p className="text-sm font-semibold text-foreground">{ETAPE_CLE.titre}</p>
+            <p className="text-sm text-muted">{ETAPE_CLE.texte}</p>
+            <p className="text-sm text-muted">{ETAPE_CLE.remplacer}</p>
             {/* Une clé existe, et ce n'est pas celle qu'on vient de créer. */}
             {installe && !cle && (
               <p className="text-sm font-medium text-warning">
@@ -134,7 +150,7 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
               disabled={enCours}
               className="self-start inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 font-bold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              {enCours ? "Un instant…" : "Copier ma clé et installer le raccourci"}
+              {enCours ? "Un instant…" : ETAPE_CLE.bouton}
             </button>
 
             {erreur && (
@@ -180,10 +196,7 @@ export function InstallationApplePay({ installe, lien }: { installe: boolean; li
         ))}
       </ol>
 
-      <p className="rounded-xl bg-background px-4 py-3 text-sm text-muted">
-        Si un achat ne peut pas être ajouté (montant illisible, autre devise, pas de
-        réseau…), ton iPhone t&apos;affiche pourquoi : ajoute-le alors à la main.
-      </p>
+      <p className="rounded-xl bg-background px-4 py-3 text-sm text-muted">{SI_ACHAT_REFUSE}</p>
     </div>
   );
 }

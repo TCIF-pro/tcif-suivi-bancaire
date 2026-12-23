@@ -163,7 +163,8 @@ export function nouvelleEcheance(
 
 export interface DonneesAbonnementsV4 {
   abonnements: AbonnementV4[];
-  comptes: { id: string; nom: string }[];
+  /** `livret` : un compte épargne, proposé comme arrivée d'un abonnement épargne. */
+  comptes: { id: string; nom: string; livret: boolean }[];
   indisponible: boolean;
 }
 
@@ -203,7 +204,7 @@ export async function chargerAbonnementsV4(supabase: SupabaseClient, comptes: Co
 
   return {
     abonnements: parEcheance(abonnements),
-    comptes: comptes.map((c) => ({ id: c.id, nom: c.name })),
+    comptes: comptes.map((c) => ({ id: c.id, nom: c.name, livret: c.kind === "savings" })),
     indisponible: Boolean(error),
   };
 }

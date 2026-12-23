@@ -162,8 +162,6 @@ export interface ReglagesV4Props {
 
 export function PageReglagesV4(props: ReglagesV4Props) {
   const { profil, applePay, organisation, admin, supprimable } = props;
-  // Apple Pay mène encore à l'ancien réglage, en attendant l'étape D du chantier 8.
-  const ANCIENS = "/settings?ancien=1";
 
   return (
     <div className={PAGE}>
@@ -226,7 +224,7 @@ export function PageReglagesV4(props: ReglagesV4Props) {
               <span className={`${ETIQUETTE} shrink-0 rounded-[7px] bg-v4-entree-fond px-2 py-1 text-[10px] tracking-[0.1em] text-v4-entree-petit`}>Actif</span>
             )}
           </div>
-          <Link href={ANCIENS} className="v4-appui squircle-sm flex h-11 shrink-0 items-center justify-center bg-v4-tuile px-5 text-sm font-semibold">
+          <Link href="/settings/apple-pay" className="v4-appui squircle-sm flex h-11 shrink-0 items-center justify-center bg-v4-tuile px-5 text-sm font-semibold">
             {applePay.installe ? "Revoir l'installation" : "Installer"}
           </Link>
         </div>

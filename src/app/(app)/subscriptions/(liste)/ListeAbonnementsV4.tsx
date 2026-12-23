@@ -112,7 +112,7 @@ export function ListeAbonnementsV4({
   aboOuvert,
 }: {
   abonnements: AbonnementV4[];
-  comptes: { id: string; nom: string }[];
+  comptes: { id: string; nom: string; livret: boolean }[];
   categories: { id: string; name: string }[];
   /** Compte proposé pour un nouvel abonnement quand tous les comptes sont affichés. */
   comptePrincipal: string;

@@ -584,8 +584,8 @@ le Mac et sur l'iPhone.
 
 ### Chantier 8 : réglages V4
 
-- [ ] `0036_reglages_v4.sql` sur TEST (thème, couleur et « rythme de
-      dépense » de la V4).
+- [x] `0036_reglages_v4.sql` sur TEST (thème, couleur et « rythme de
+      dépense » de la V4) (23/12/2026).
 - [ ] `0036_reglages_v4.sql` sur la PROD, SQL Editor → Run, **avant** de
       pousser le code de la V4, avec 0033 à 0035. Vérifier ensuite :
       `select count(*) from public.user_settings where theme_v4 is not null

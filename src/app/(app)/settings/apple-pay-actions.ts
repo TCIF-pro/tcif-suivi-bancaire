@@ -33,7 +33,8 @@ export async function creerCleApplePay(): Promise<{ cle: string } | { erreur: tr
     console.error("[apple-pay] clé non créée", error.code);
     return { erreur: true };
   }
-  revalidatePath("/settings");
+  // « layout » : l'écran V4 (/settings/apple-pay) aussi.
+  revalidatePath("/settings", "layout");
   return { cle };
 }
 
@@ -68,4 +69,44 @@ export async function changerCompteCarte(carteId: string, formData: FormData): P
     .eq("user_id", user.id);
   if (error) console.error("[apple-pay] compte de la carte non changé", error.code);
   revalidatePath("/settings");
+}
+
+// ---------------------------------------------------------------------------
+// Écran V4 (/settings/apple-pay) : les mêmes changements, qui répondent
+// `{ erreur }` pour que l'écran l'affiche.
+
+const ECHEC = "Pas enregistré. Retente dans un instant.";
+
+export async function changerCompteCarteV4(carteId: string, compteId: string): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user || typeof carteId !== "string" || typeof compteId !== "string") return { erreur: ECHEC };
+  const { error } = await supabase
+    .from("apple_pay_cartes")
+    .update({ account_id: compteId || null })
+    .eq("id", carteId)
+    .eq("user_id", user.id);
+  if (error) {
+    console.error("[apple-pay] compte de la carte non changé", error.code);
+    return { erreur: ECHEC };
+  }
+  revalidatePath("/settings", "layout");
+  return {};
+}
+
+export async function desactiverApplePayV4(): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: ECHEC };
+  const { error } = await supabase.from("apple_pay_cles").delete().eq("user_id", user.id);
+  if (error) {
+    console.error("[apple-pay] non désactivé", error.code);
+    return { erreur: "Pas désactivé. Retente dans un instant." };
+  }
+  revalidatePath("/settings", "layout");
+  return {};
 }
