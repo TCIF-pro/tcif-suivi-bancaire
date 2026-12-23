@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { filtreComptesVisibles } from "./accounts/visible";
 import { dateCourte, type CompteV4 } from "./accueil-v4";
+import { montantV4 } from "./montant-v4";
+import { relationName } from "./supabase/relations";
 
 // Données de la page Factures V4 (chantier 7). Seul l'affichage est neuf : la
 // table et ses règles restent celles de l'ancienne interface (invoices/actions.ts),
@@ -19,6 +21,8 @@ export interface FactureV4 {
   id: string;
   /** Le tiers, sinon le nom du fichier sans « .pdf ». */
   nom: string;
+  /** Le tiers tel qu'enregistré (le champ « Nom » de Modifier). */
+  tiers: string | null;
   etat: EtatFacture;
   /** Envoyée à un client (l'argent arrive), sinon reçue. */
   envoyee: boolean;
@@ -28,6 +32,8 @@ export interface FactureV4 {
   date: string | null;
   compteId: string | null;
   compte: string | null;
+  categorieId: string | null;
+  categorie: string | null;
   /** Importée le (horodatage). */
   creeLe: string;
 }
@@ -66,6 +72,66 @@ export function montantSigne(f: Pick<FactureV4, "montant" | "envoyee">): number 
 /** « 05.12 » cette année, « 05.12.25 » avant : les factures payées s'accumulent d'une année à l'autre. */
 export function dateFacture(date: string, today: string): string {
   return date.slice(0, 4) === today.slice(0, 4) ? dateCourte(date) : `${dateCourte(date)}.${date.slice(2, 4)}`;
+}
+
+/** « sam. 5 décembre », et l'année si ce n'est pas celle en cours. */
+export function dateLongue(date: string, today: string): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("fr-FR", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/**
+ * Le compte d'une facture qui n'en a pas : Pro (décision de Tom, comme
+ * l'ancien formulaire), sinon le premier compte courant.
+ */
+export function compteParDefautFacture<T extends { name: string; kind?: string }>(comptes: T[]): T | undefined {
+  const courants = comptes.filter((c) => (c.kind ?? "checking") === "checking");
+  return courants.find((c) => c.name.toLowerCase() === "pro") ?? courants[0];
+}
+
+/** Le gros bouton du détail (et celui du tableau PC) ; rien pour une facture payée. */
+export type ActionFacture = "payer" | "accepter" | "completer";
+
+export function actionFacture(f: Pick<FactureV4, "etat" | "montant" | "date">): ActionFacture | null {
+  if (f.etat === "payee") return null;
+  if (f.etat === "devis") return "accepter";
+  // Le montant et la date sont nécessaires pour la payer (contrainte de la base).
+  return f.montant === null || f.date === null ? "completer" : "payer";
+}
+
+export function texteAction(action: ActionFacture, envoyee: boolean): string {
+  if (action === "accepter") return "Devis accepté";
+  if (action === "completer") return "Compléter";
+  return envoyee ? "Je l'ai encaissée" : "Je l'ai payée";
+}
+
+/**
+ * La phrase sous le gros bouton. `compte` : celui de la facture, ou celui
+ * qui sera pris pour la payer. `vientDAccepter` : le devis vient d'être accepté.
+ */
+export function aideFacture(
+  f: Pick<FactureV4, "etat" | "envoyee" | "montant" | "date">,
+  compte: string | null,
+  vientDAccepter = false,
+): string {
+  const action = actionFacture(f);
+  if (action === "accepter") return "Pour l'instant, ça ne touche pas ton compte.";
+  if (action === "completer") {
+    const manque = [f.montant === null && "le montant", f.date === null && "la date"].filter(Boolean).join(" et ");
+    return `Il manque ${manque} : complète-la d'abord.`;
+  }
+  const surCompte = compte ? ` ${f.envoyee ? "sur" : "de"} ton compte ${compte}` : "";
+  if (action === "payer") {
+    if (vientDAccepter) return f.envoyee ? "Devis accepté. Quand ton client a payé, appuie ici." : "Devis accepté. Quand tu l'as payé, appuie ici.";
+    return f.envoyee ? `Un appui, et c'est ajouté${surCompte}.` : `Un appui, et c'est retiré${surCompte}.`;
+  }
+  const { signe, chiffres } = montantV4(montantSigne(f) ?? 0);
+  return `C'est noté : ${signe}${chiffres}\u00a0€${compte ? ` sur ton compte ${compte}` : ""}.`;
 }
 
 export type FiltreFactures = "tout" | EtatFacture;
@@ -111,7 +177,9 @@ export interface DonneesFacturesV4 {
 export async function chargerFacturesV4(supabase: SupabaseClient, comptes: CompteV4[]): Promise<DonneesFacturesV4> {
   const { data, error } = await supabase
     .from("invoices")
-    .select("id, doc_type, direction, status, file_name, amount, issued_date, party_name, account_id, created_at, transactions!transactions_invoice_id_fkey(id)")
+    .select(
+      "id, doc_type, direction, status, file_name, amount, issued_date, party_name, account_id, category_id, categories(name), created_at, transactions!transactions_invoice_id_fkey(id)",
+    )
     .neq("status", "converted")
     .or(filtreComptesVisibles(comptes.map((c) => c.id)));
   if (error) console.error("[factures-v4] liste non chargée", error);
@@ -126,12 +194,15 @@ export async function chargerFacturesV4(supabase: SupabaseClient, comptes: Compt
     factures.push({
       id: doc.id,
       nom: doc.party_name?.trim() || doc.file_name.replace(/\.pdf$/i, ""),
+      tiers: doc.party_name,
       etat,
       envoyee: doc.direction === "sent",
       montant: doc.amount === null ? null : Number(doc.amount),
       date: doc.issued_date,
       compteId: doc.account_id,
       compte: comptes.find((c) => c.id === doc.account_id)?.name ?? null,
+      categorieId: doc.category_id,
+      categorie: relationName(doc.categories),
       creeLe: doc.created_at,
     });
   }

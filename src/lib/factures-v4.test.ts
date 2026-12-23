@@ -1,24 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
+  actionFacture,
+  aideFacture,
+  compteParDefautFacture,
   dateFacture,
+  dateLongue,
   etatFacture,
   etatTexte,
   filtresFactures,
   montantSigne,
   ordreFactures,
   resteAPayer,
+  texteAction,
   type FactureV4,
 } from "./factures-v4";
 
 const facture = (champs: Partial<FactureV4>): FactureV4 => ({
   id: "f",
   nom: "Électricité",
+  tiers: "Électricité",
   etat: "a_payer",
   envoyee: false,
   montant: 64.2,
   date: "2026-12-05",
   compteId: "perso",
   compte: "Perso",
+  categorieId: null,
+  categorie: null,
   creeLe: "2026-12-06T10:00:00Z",
   ...champs,
 });
@@ -63,6 +71,47 @@ describe("date", () => {
   it("sans l'année cette année, avec avant", () => {
     expect(dateFacture("2026-12-05", "2026-12-23")).toBe("05.12");
     expect(dateFacture("2025-03-28", "2026-12-23")).toBe("28.03.25");
+  });
+});
+
+describe("date longue", () => {
+  it("jour de la semaine, jour et mois ; l'année seulement si ce n'est pas celle en cours", () => {
+    expect(dateLongue("2026-12-05", "2026-12-23")).toBe("sam. 5 décembre");
+    expect(dateLongue("2025-03-28", "2026-12-23")).toBe("ven. 28 mars 2025");
+  });
+});
+
+describe("gros bouton", () => {
+  it("payer, encaisser, accepter un devis, compléter ; rien pour une payée", () => {
+    expect(actionFacture(facture({}))).toBe("payer");
+    expect(texteAction("payer", false)).toBe("Je l'ai payée");
+    expect(texteAction("payer", true)).toBe("Je l'ai encaissée");
+    expect(actionFacture(facture({ etat: "devis", montant: null }))).toBe("accepter");
+    expect(texteAction("accepter", false)).toBe("Devis accepté");
+    expect(actionFacture(facture({ montant: null }))).toBe("completer");
+    expect(actionFacture(facture({ date: null }))).toBe("completer");
+    expect(actionFacture(facture({ etat: "payee" }))).toBeNull();
+  });
+
+  it("la phrase dessous dit ce qui va se passer, ou ce qui s'est passé", () => {
+    expect(aideFacture(facture({}), "Perso")).toBe("Un appui, et c'est retiré de ton compte Perso.");
+    expect(aideFacture(facture({ envoyee: true }), "Pro")).toBe("Un appui, et c'est ajouté sur ton compte Pro.");
+    expect(aideFacture(facture({}), "Perso", true)).toBe("Devis accepté. Quand tu l'as payé, appuie ici.");
+    expect(aideFacture(facture({ etat: "devis" }), "Perso")).toBe("Pour l'instant, ça ne touche pas ton compte.");
+    expect(aideFacture(facture({ montant: null, date: null }), "Pro")).toBe("Il manque le montant et la date : complète-la d'abord.");
+    expect(aideFacture(facture({ etat: "payee" }), "Perso")).toBe("C'est noté : −64,20\u00a0€ sur ton compte Perso.");
+    expect(aideFacture(facture({ etat: "payee", envoyee: true, montant: 650 }), null)).toBe("C'est noté : +650,00\u00a0€.");
+  });
+
+  it("sans compte, Pro, sinon le premier compte courant", () => {
+    const comptes = [
+      { id: "l", name: "Livret", kind: "savings" },
+      { id: "p", name: "Perso", kind: "checking" },
+      { id: "r", name: "PRO", kind: "checking" },
+    ];
+    expect(compteParDefautFacture(comptes)?.id).toBe("r");
+    expect(compteParDefautFacture(comptes.slice(0, 2))?.id).toBe("p");
+    expect(compteParDefautFacture([comptes[0]])).toBeUndefined();
   });
 });
 

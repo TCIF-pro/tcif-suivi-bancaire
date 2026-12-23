@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Feuille } from "@/components/v4/Feuille";
 import {
   dateFacture,
-  etatTexte,
   filtresFactures,
   montantSigne,
   motsFacture,
@@ -30,6 +29,9 @@ import {
   TABLEAU,
   VIGNETTE,
 } from "./formes-v4";
+import { BoutonActionFacture, Pastille } from "./PiecesFactureV4";
+import { DetailFactureV4 } from "./DetailFactureV4";
+import { FormulaireFactureV4 } from "./FeuilleFactureV4";
 
 // Partie vivante de la page Factures V4 (FacturesV4.tsx) : le compte, la carte
 // « À payer », l'import, Reçues / Envoyées, les filtres et la liste. Tout est
@@ -39,25 +41,18 @@ import {
 //   côte, Reçues / Envoyées, filtres qui glissent, liste ;
 // - 1 024 px (« PC Factures ») : titre et compte, carte noire avec le total,
 //   grande zone d'import, sens et filtres sur une ligne, tableau.
-// Étape A : une ligne ouvre encore l'ancien détail et « Importer » l'ancienne
-// page d'import ; le détail V4 (étape B) et l'import V4 (étape C) suivent.
+// Détail (étape B) : feuille du bas sur téléphone, panneau qui glisse depuis
+// la droite sur PC ; « Modifier » s'ouvre par-dessus. Sur PC, le tableau a
+// aussi le bouton d'action de chaque ligne (« Je l'ai payée », « Devis
+// accepté »…). « Importer » ouvre encore l'ancienne page jusqu'à l'étape C.
 
 const rang = (n: number) => ({ "--rang": n }) as React.CSSProperties;
 
 const ETIQUETTE = "v4-etiquette text-[10px] tracking-[0.12em]";
 const TOUS = { id: "", nom: "Tous les comptes" };
 const IMPORT = "M10 14V3.5M5.5 8L10 3.5 14.5 8M3.5 16.5h13";
-
-/** « À payer » (à faire), « Payée » (fait), « Devis en attente » (en pointillés). */
-function Pastille({ f, className = "px-1.5 py-[3px] text-[9px]" }: { f: FactureV4; className?: string }) {
-  const style =
-    f.etat === "a_payer"
-      ? "bg-v4-depense-fond text-v4-depense-petit"
-      : f.etat === "payee"
-        ? "bg-v4-entree-fond text-v4-entree-petit"
-        : "border border-dashed border-v4-discret/60 text-v4-discret";
-  return <span className={`v4-etiquette shrink-0 whitespace-nowrap rounded-md tracking-[0.1em] ${className} ${style}`}>{etatTexte(f)}</span>;
-}
+const EVENEMENT_DETAIL = "v4:detail-facture";
+const EVENEMENT_MODIFIER = "v4:modifier-facture";
 
 /** « −64,20 € » rouge (reçue), « +650,00 € » vert (envoyée), gris pour un devis ; « — » tant qu'il manque. */
 function Montant({ f, className = "" }: { f: FactureV4; className?: string }) {
@@ -83,18 +78,32 @@ function Montant({ f, className = "" }: { f: FactureV4; className?: string }) {
 export function ListeFacturesV4({
   factures: toutes,
   comptes,
+  categories,
+  compteParDefaut,
   today,
   compteInitial,
 }: {
   factures: FactureV4[];
   comptes: { id: string; nom: string }[];
+  categories: { id: string; name: string }[];
+  /** Le compte pris pour payer une facture qui n'en a pas (Pro). */
+  compteParDefaut: { id: string; nom: string } | null;
   today: string;
   compteInitial?: string;
 }) {
-  const router = useRouter();
   const [compte, setCompte] = useState(comptes.some((c) => c.id === compteInitial) ? compteInitial! : "");
   const [envoyee, setEnvoyee] = useState(false);
   const [filtre, setFiltre] = useState<FiltreFactures>("tout");
+  const [choisi, setChoisi] = useState<FactureV4 | null>(null);
+  // La feuille Modifier : recréée à chaque ouverture.
+  const [edite, setEdite] = useState<FactureV4 | null>(null);
+  const [tour, setTour] = useState(0);
+  // Le devis qui vient d'être accepté (la facture qui le remplace) ; la facture supprimée depuis Modifier.
+  const [acceptee, setAcceptee] = useState<string | null>(null);
+  const [supprimee, setSupprimee] = useState<string | null>(null);
+  // Toujours la version à jour (après une action) ; après Supprimer, celle
+  // gardée, le temps que la feuille se ferme.
+  const detail = choisi && (toutes.find((x) => x.id === choisi.id) ?? choisi);
 
   const tousLesComptes = compte === "";
   const duSens = toutes.filter((f) => f.envoyee === envoyee && (tousLesComptes || f.compteId === compte));
@@ -102,6 +111,31 @@ export function ListeFacturesV4({
   const reste = resteAPayer(duSens);
   const total = montantV4(reste.total);
   const mots = motsFacture(envoyee);
+
+  // Les feuilles s'ouvrent une fois leur contenu en place.
+  useEffect(() => {
+    if (choisi) window.dispatchEvent(new Event(EVENEMENT_DETAIL));
+  }, [choisi]);
+  useEffect(() => {
+    if (tour) window.dispatchEvent(new Event(EVENEMENT_MODIFIER));
+  }, [tour]);
+
+  function ouvrirDetail(f: FactureV4) {
+    setAcceptee(null);
+    setSupprimee(null);
+    setChoisi(f);
+  }
+
+  function ouvrirModifier(f: FactureV4) {
+    setEdite(f);
+    setTour((t) => t + 1);
+  }
+
+  /** Devis accepté depuis le détail : le détail montre la facture à payer qui le remplace. */
+  function accepte(devis: FactureV4, id: string) {
+    setAcceptee(id);
+    if (choisi?.id === devis.id) setChoisi({ ...devis, id, etat: "a_payer" });
+  }
 
   function choisirCompte(id: string) {
     setCompte(id);
@@ -112,9 +146,9 @@ export function ListeFacturesV4({
     window.history.replaceState(window.history.state, "", adresse);
   }
 
-  /** Date, et compte quand tous les comptes sont affichés : « 05.12 · PERSO ». */
+  /** Date, et compte quand tous les comptes sont affichés : « 05.12 · PERSO », « 05.12 · SANS COMPTE ». */
   const meta = (f: FactureV4) =>
-    [f.date && dateFacture(f.date, today), tousLesComptes && f.compte].filter(Boolean).join(" · ");
+    [f.date && dateFacture(f.date, today), tousLesComptes && (f.compte ?? "Sans compte")].filter(Boolean).join(" · ");
 
   const vide =
     duSens.length === 0
@@ -236,7 +270,7 @@ export function ListeFacturesV4({
           <ul className="v4-monte flex flex-col gap-1.5 lg:hidden" style={rang(3)}>
             {visibles.map((f) => (
               <li key={f.id}>
-                <Link href={`/invoices/${f.id}`} className={`v4-appui ${LIGNE} ${f.etat === "devis" ? LIGNE_DEVIS : LIGNE_PLEINE}`}>
+                <button type="button" onClick={() => ouvrirDetail(f)} className={`v4-appui ${LIGNE} ${f.etat === "devis" ? LIGNE_DEVIS : LIGNE_PLEINE}`}>
                   <span className={VIGNETTE}>
                     <Trace d={DOCUMENT} taille={16} />
                     <span className="v4-etiquette text-[8px] tracking-[0.1em] text-v4-discret">PDF</span>
@@ -250,7 +284,7 @@ export function ListeFacturesV4({
                     </span>
                   </span>
                   <Montant f={f} className="text-[19px]" />
-                </Link>
+                </button>
               </li>
             ))}
           </ul>
@@ -264,21 +298,21 @@ export function ListeFacturesV4({
                     <span className="sr-only">Fichier</span>
                   </th>
                   <th scope="col">Nom</th>
-                  {/* Sous 1 280 px, date et compte passent sous le nom : le nom garde sa place. */}
+                  {/* Sous 1 280 px, date, compte et état passent sous le nom : le nom garde sa place. */}
                   <th scope="col" className="hidden w-[84px] xl:table-cell">
                     Date
                   </th>
                   <th scope="col" className="hidden w-[13%] xl:table-cell">
                     Compte
                   </th>
-                  <th scope="col" className="w-[150px]">
+                  <th scope="col" className="hidden w-[150px] xl:table-cell">
                     État
                   </th>
                   <th scope="col" className="w-[130px] text-right">
                     Montant
                   </th>
-                  <th scope="col" className="w-7">
-                    <span className="sr-only">Détail</span>
+                  <th scope="col" className="w-[164px]">
+                    <span className="sr-only">Action</span>
                   </th>
                 </tr>
               </thead>
@@ -286,11 +320,10 @@ export function ListeFacturesV4({
                 {visibles.map((f) => (
                   <tr
                     key={f.id}
-                    // Un clic n'importe où sur la ligne ; le nom est le lien (clavier, lecteur d'écran).
-                    onClick={(e) => {
-                      if (!(e.target as HTMLElement).closest("a")) router.push(`/invoices/${f.id}`);
-                    }}
-                    className="cursor-pointer hover:[&>td]:bg-v4-tuile/50 [&>td]:h-[62px] [&>td]:border-t [&>td]:border-dashed [&>td]:border-v4-trait [&>td]:px-1.5"
+                    onClick={() => ouvrirDetail(f)}
+                    className={`cursor-pointer [&>td]:h-[62px] [&>td]:border-t [&>td]:border-dashed [&>td]:border-v4-trait [&>td]:px-1.5 ${
+                      detail?.id === f.id ? "[&>td]:bg-v4-tuile" : "hover:[&>td]:bg-v4-tuile/50"
+                    }`}
                   >
                     <td>
                       <span className="squircle-sm flex h-10 w-9 items-center justify-center bg-v4-tuile">
@@ -299,25 +332,31 @@ export function ListeFacturesV4({
                     </td>
                     <td>
                       <span className="flex min-w-0 flex-col gap-0.5">
-                        <Link
-                          href={`/invoices/${f.id}`}
-                          className="max-w-full truncate text-[15px] font-semibold outline-offset-4 focus-visible:outline-2 focus-visible:outline-v4-accent"
+                        {/* Le nom est le bouton (clavier, lecteur d'écran) ; un clic n'importe où sur la ligne suffit. */}
+                        <button
+                          type="button"
+                          className="max-w-full truncate text-left text-[15px] font-semibold outline-offset-4 focus-visible:outline-2 focus-visible:outline-v4-accent"
                         >
                           {f.nom}
-                        </Link>
-                        {meta(f) && <span className={`${ETIQUETTE} truncate tracking-[0.08em] text-v4-discret xl:hidden`}>{meta(f)}</span>}
+                        </button>
+                        <span className="flex min-w-0 items-center gap-1.5 xl:hidden">
+                          <Pastille f={f} />
+                          {meta(f) && <span className={`${ETIQUETTE} truncate tracking-[0.08em] text-v4-discret`}>{meta(f)}</span>}
+                        </span>
                       </span>
                     </td>
                     <td className="v4-etiquette hidden text-[12px] tracking-[0.04em] xl:table-cell">{f.date ? dateFacture(f.date, today) : "—"}</td>
-                    <td className="hidden truncate text-sm text-v4-discret xl:table-cell">{f.compte ?? "—"}</td>
-                    <td>
+                    <td className="hidden truncate text-sm text-v4-discret xl:table-cell">{f.compte ?? "Sans compte"}</td>
+                    <td className="hidden xl:table-cell">
                       <Pastille f={f} className="px-2 py-1 text-[10px]" />
                     </td>
                     <td className="text-right">
                       <Montant f={f} className="text-[20px]" />
                     </td>
-                    <td className="text-v4-discret">
-                      <Trace d="M8 5l5 5-5 5" epaisseur={1.8} taille={16} />
+                    <td>
+                      <span className="flex flex-col items-end">
+                        <BoutonActionFacture f={f} onCompleter={() => ouvrirModifier(f)} />
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -326,6 +365,35 @@ export function ListeFacturesV4({
           </div>
         </>
       )}
+
+      {/* Le détail : feuille du bas sur téléphone, panneau à droite sur PC. */}
+      <Feuille titre={detail?.etat === "devis" ? "Devis" : "Facture"} evenement={EVENEMENT_DETAIL} onFerme={() => setChoisi(null)} droite>
+        {detail && (
+          <DetailFactureV4
+            key={detail.id}
+            f={detail}
+            today={today}
+            compteParDefaut={compteParDefaut?.nom ?? null}
+            vientDAccepter={acceptee === detail.id}
+            supprimee={supprimee === detail.id}
+            onModifier={() => ouvrirModifier(detail)}
+            onAccepte={(id) => accepte(detail, id)}
+          />
+        )}
+      </Feuille>
+
+      <Feuille titre={edite?.etat === "devis" ? "Modifier le devis" : "Modifier la facture"} evenement={EVENEMENT_MODIFIER}>
+        {edite && (
+          <FormulaireFactureV4
+            key={tour}
+            f={edite}
+            categories={categories}
+            comptes={comptes}
+            compteParDefaut={compteParDefaut?.id ?? comptes[0]?.id ?? ""}
+            onSupprimee={() => setSupprimee(edite.id)}
+          />
+        )}
+      </Feuille>
     </div>
   );
 }
