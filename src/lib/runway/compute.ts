@@ -1,4 +1,4 @@
-import { ajouterMoisJourFixe, daysBetween } from "@/lib/dates";
+import { addDaysToDateString, ajouterMoisJourFixe, daysBetween } from "@/lib/dates";
 import { jourDe, nextOccurrence, type SubscriptionFrequency } from "@/lib/subscriptions/compute";
 
 // Garde-fou en nombre d'itérations : évite toute boucle infinie si jamais une
@@ -80,11 +80,19 @@ function suivante(e: Evenement): string | null {
 // Avant, la simulation s'arrêtait à 24 mois et la carte affichait « Aucune
 // rupture en vue » au-delà, sans chiffre. Elle va désormais jusqu'au bout,
 // grâce au saut d'années expliqué plus bas.
+//
+// `depenseParJour` (rythme de dépense, chantier 8, étape E) : ce que la
+// personne dépense en moyenne par jour (runway/rythme.ts), retiré du solde
+// chaque jour à partir de demain, en plus des prélèvements et des opérations
+// à venir ; un jour de prélèvement, la dépense moyenne passe avant. 0 ou
+// absent : le calcul d'avant, à l'identique (empreinte de 3 000 situations
+// dans compute.test.ts).
 export function computeRunway(
   currentBalance: number,
   today: string,
   subscriptions: RunwaySubscriptionInput[],
   oneOffs: RunwayOneOffInput[] = [],
+  depenseParJour = 0,
 ): RunwayResult {
   if (currentBalance <= 0) {
     return { currentBalance, zeroDate: today, daysRemaining: 0, jamaisAZero: false };
@@ -122,11 +130,28 @@ export function computeRunway(
 
   let balance = enCentimes(currentBalance);
 
+  // Rythme de dépense, en centimes par jour, et le dernier jour dont il est
+  // déjà retiré : aujourd'hui, dont les dépenses sont déjà dans le solde.
+  const parJour = enCentimes(depenseParJour);
+  let jour = today;
+  // Plus aucun prélèvement ni opération à venir : la dépense moyenne seule
+  // finit de vider le compte.
+  const videParRythme = (): RunwayResult => {
+    const jours = daysBetween(today, jour) + Math.ceil(balance / parJour);
+    return {
+      currentBalance,
+      zeroDate: jours <= daysBetween(today, `${DERNIERE_ANNEE_CALCULABLE}-12-31`) ? addDaysToDateString(today, jours) : null,
+      daysRemaining: jours,
+      jamaisAZero: false,
+    };
+  };
+
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     // Plus rien ne fait baisser le solde : il ne sera jamais à zéro.
-    if (!restants.some((e) => e.delta < 0)) {
+    if (parJour === 0 && !restants.some((e) => e.delta < 0)) {
       return infini;
     }
+    if (restants.length === 0) return videParRythme();
     const queDesAbonnements = restants.every((e) => e.frequence !== null);
 
     // --- Les entrées couvrent les dépenses ------------------------------
@@ -135,8 +160,9 @@ export function computeRunway(
     // ce qu'ils coûtent : le solde ne baisse plus d'une année sur l'autre.
     // Une fois le dernier commencé, s'il tient 4 ans (un cycle complet du
     // calendrier, 29 février compris) sans toucher zéro, il n'y touchera
-    // jamais. Impossible sans abonnement « Entrée ».
-    if (coutAnnuel <= 0 && queDesAbonnements && horizon === null) {
+    // jamais. Impossible sans abonnement « Entrée ». Avec un rythme, il
+    // compte sur les 4 ans (1 461 jours).
+    if (4 * coutAnnuel + 1461 * parJour <= 0 && queDesAbonnements && horizon === null) {
       const leDernier = restants.reduce((a, b) => (a.date > b.date ? a : b));
       horizon = ajouterMoisJourFixe(leDernier.date, 48, leDernier.jour);
     }
@@ -160,13 +186,17 @@ export function computeRunway(
     // abonnement doit avoir commencé : sauter des années compterait sinon des
     // entrées qui ne sont pas encore arrivées.
     //
+    // Avec un rythme, une année coûte en plus 365 ou 366 jours de dépense
+    // moyenne : la marge et le nombre d'années se comptent sur 366, le plus
+    // qu'une année puisse coûter, puis on retire les jours réels.
+    //
     // ponytail: entrées presque égales aux dépenses (écart sous ~0,4 % des
     // dépenses) et solde sous une année de dépenses : le pas à pas peut buter
     // sur MAX_ITERATIONS et répondre « jamais à zéro » pour une rupture à plus
     // de 250 ans. Mesurer le vrai creux d'une année si un jour ça compte.
-    const sautPossible = coutAnnuel > 0 && queDesAbonnements;
+    const sautPossible = coutAnnuel + 365 * parJour > 0 && queDesAbonnements;
     if (sautPossible) {
-      const annees = Math.floor((balance - depensesAnnuelles) / coutAnnuel);
+      const annees = Math.floor((balance - (depensesAnnuelles + 366 * parJour)) / (coutAnnuel + 366 * parJour));
       const plusProche = restants.reduce((a, b) => (a.date < b.date ? a : b));
       const tousCommences =
         !avecEntrees ||
@@ -178,7 +208,7 @@ export function computeRunway(
             currentBalance,
             zeroDate: null,
             daysRemaining: Math.round(
-              daysBetween(today, plusProche.date) + (balance / coutAnnuel) * JOURS_PAR_AN,
+              daysBetween(today, plusProche.date) + (balance / (coutAnnuel + parJour * JOURS_PAR_AN)) * JOURS_PAR_AN,
             ),
             jamaisAZero: false,
           };
@@ -188,12 +218,24 @@ export function computeRunway(
           ...e,
           date: ajouterMoisJourFixe(e.date, annees * 12, e.jour),
         }));
+        if (parJour > 0) {
+          const apres = ajouterMoisJourFixe(jour, annees * 12, jourDe(jour));
+          balance -= daysBetween(jour, apres) * parJour;
+          jour = apres;
+        }
       }
     }
 
     // --- Pas à pas : le prochain événement ------------------------------
     restants.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     const prochain = restants[0];
+    // La dépense moyenne de chaque jour d'ici là, le sien compris.
+    if (parJour > 0 && prochain.date > jour) {
+      const jours = daysBetween(jour, prochain.date);
+      if (balance - jours * parJour <= 0) return videParRythme();
+      balance -= jours * parJour;
+      jour = prochain.date;
+    }
     if (horizon !== null && prochain.date >= horizon) {
       return infini;
     }

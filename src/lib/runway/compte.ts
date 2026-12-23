@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deltaPourCompte, netPourCompte, type AccountKind } from "@/lib/accounts/balance";
 import { computeRunway, type RunwayResult } from "./compute";
+import { calculerRythme, periodeRythme, type Rythme } from "./rythme";
 
 // Solde et trésorerie d'UN compte, lus en base.
 //
@@ -45,6 +46,33 @@ export async function soldeDuCompte(
   return Number(compte.starting_balance) + netPourCompte(lignes, compte.id);
 }
 
+/** La trésorerie, avec le rythme de dépense quand il est demandé. */
+export interface Tresorerie extends RunwayResult {
+  /** Absent : rythme pas demandé, ou pas lu (erreur) ; le calcul est alors celui d'avant. */
+  rythme?: Rythme;
+}
+
+// Rythme de dépense d'un compte (runway/rythme.ts) : ses dépenses de la
+// période, lues seulement quand le rythme est demandé.
+// ponytail: une seule lecture, donc au plus 1 000 dépenses en 90 jours
+// (limite Supabase) ; lire par paquets si un compte en approche.
+async function rythmeDuCompte(supabase: SupabaseClient, compte: CompteBrut, today: string): Promise<Rythme | undefined> {
+  const { apres, encore } = periodeRythme(compte.starting_balance_date, today);
+  if (encore > 0) return { etat: "recent", encore };
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("type, amount, source, account_id, occurred_on")
+    .eq("account_id", compte.id)
+    .eq("type", "expense")
+    .gt("occurred_on", apres)
+    .lte("occurred_on", today);
+  if (error) {
+    console.error("[rythme] dépenses non lues", error.code);
+    return undefined;
+  }
+  return calculerRythme(data ?? [], compte, today);
+}
+
 // Trésorerie prévisionnelle d'UN compte courant : son solde actuel, ses
 // abonnements actifs, et ses transactions déjà saisies mais datées dans le
 // futur. Un calcul indépendant par compte, jamais de fusion entre comptes.
@@ -54,17 +82,21 @@ export async function soldeDuCompte(
 //
 // `solde` : le solde actuel, s'il est déjà connu (le tableau de bord vient de
 // le calculer pour la carte), pour ne pas relire les mêmes lignes deux fois.
+//
+// `avecRythme` : retirer aussi chaque jour la dépense moyenne (compte V4,
+// interrupteur allumé). Faux : aucune lecture de plus, le calcul d'avant.
 export async function tresorerieDuCompte(
   supabase: SupabaseClient,
   compte: CompteBrut,
   today: string,
   solde?: number,
-): Promise<RunwayResult> {
+  avecRythme = false,
+): Promise<Tresorerie> {
   // Les transactions à venir ne comptent pas dans le solde, mais elles sont
   // connues : la prévision les simule à leur date, au même titre que les
   // prélèvements d'abonnement. Un salaire futur repousse donc la rupture, et
   // un retrait de livret à venir la repousse aussi puisqu'il arrive ici.
-  const [currentBalance, { data: futureTransactions }, { data: activeSubscriptions }] =
+  const [currentBalance, { data: futureTransactions }, { data: activeSubscriptions }, rythme] =
     await Promise.all([
       solde ?? soldeDuCompte(supabase, compte, today),
       supabase
@@ -77,9 +109,10 @@ export async function tresorerieDuCompte(
         .select("id, amount, frequency, next_billing_date, jour_prelevement, sens")
         .eq("is_active", true)
         .eq("account_id", compte.id),
+      avecRythme ? rythmeDuCompte(supabase, compte, today) : undefined,
     ]);
 
-  return computeRunway(
+  const resultat = computeRunway(
     currentBalance,
     today,
     (activeSubscriptions ?? []).map((s) => ({
@@ -98,5 +131,7 @@ export async function tresorerieDuCompte(
       amount: deltaPourCompte(t, compte.id),
       date: t.occurred_on,
     })),
+    rythme?.etat === "calcule" ? rythme.parJour : 0,
   );
+  return rythme ? { ...resultat, rythme } : resultat;
 }

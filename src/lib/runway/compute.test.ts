@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { daysBetween } from "@/lib/dates";
+import { addDaysToDateString, daysBetween } from "@/lib/dates";
 import { nextOccurrence, type SubscriptionFrequency } from "@/lib/subscriptions/compute";
 import {
   computeRunway,
@@ -279,3 +279,176 @@ describe("computeRunway — abonnements « Entrée » (migration 0035)", () => {
     expect(lointains).toBeLessThan(20);
   });
 });
+
+describe("computeRunway — rythme de dépense (chantier 8, étape E)", () => {
+  // Empreinte des résultats complets (date, jours, « jamais à zéro ») de
+  // 3 000 situations, entrées et opérations à venir comprises, calculée avec
+  // le code d'avant le rythme de dépense (commit 916a156). Sans rythme, le
+  // calcul doit redonner exactement la même : si elle change, un résultat
+  // d'aujourd'hui a changé.
+  it("sans rythme, exactement les mêmes résultats qu'avant (3 000 situations)", () => {
+    const hasard = hasardDepuis(2027);
+    const JOURS = ["2026-09-27", "2027-01-31", "2028-02-29", "2026-12-23"];
+    const resultats = [];
+    for (let cas = 0; cas < 3000; cas++) {
+      const today = JOURS[cas % JOURS.length];
+      const date = (de: number, a: number) => addDaysToDateString(today, de + Math.floor(hasard() * (a - de)));
+      const entrees = hasard() < 0.3;
+      const subs = Array.from({ length: Math.floor(hasard() * 6) }, (_, i) => {
+        const nextBillingDate = date(-3, 900);
+        const r = hasard();
+        return {
+          id: `s${i}`,
+          amount: Math.round((0.01 + hasard() * 400) * 100) / 100,
+          frequency: (hasard() < 0.3 ? "annual" : "monthly") as SubscriptionFrequency,
+          nextBillingDate,
+          jourPrelevement: r < 0.1 ? 29 : r < 0.2 ? 30 : r < 0.3 ? 31 : r < 0.6 ? null : Number(nextBillingDate.slice(8, 10)),
+          ...(entrees && hasard() < 0.4 ? { sens: "income" as const } : {}),
+        };
+      });
+      const ponctuels = Array.from({ length: Math.floor(hasard() * 4) }, (_, i) => ({
+        id: `p${i}`,
+        amount: Math.round((hasard() * 3000 - 1500) * 100) / 100,
+        date: date(1, 900),
+      }));
+      // De quelques centimes à un milliard : saut d'années et au-delà de 9999 compris.
+      const solde = Math.round(10 ** (hasard() * 11 - 2) * 100) / 100 - (hasard() < 0.05 ? 50 : 0);
+      resultats.push(computeRunway(solde, today, subs, ponctuels));
+      // Un rythme à 0 € : le même résultat qu'absent.
+      expect(computeRunway(solde, today, subs, ponctuels, 0)).toEqual(resultats.at(-1));
+    }
+    const empreinte = createHash("sha256").update(JSON.stringify(resultats)).digest("hex");
+    // Les trois cas sont bien là : rupture datée, jamais à zéro, après l'an 9999.
+    expect(resultats.filter((r) => r.jamaisAZero).length).toBe(656);
+    expect(resultats.filter((r) => r.zeroDate === null && !r.jamaisAZero).length).toBe(324);
+    expect(empreinte).toBe("bb40cb2b91c5e5defaa3a479110cb588c0866b818c8adc68ebdb09d282e64617");
+  });
+
+  // Les exemples montrés à Tom avant le code (23/12/2026).
+  it("exemple 1 : 900 €, 18 € par jour, aucun prélèvement → 50 jours", () => {
+    expect(computeRunway(900, "2026-12-23", [])).toMatchObject({ jamaisAZero: true });
+    expect(computeRunway(900, "2026-12-23", [], [], 18)).toEqual({ currentBalance: 900, zeroDate: "2027-02-11", daysRemaining: 50, jamaisAZero: false });
+  });
+
+  it("exemple 2 : 1 500 €, loyer 650 € le 5, 25 € par jour → 34 jours au lieu de 72", () => {
+    const loyer = [abonnement(650, "2027-01-05")];
+    expect(computeRunway(1500, "2026-12-23", loyer)).toMatchObject({ zeroDate: "2027-03-05", daysRemaining: 72 });
+    expect(computeRunway(1500, "2026-12-23", loyer, [], 25)).toMatchObject({ zeroDate: "2027-01-26", daysRemaining: 34 });
+  });
+
+  it("exemple 3 : 200 €, loyer 650 € le 5, 22 € par jour → 10 jours au lieu de 13", () => {
+    const loyer = [abonnement(650, "2027-01-05")];
+    expect(computeRunway(200, "2026-12-23", loyer)).toMatchObject({ zeroDate: "2027-01-05", daysRemaining: 13 });
+    expect(computeRunway(200, "2026-12-23", loyer, [], 22)).toMatchObject({ zeroDate: "2027-01-02", daysRemaining: 10 });
+  });
+
+  it("le jour d'un prélèvement, la dépense moyenne passe avant", () => {
+    // 90 € : 10 € par jour du 28/09 au 1/10 (4 jours, 40 €), puis 50 € le 1/10.
+    expect(computeRunway(90, AUJOURDHUI, [abonnement(50, "2026-10-01")], [], 10).zeroDate).toBe("2026-10-01");
+    expect(computeRunway(90.01, AUJOURDHUI, [abonnement(50, "2026-10-01")], [], 10).zeroDate).toBe("2026-10-02");
+  });
+
+  it("un salaire à venir repousse la fin, puis la dépense moyenne vide le compte", () => {
+    // 500 € + 600 € le 27/10, 10 € par jour : 110 jours.
+    const r = computeRunway(500, AUJOURDHUI, [], [{ id: "salaire", amount: 600, date: "2026-10-27" }], 10);
+    expect(r).toMatchObject({ zeroDate: addDaysToDateString(AUJOURDHUI, 110), daysRemaining: 110 });
+  });
+
+  it("des entrées qui couvrent aussi la dépense moyenne : jamais à zéro, et vite", () => {
+    const subs = [abonnement(1200, "2026-10-05"), { ...abonnement(2500, "2026-10-14"), sens: "income" as const }];
+    const debut = performance.now();
+    expect(computeRunway(3000, AUJOURDHUI, subs, [], 40).jamaisAZero).toBe(true);
+    // 45 € par jour, c'est trop : 2 500 − 1 200 − 45 × 365,25 < 0 sur un an.
+    expect(computeRunway(3000, AUJOURDHUI, subs, [], 45).jamaisAZero).toBe(false);
+    expect(performance.now() - debut).toBeLessThan(50);
+  });
+
+  it("très loin : un nombre de jours, sans date au-delà de l'an 9999, sans planter", () => {
+    const r = computeRunway(1_000_000_000, AUJOURDHUI, [], [], 0.01);
+    expect(r).toEqual({ currentBalance: 1_000_000_000, zeroDate: null, daysRemaining: 100_000_000_000, jamaisAZero: false });
+    const avec = computeRunway(1_000_000_000, AUJOURDHUI, [abonnement(1, "2026-10-01")], [], 0.01);
+    expect(avec.zeroDate).toBeNull();
+    // 1 milliard d'euros à 12 € + 3,65 € par an : environ 64 millions d'années.
+    expect(avec.daysRemaining! / 365.2425 / 1e6).toBeCloseTo(63.9, 0);
+  });
+
+  it("600 situations tirées au hasard : le même résultat qu'une simulation jour par jour", () => {
+    const hasard = hasardDepuis(23);
+    // Dépenses les jours pairs, entrées les jours impairs (voir plus haut).
+    const date = (depuis: number, pair: boolean) => {
+      const d = new Date(Date.UTC(2026, 8, 28 + Math.floor(hasard() * depuis)));
+      const jour = Math.min(28, d.getUTCDate());
+      d.setUTCDate(jour % 2 === (pair ? 0 : 1) ? jour : jour - 1 || 2);
+      return d.toISOString().slice(0, 10);
+    };
+    const LIMITE = "2150-01-01";
+    const vus = { date: 0, jamais: 0, loin: 0 };
+    for (let cas = 0; cas < 600; cas++) {
+      const avecEntrees = hasard() < 0.4;
+      const depenses = Array.from({ length: Math.floor(hasard() * 4) }, (_, i) => ({
+        ...abonnement(Math.round((5 + hasard() * 300) * 100) / 100, date(500, true), hasard() < 0.2 ? "annual" : "monthly"),
+        id: `d${i}`,
+      }));
+      const entrees = avecEntrees
+        ? Array.from({ length: 1 + Math.floor(hasard() * 2) }, (_, i) => ({
+            ...abonnement(Math.round((100 + hasard() * 1500) * 100) / 100, date(300, false), "monthly"),
+            id: `e${i}`,
+            sens: "income" as const,
+          }))
+        : [];
+      const ponctuels = Array.from({ length: Math.floor(hasard() * 3) }, (_, i) => ({
+        id: `p${i}`,
+        amount: Math.round((hasard() * 1500 - 700) * 100) / 100,
+        date: date(400, true),
+      }));
+      const subs = [...depenses, ...entrees];
+      // Soldes jusqu'à 200 000 € : le saut d'années sert aussi.
+      const solde = Math.round(10 ** (hasard() * 5.3) * 100) / 100;
+      const parJour = Math.round((0.01 + hasard() * 60) * 100) / 100;
+      const r = computeRunway(solde, AUJOURDHUI, subs, ponctuels, parJour);
+      const attendu = simulationJourParJour(solde, subs, ponctuels, parJour, LIMITE);
+      if (attendu === null && r.zeroDate !== null && r.zeroDate > LIMITE) vus.loin++;
+      else {
+        expect(r.zeroDate, `cas n°${cas}`).toBe(attendu);
+        if (r.jamaisAZero) vus.jamais++;
+        else vus.date++;
+      }
+      expect(r.jamaisAZero, `cas n°${cas}`).toBe(r.zeroDate === null && r.daysRemaining === null);
+    }
+    expect(vus.date).toBeGreaterThan(400);
+    expect(vus.jamais).toBeGreaterThan(20);
+  });
+});
+
+// Simulation de référence pour le rythme, volontairement naïve : un jour après
+// l'autre depuis demain, la dépense moyenne puis les événements du jour.
+function simulationJourParJour(
+  solde: number,
+  subs: RunwaySubscriptionInput[],
+  ponctuels: RunwayOneOffInput[],
+  parJour: number,
+  limite: string,
+): string | null {
+  let centimes = Math.round(solde * 100);
+  const moyenne = Math.round(parJour * 100);
+  const evts = [
+    ...subs.map((s) => ({ date: s.nextBillingDate, delta: (s.sens === "income" ? 1 : -1) * Math.round(s.amount * 100), f: s.frequency as SubscriptionFrequency | null, jour: Number(s.nextBillingDate.slice(8, 10)) })),
+    ...ponctuels.map((o) => ({ date: o.date, delta: Math.round(o.amount * 100), f: null as SubscriptionFrequency | null, jour: 0 })),
+  ];
+  // Aujourd'hui : ses événements, sans dépense moyenne (elle est déjà dans le solde).
+  for (const e of evts.filter((x) => x.date === AUJOURDHUI)) {
+    centimes += e.delta;
+    if (centimes <= 0) return AUJOURDHUI;
+    e.date = e.f === null ? "" : nextOccurrence(e.date, e.f, e.jour);
+  }
+  for (let jour = addDaysToDateString(AUJOURDHUI, 1); jour <= limite; jour = addDaysToDateString(jour, 1)) {
+    centimes -= moyenne;
+    if (centimes <= 0) return jour;
+    for (const e of evts.filter((x) => x.date === jour)) {
+      centimes += e.delta;
+      if (centimes <= 0) return jour;
+      e.date = e.f === null ? "" : nextOccurrence(e.date, e.f, e.jour);
+    }
+  }
+  return null;
+}
