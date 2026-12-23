@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 import { addDaysToDateString } from "@/lib/dates";
@@ -77,5 +78,61 @@ describe("tresorerieDuCompte et le rythme de dépense", () => {
     const r = await tresorerieDuCompte(base, recent, AUJ, 900, true);
     expect(lectures).toHaveLength(2);
     expect(r).toEqual({ ...computeRunway(900, AUJ, []), rythme: { etat: "recent", encore: 9 } });
+  });
+});
+
+// Générateur pseudo-aléatoire à graine fixe : les mêmes cas à chaque lancement.
+function hasardDepuis(graine: number) {
+  return () => ((graine = (graine * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+}
+
+describe("tresorerieDuCompte — empreinte d'avant l'étape F", () => {
+  // Empreinte des jours restants complets (solde, date, jours, « jamais à
+  // zéro ») de 2 000 comptes : abonnements dépense et entrée, opérations
+  // passées et à venir, virements dans les deux sens. Calculée avec le code
+  // d'avant l'étape F (« Tu as bien reçu ta paie ? », commit 1fe968e). Si
+  // elle change, des jours restants d'aujourd'hui ont changé.
+  it("exactement les mêmes jours restants qu'avant l'étape F (2 000 comptes)", async () => {
+    const hasard = hasardDepuis(2028);
+    const date = (depuis: number, portee: number) => addDaysToDateString(AUJ, depuis + Math.floor(hasard() * portee));
+    const operation = (i: number, quand: string) => {
+      const type = hasard() < 0.6 ? "expense" : hasard() < 0.6 ? "income" : "savings";
+      const versIci = type === "savings" && hasard() < 0.5;
+      return {
+        id: `t${i}`,
+        type,
+        amount: Math.round((0.01 + hasard() * 1500) * 100) / 100,
+        account_id: versIci ? "livret" : "perso",
+        transfer_account_id: type === "savings" ? (versIci ? "perso" : "livret") : null,
+        occurred_on: quand,
+      };
+    };
+    const resultats = [];
+    for (let cas = 0; cas < 2000; cas++) {
+      const abonnements = Array.from({ length: Math.floor(hasard() * 6) }, (_, i) => {
+        const next_billing_date = date(-5, 400);
+        return {
+          id: `s${i}`,
+          amount: Math.round((0.01 + hasard() * 1800) * 100) / 100,
+          frequency: hasard() < 0.3 ? "annual" : "monthly",
+          next_billing_date,
+          jour_prelevement: hasard() < 0.2 ? 31 : hasard() < 0.5 ? null : Number(next_billing_date.slice(8, 10)),
+          sens: hasard() < 0.35 ? "income" : "expense",
+        };
+      });
+      const passees = Array.from({ length: Math.floor(hasard() * 5) }, (_, i) => operation(i, date(-60, 61)));
+      const futures = Array.from({ length: Math.floor(hasard() * 4) }, (_, i) => operation(100 + i, date(1, 300)));
+      const compte = { ...PERSO, starting_balance: Math.round((hasard() * 6000 - 500) * 100) / 100, starting_balance_date: date(-90, 30) };
+      const { base } = fausseBase((l) =>
+        l.table === "subscriptions" ? abonnements : l.filtres.some((f) => f.startsWith("lte(occurred_on")) ? passees : futures,
+      );
+      // Un compte sur deux : solde déjà connu (accueil), sinon relu.
+      const solde = hasard() < 0.5 ? Math.round(hasard() * 5000 * 100) / 100 : undefined;
+      resultats.push(await tresorerieDuCompte(base, compte, AUJ, solde));
+    }
+    // Les cas couvrent bien de tout : jamais à zéro, déjà à zéro, une date.
+    expect([resultats.filter((r) => r.jamaisAZero).length, resultats.filter((r) => r.daysRemaining === 0).length]).toEqual([683, 190]);
+    const empreinte = createHash("sha256").update(JSON.stringify(resultats)).digest("hex");
+    expect(empreinte).toBe("9ea6973652dd52329139ffa1863822651450f66f934bbe85599900dbfe16d288");
   });
 });
