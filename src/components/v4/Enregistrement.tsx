@@ -32,7 +32,11 @@ export function useEnregistrement() {
 
 /** Feuille qui enregistre puis se ferme : « Enregistré ✓ » 0,6 s, puis elle se ferme. */
 export function useEnregistrerPuisFermer() {
-  const fermer = useFermerFeuille();
+  return useEnregistrerPuis(useFermerFeuille());
+}
+
+/** « Enregistré ✓ » 0,6 s, puis `apres` (fermer la feuille, revenir à la liste). */
+export function useEnregistrerPuis(apres: () => void) {
   const [etat, setEtat] = useState<Etat>("repos");
   const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(minuterie.current), []);
@@ -45,7 +49,7 @@ export function useEnregistrerPuisFermer() {
     setEtat("fait");
     minuterie.current = setTimeout(() => {
       setEtat("repos");
-      fermer();
+      apres();
     }, 600);
   }
   return { etat, lancer };

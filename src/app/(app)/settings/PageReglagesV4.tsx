@@ -13,6 +13,15 @@ import { useNotificationsAppareil } from "./components/NotificationsAppareil";
 import { changerAlerteV4, changerCouleurV4, changerPrenomV4, changerThemeV4, type AlerteV4 } from "./actions-v4";
 import { supprimerMonCompte, type EtatSuppression } from "./compte-actions";
 import { CARTE_SECTION, ENTETE_SECTION, ETIQUETTE, GRILLE, PAGE } from "./formes-v4";
+import {
+  EVENEMENT_CATEGORIES,
+  EVENEMENT_EXPORT,
+  EVENEMENT_LIBELLES,
+  FeuilleCategories,
+  FeuilleExport,
+  FeuilleLibelles,
+  type LibelleRapide,
+} from "./OrganisationV4";
 
 // Réglages de la V4 (chantier 8, maquettes 10 et « PC 5 »), affichés par
 // page.tsx aux seuls comptes V4. Chaque réglage s'enregistre dès qu'on le
@@ -34,6 +43,7 @@ const ICONES = {
   aide: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM7.8 7.8a2.3 2.3 0 0 1 4.4.9c0 1.5-2.2 2-2.2 3.3M10 14.2h.01",
   etoile: "M10 2.8l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5L2.8 8l5-.6z",
   cle: "M12.5 3.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM9.7 10.3L3.5 16.5M5.5 14.5l2 2",
+  export: "M10 3v10M6 9l4 4 4-4M4 17h12",
 };
 
 const EVENEMENT_COMPTE = "v4:mon-compte";
@@ -138,7 +148,11 @@ export interface ReglagesV4Props {
   cacheMontants: boolean;
   /** Absent : compte démo, sans alertes. `apresAchat` absent : Apple Pay pas installé. */
   alertes: { alerteTresorerie: boolean; rappelSaisie: boolean; apresAchat?: boolean; seuilJours: number; joursRappel: number } | null;
-  organisation: { comptes: string[]; categories: number; libelles: number };
+  organisation: {
+    comptes: { id: string; nom: string }[];
+    categories: { id: string; name: string }[];
+    libelles: LibelleRapide[];
+  };
   admin: boolean;
   supprimable: boolean;
   /** Le bloc abonnement TCIF actuel (rendu par le serveur), ou rien. */
@@ -148,8 +162,7 @@ export interface ReglagesV4Props {
 
 export function PageReglagesV4(props: ReglagesV4Props) {
   const { profil, applePay, organisation, admin, supprimable } = props;
-  // Lignes qui mènent encore à l'ancien réglage, en attendant leur étape du
-  // chantier 8 (catégories et libellés : C ; Apple Pay : D).
+  // Apple Pay mène encore à l'ancien réglage, en attendant l'étape D du chantier 8.
   const ANCIENS = "/settings?ancien=1";
 
   return (
@@ -223,9 +236,10 @@ export function PageReglagesV4(props: ReglagesV4Props) {
         <Apparence theme={props.theme} couleur={props.couleur} cacheMontants={props.cacheMontants} />
         {props.alertes && <Notifications {...props.alertes} />}
         <Section titre="Mon organisation">
-          <Ligne icone={ICONES.carte} nom="Mes comptes" detail={organisation.comptes.join(", ")} href="/settings/comptes" />
-          <Ligne icone={ICONES.etiquette} nom="Catégories" detail={String(organisation.categories)} href={ANCIENS} />
-          <Ligne icone={ICONES.liste} nom="Libellés rapides" detail={String(organisation.libelles)} href={ANCIENS} />
+          <Ligne icone={ICONES.carte} nom="Mes comptes" detail={organisation.comptes.map((c) => c.nom).join(", ")} href="/settings/comptes" />
+          <Ligne icone={ICONES.etiquette} nom="Catégories" detail={String(organisation.categories.length)} onClick={ouvrir(EVENEMENT_CATEGORIES)} />
+          <Ligne icone={ICONES.liste} nom="Libellés rapides" detail={String(organisation.libelles.length)} onClick={ouvrir(EVENEMENT_LIBELLES)} />
+          <Ligne icone={ICONES.export} nom="Exporter en CSV" onClick={ouvrir(EVENEMENT_EXPORT)} />
         </Section>
         <Section titre="Aide">
           <Ligne icone={ICONES.aide} nom="Aide et support" href="/support" />
@@ -249,6 +263,9 @@ export function PageReglagesV4(props: ReglagesV4Props) {
         <MonCompte profil={profil} abonnement={props.abonnement} deconnexion={props.deconnexion} />
       </Feuille>
       <Installation />
+      <FeuilleCategories categories={organisation.categories} />
+      <FeuilleLibelles libelles={organisation.libelles} categories={organisation.categories} />
+      <FeuilleExport comptes={organisation.comptes} />
       {supprimable && (
         <Feuille titre="Supprimer mon compte" evenement={EVENEMENT_SUPPRIMER}>
           <SupprimerLeCompte />

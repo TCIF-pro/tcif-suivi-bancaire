@@ -31,8 +31,8 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
     { data: actuel },
     { data: alertes },
     { data: comptes },
-    { count: categories },
-    { count: libelles },
+    { data: categories },
+    { data: libelles },
     { data: cle },
     { data: notifAchat },
     { data: ligneAbonnement },
@@ -40,9 +40,9 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
     supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle(),
     supabase.from("user_settings").select("accent_color, accent_teinte").maybeSingle(),
     supabase.from("user_settings").select("alerte_tresorerie, rappel_saisie").maybeSingle(),
-    supabase.from("accounts").select("name").eq("is_archived", false).order("created_at", { ascending: true }),
-    supabase.from("categories").select("id", { count: "exact", head: true }).eq("is_archived", false),
-    supabase.from("quick_labels").select("id", { count: "exact", head: true }),
+    supabase.from("accounts").select("id, name").eq("is_archived", false).order("created_at", { ascending: true }),
+    supabase.from("categories").select("id, name").eq("is_archived", false).order("created_at", { ascending: true }),
+    supabase.from("quick_labels").select("id, label, type, category_id").order("position", { ascending: true }),
     avecApplePay ? supabase.from("apple_pay_cles").select("user_id").maybeSingle() : Promise.resolve({ data: null }),
     avecApplePay ? supabase.from("user_settings").select("notif_apres_achat").maybeSingle() : Promise.resolve({ data: null }),
     avecAbonnement
@@ -80,7 +80,11 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
               joursRappel: JOURS_AVANT_RAPPEL,
             }
       }
-      organisation={{ comptes: (comptes ?? []).map((c) => c.name), categories: categories ?? 0, libelles: libelles ?? 0 }}
+      organisation={{
+        comptes: (comptes ?? []).map((c) => ({ id: c.id, nom: c.name })),
+        categories: categories ?? [],
+        libelles: (libelles ?? []).map((l) => ({ id: l.id, label: l.label, type: l.type, categoryId: l.category_id })),
+      }}
       admin={admin}
       // Pas pour l'admin (seul accès à /admin) ni pour la démo (partagée).
       supprimable={!admin && !demo}

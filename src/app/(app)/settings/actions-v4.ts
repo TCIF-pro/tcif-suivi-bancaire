@@ -7,6 +7,7 @@ import { estCouleurV4, type CouleurV4Id } from "@/lib/accent-v4";
 import { estThemeV4, nettoyerPrenom, type ThemeV4 } from "@/lib/reglages-v4";
 import { creerCompteEpargne } from "@/lib/accounts/create";
 import { lireMontant } from "@/lib/montant";
+import { reaffecterPuisSupprimer, usagesCategorie } from "@/lib/categories";
 
 // Réglages de la V4 (chantier 8). Chaque réglage s'enregistre dès qu'on le
 // touche et répond `{ erreur }` en cas d'échec, pour que la page l'affiche.
@@ -117,4 +118,115 @@ export async function creerLivretV4(formData: FormData): Promise<Reponse> {
   }
   revalidatePath("/", "layout");
   return {};
+}
+
+// ---------------------------------------------------------------------------
+// Catégories et libellés rapides : mêmes règles que l'ancienne page (noms de
+// catégories uniques sans tenir compte de la casse, réaffectation avant
+// suppression ; un libellé rapide remplit libellé, type et catégorie). La
+// feuille d'ajout, lue par la mise en page, les relit.
+
+async function connecte() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return { supabase, user };
+}
+
+function relu(error: { code?: string } | null, quoi: string): Reponse {
+  if (error) {
+    console.error(`[réglages V4] ${quoi}`, error);
+    // 23505 : index unique (categories_user_name_uniq).
+    return { erreur: error.code === "23505" ? "Une catégorie porte déjà ce nom." : ECHEC };
+  }
+  revalidatePath("/", "layout");
+  return {};
+}
+
+const nomSaisi = (formData: FormData) => String(formData.get("nom") ?? "").trim();
+
+export async function creerCategorieV4(formData: FormData): Promise<Reponse> {
+  const nom = nomSaisi(formData);
+  if (!nom) return { erreur: "Tape un nom." };
+  const { supabase, user } = await connecte();
+  if (!user) return { erreur: ECHEC };
+  const { error } = await supabase.from("categories").insert({ user_id: user.id, name: nom });
+  return relu(error, "catégorie non créée");
+}
+
+export async function renommerCategorieV4(id: string, formData: FormData): Promise<Reponse> {
+  const nom = nomSaisi(formData);
+  if (!nom) return { erreur: "Tape un nom." };
+  const { supabase, user } = await connecte();
+  if (!user || typeof id !== "string") return { erreur: ECHEC };
+  const { error } = await supabase
+    .from("categories")
+    .update({ name: nom, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  return relu(error, "catégorie non renommée");
+}
+
+/** Combien d'éléments la suppression va réaffecter. */
+export async function usagesCategorieV4(id: string): Promise<{ usages?: number; erreur?: string }> {
+  const { supabase, user } = await connecte();
+  if (!user || typeof id !== "string") return { erreur: ECHEC };
+  return { usages: await usagesCategorie(supabase, id) };
+}
+
+/** `vers` : la catégorie qui reprend ses éléments, ou null (« Aucune catégorie »). */
+export async function supprimerCategorieV4(id: string, vers: string | null): Promise<Reponse> {
+  const { supabase, user } = await connecte();
+  if (!user || typeof id !== "string" || (vers !== null && typeof vers !== "string") || vers === id) return { erreur: ECHEC };
+  const echec = await reaffecterPuisSupprimer(supabase, user.id, id, vers || null);
+  if (echec) return { erreur: "Pas supprimée. Retente dans un instant." };
+  revalidatePath("/", "layout");
+  return {};
+}
+
+function lireLibelle(formData: FormData) {
+  return {
+    label: String(formData.get("libelle") ?? "").trim(),
+    type: formData.get("type") === "income" ? "income" : "expense",
+    category_id: formData.get("categorie") ? String(formData.get("categorie")) : null,
+  };
+}
+
+export async function creerLibelleV4(formData: FormData): Promise<Reponse> {
+  const libelle = lireLibelle(formData);
+  if (!libelle.label) return { erreur: "Tape un libellé." };
+  const { supabase, user } = await connecte();
+  if (!user) return { erreur: ECHEC };
+  // Le nouveau libellé se place en fin de liste.
+  const { data: dernier } = await supabase
+    .from("quick_labels")
+    .select("position")
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const { error } = await supabase
+    .from("quick_labels")
+    .insert({ user_id: user.id, ...libelle, position: (dernier?.position ?? 0) + 1 });
+  return relu(error, "libellé non créé");
+}
+
+export async function modifierLibelleV4(id: string, formData: FormData): Promise<Reponse> {
+  const libelle = lireLibelle(formData);
+  if (!libelle.label) return { erreur: "Tape un libellé." };
+  const { supabase, user } = await connecte();
+  if (!user || typeof id !== "string") return { erreur: ECHEC };
+  const { error } = await supabase
+    .from("quick_labels")
+    .update({ ...libelle, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", user.id);
+  return relu(error, "libellé non modifié");
+}
+
+export async function supprimerLibelleV4(id: string): Promise<Reponse> {
+  const { supabase, user } = await connecte();
+  if (!user || typeof id !== "string") return { erreur: ECHEC };
+  const { error } = await supabase.from("quick_labels").delete().eq("id", id).eq("user_id", user.id);
+  return relu(error, "libellé non supprimé");
 }
