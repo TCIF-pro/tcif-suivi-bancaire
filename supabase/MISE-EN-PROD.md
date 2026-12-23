@@ -593,8 +593,9 @@ le Mac et sur l'iPhone.
 
 ### Étape F : « Tu as bien reçu ta paie ? »
 
-- [ ] `0037_entrees_a_confirmer.sql` sur TEST (« Me demander » pour les
-      entrées, « Pas encore », notification « Argent à confirmer »).
+- [x] `0037_entrees_a_confirmer.sql` sur TEST (« Me demander » pour les
+      entrées, « Pas encore », notification « Argent à confirmer »)
+      (23/12/2026).
 - [ ] `0037_entrees_a_confirmer.sql` sur la PROD, SQL Editor → Run, **après**
       0035 et **avant** de pousser le code de la V4, avec 0033 à 0036 (la
       tâche du matin et les jours restants lisent `confirmer`). Vérifier
