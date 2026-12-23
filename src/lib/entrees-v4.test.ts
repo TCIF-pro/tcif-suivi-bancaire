@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   A_L_ARRIVEE,
+  AIDE_CHOIX,
+  AIDE_MONTANT,
+  ARGENT_RECU,
   bandeEntrees,
+  ligneChoix,
+  MONTANT_MODIFIABLE,
+  QUEL_ARGENT,
   boutonAutreMontant,
   dansLaBande,
   echeanceApres,
@@ -77,8 +83,8 @@ describe("quand la question est posée", () => {
 describe("retouches de l'étape F : « À l'arrivée » et « Ajouter ma paie »", () => {
   it("les deux cartes « À l'arrivée »", () => {
     expect(A_L_ARRIVEE.conseille).toBe("Conseillé pour une paie");
-    expect(A_L_ARRIVEE.aideDemander).toBe("Le jour prévu, TCIF te demande si l'argent est arrivé. Rien n'est compté avant ta réponse.");
-    expect(A_L_ARRIVEE.aideToutSeul).toBe("Ajouté le jour prévu et compté d'avance. Pour un paiement sûr, comme un client prélevé par GoCardless.");
+    expect(A_L_ARRIVEE.aideDemander).toBe("TCIF te demande si c'est arrivé. Rien n'est compté avant.");
+    expect(A_L_ARRIVEE.aideToutSeul).toBe("Compté d'avance. Pour un paiement sûr, comme GoCardless.");
   });
 
   it("la bande et sa feuille, avec de vrais chiffres", () => {
@@ -87,7 +93,17 @@ describe("retouches de l'étape F : « À l'arrivée » et « Ajouter ma paie »
     expect(n(bandeEntrees([paie]).detail)).toBe("1 550,00 € prévus le 27 déc.");
     expect(n(bandeEntrees([martin]).titre)).toBe("Studio Martin a payé");
     expect(n(bandeEntrees([martin]).detail)).toBe("480,00 € prévus le 5 janv.");
-    expect(bandeEntrees([paie, martin])).toEqual({ titre: "Argent reçu", detail: "Paie, Studio Martin" });
+    const deux = bandeEntrees([paie, martin]);
+    expect(deux.titre).toBe("Tu as reçu de l'argent ?");
+    expect(n(deux.detail + deux.suite)).toBe("Paie, Studio Martin : touche pour choisir");
+    expect(bandeEntrees([paie]).suite).toBe("");
+    expect(ARGENT_RECU).toBe("Argent reçu");
+    expect(QUEL_ARGENT).toBe("Quel argent est arrivé ?");
+    expect(AIDE_CHOIX).toBe("Touche l'argent arrivé. Tu pourras changer le montant.");
+    expect(ligneChoix(paie)).toBe("Le 27 déc. · sur Perso");
+    expect(ligneChoix(martin)).toBe("Le 5 janv. · sur Pro");
+    expect(MONTANT_MODIFIABLE).toBe("Montant reçu (tu peux le changer)");
+    expect(AIDE_MONTANT).toBe("Heures sup, prime ? Change le montant.");
     expect(titreRecu(paie)).toBe("Paie reçue ?");
     expect(titreRecu(martin)).toBe("Studio Martin a payé ?");
     const AUJ = "2026-12-23";

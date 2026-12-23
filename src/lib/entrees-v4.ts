@@ -79,8 +79,8 @@ export const A_L_ARRIVEE = {
   demander: "Me demander",
   conseille: "Conseillé pour une paie",
   toutSeul: "Ajouter tout seul",
-  aideDemander: "Le jour prévu, TCIF te demande si l'argent est arrivé. Rien n'est compté avant ta réponse.",
-  aideToutSeul: "Ajouté le jour prévu et compté d'avance. Pour un paiement sûr, comme un client prélevé par GoCardless.",
+  aideDemander: "TCIF te demande si c'est arrivé. Rien n'est compté avant.",
+  aideToutSeul: "Compté d'avance. Pour un paiement sûr, comme GoCardless.",
 } as const;
 
 /** Détail d'un abonnement en attente. */
@@ -137,14 +137,27 @@ export function echeanceApres(date: string, frequency: SubscriptionFrequency, jo
 /** Une entrée de la bande, avec sa date prévue suivante. */
 export type EntreeEnAvance = EntreeAttendue & { suivante: string };
 
-/** Le bouton : « Ajouter ma paie », « Studio Martin a payé », ou « Argent reçu » s'il y en a plusieurs. */
-export function bandeEntrees(entrees: Pick<EntreeAttendue, "nom" | "montant" | "date">[]): { titre: string; detail: string } {
+/**
+ * Le bouton : « Ajouter ma paie », « Studio Martin a payé », ou, s'il y en a
+ * plusieurs, « Tu as reçu de l'argent ? » avec les noms (coupés si trop longs)
+ * suivis de « : touche pour choisir » (toujours visible).
+ */
+export function bandeEntrees(entrees: Pick<EntreeAttendue, "nom" | "montant" | "date">[]): { titre: string; detail: string; suite: string } {
   const [e] = entrees;
-  if (entrees.length > 1) return { titre: "Argent reçu", detail: entrees.map((x) => x.nom).join(", ") };
-  return { titre: estPaie(e.nom) ? "Ajouter ma paie" : `${e.nom} a payé`, detail: `${euros(e.montant)} prévus le ${formatDateShort(e.date)}` };
+  if (entrees.length > 1) return { titre: "Tu as reçu de l'argent ?", detail: entrees.map((x) => x.nom).join(", "), suite: "\u00a0: touche pour choisir" };
+  return { titre: estPaie(e.nom) ? "Ajouter ma paie" : `${e.nom} a payé`, detail: `${euros(e.montant)} prévus le ${formatDateShort(e.date)}`, suite: "" };
 }
 
+/** La feuille quand il y en a plusieurs. */
+export const ARGENT_RECU = "Argent reçu";
 export const QUEL_ARGENT = "Quel argent est arrivé ?";
+export const AIDE_CHOIX = "Touche l'argent arrivé. Tu pourras changer le montant.";
+/** Une ligne du choix, sous le nom : « Le 27 déc. · sur Perso ». */
+export const ligneChoix = (e: Pick<EntreeAttendue, "date" | "compte">) => `Le ${formatDateShort(e.date)}${e.compte ? ` · sur ${e.compte}` : ""}`;
+
+/** Le champ du montant de la feuille « Paie reçue ? ». */
+export const MONTANT_MODIFIABLE = "Montant reçu (tu peux le changer)";
+export const AIDE_MONTANT = "Heures sup, prime ? Change le montant.";
 export const RETOUR = "← Retour";
 export const DEJA_ENREGISTRE = "Déjà enregistré aujourd'hui.";
 

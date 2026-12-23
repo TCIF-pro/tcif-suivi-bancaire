@@ -176,6 +176,66 @@ export function FormulaireAbonnementV4({
     e.currentTarget.requestSubmit();
   }
 
+  // Le compte, et pour une entrée la catégorie en liste à côté (sans
+  // « + Nouvelle » : une catégorie se crée dans Réglages → Catégories). Une
+  // entrée la place sous le nom, pour tout voir sans défiler ; les autres
+  // l'ont en bas, sous les vignettes des catégories.
+  const categoriesPossibles = categorie && !categories.some((c) => c.id === categorie.id) ? [...categories, categorie] : categories;
+  const grilleCompte = (
+    <div className="grid grid-cols-2 gap-2 ecran-bas:[&>*]:h-10">
+      <Choix etiquette={epargne ? "De" : "Compte"} valeur={`${compte?.nom ?? "Aucun"} ⌄`} large={!epargne && !entree}>
+        <select value={compte?.id ?? ""} onChange={(e) => changer(setCompteId)(e.target.value)}>
+          {comptesPossibles.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nom}
+            </option>
+          ))}
+        </select>
+      </Choix>
+      {entree && (
+        <Choix etiquette="Catégorie" valeur={`${categorie?.name ?? "Aucune"} ⌄`}>
+          <select
+            value={categorie?.id ?? ""}
+            onChange={(e) => changer(setCategorie)(categoriesPossibles.find((c) => c.id === e.target.value) ?? null)}
+          >
+            <option value="">Aucune</option>
+            {categoriesPossibles.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Choix>
+      )}
+      {epargne && a && (
+        <div className="squircle-sm flex h-12 min-w-0 items-center justify-between gap-2 bg-v4-carte/60 px-3.5">
+          <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">Vers</span>
+          <span className="truncate text-sm font-semibold">{a.vers ?? "Livret"}</span>
+        </div>
+      )}
+      {epargne && livret && (
+        <Choix etiquette="Vers" valeur={`${livret.nom} ⌄`}>
+          <select value={livret.id} onChange={(e) => changer(setVersId)(e.target.value)}>
+            {livrets.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nom}
+              </option>
+            ))}
+          </select>
+        </Choix>
+      )}
+      {epargne && !a && !livret && (
+        <p className="col-span-2 px-1 text-sm leading-snug text-v4-discret">
+          Crée d&apos;abord un livret dans{" "}
+          <Link href="/settings/comptes" className="font-semibold text-v4-encre underline underline-offset-2">
+            Mes comptes
+          </Link>
+          .
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <form
       onSubmit={envoyer}
@@ -255,8 +315,9 @@ export function FormulaireAbonnementV4({
         )}
 
         {/* Une entrée : me demander le jour prévu, ou l'ajouter toute seule.
-            Deux grandes cartes, chacune avec son explication (retouche 1 de
-            l'étape F) ; juste sous le sens, pour qu'on la voie sans défiler. */}
+            Deux cartes, chacune avec son explication (retouches de l'étape F) ;
+            juste sous le sens. Compactes : toute la feuille d'une entrée tient
+            sans défiler à 1 280 × 720 et sur iPhone avec la barre Safari. */}
         {entree && (
           <div className="flex flex-col gap-1.5">
             <span className={`${ETIQUETTE} px-1`}>{A_L_ARRIVEE.etiquette}</span>
@@ -268,7 +329,7 @@ export function FormulaireAbonnementV4({
                   aria-pressed={confirmer === choix}
                   onMouseDown={GARDE_LE_FOCUS}
                   onClick={() => changer(setConfirmer)(choix)}
-                  className={`v4-appui squircle-sm flex flex-col items-start gap-1.5 p-3 text-left ${
+                  className={`v4-appui squircle-sm flex flex-col items-start gap-1 p-2.5 text-left ${
                     confirmer === choix ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
                   }`}
                 >
@@ -277,11 +338,11 @@ export function FormulaireAbonnementV4({
                     {confirmer === choix && <span aria-hidden="true">✓</span>}
                   </span>
                   {choix && (
-                    <span className="squircle-sm bg-v4-entree px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-[#141414]">
+                    <span className="squircle-sm bg-v4-entree px-1.5 py-px text-[10.5px] leading-tight font-semibold text-[#141414]">
                       {A_L_ARRIVEE.conseille}
                     </span>
                   )}
-                  <span className={`text-[13px] leading-snug ${confirmer === choix ? "text-v4-discret-inverse" : "text-v4-discret"}`}>
+                  <span className={`text-[12.5px] leading-[1.3] ${confirmer === choix ? "text-v4-discret-inverse" : "text-v4-discret"}`}>
                     {choix ? A_L_ARRIVEE.aideDemander : A_L_ARRIVEE.aideToutSeul}
                   </span>
                 </button>
@@ -303,6 +364,8 @@ export function FormulaireAbonnementV4({
             className={SAISIE_TEXTE}
           />
         </label>
+
+        {entree && grilleCompte}
 
         <div role="group" aria-label="Rythme" className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
           {(["monthly", "annual"] as const).map((choix) => (
@@ -375,51 +438,15 @@ export function FormulaireAbonnementV4({
           </div>
         </div>
 
-        {/* Catégorie : pas pour un virement d'épargne. */}
-        {!epargne && (
+        {/* Catégorie : pas pour un virement d'épargne ; en liste pour une entrée (avec le compte). */}
+        {!epargne && !entree && (
           <div className="flex flex-col gap-1.5">
             <span className={`${ETIQUETTE} px-1 pt-1`}>Catégorie</span>
             <ChoixCategorie categories={categories} choisie={categorie} onChoisir={changer(setCategorie)} />
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 ecran-bas:[&>*]:h-10">
-          <Choix etiquette={epargne ? "De" : "Compte"} valeur={`${compte?.nom ?? "Aucun"} ⌄`} large={!epargne}>
-            <select value={compte?.id ?? ""} onChange={(e) => changer(setCompteId)(e.target.value)}>
-              {comptesPossibles.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nom}
-                </option>
-              ))}
-            </select>
-          </Choix>
-          {epargne && a && (
-            <div className="squircle-sm flex h-12 min-w-0 items-center justify-between gap-2 bg-v4-carte/60 px-3.5">
-              <span className="v4-etiquette shrink-0 text-[10px] tracking-[0.12em] text-v4-discret">Vers</span>
-              <span className="truncate text-sm font-semibold">{a.vers ?? "Livret"}</span>
-            </div>
-          )}
-          {epargne && livret && (
-            <Choix etiquette="Vers" valeur={`${livret.nom} ⌄`}>
-              <select value={livret.id} onChange={(e) => changer(setVersId)(e.target.value)}>
-                {livrets.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nom}
-                  </option>
-                ))}
-              </select>
-            </Choix>
-          )}
-          {epargne && !a && !livret && (
-            <p className="col-span-2 px-1 text-sm leading-snug text-v4-discret">
-              Crée d&apos;abord un livret dans{" "}
-              <Link href="/settings/comptes" className="font-semibold text-v4-encre underline underline-offset-2">
-                Mes comptes
-              </Link>
-              .
-            </p>
-          )}
-        </div>
+        {!entree && grilleCompte}
       </div>
 
       {erreur && (
