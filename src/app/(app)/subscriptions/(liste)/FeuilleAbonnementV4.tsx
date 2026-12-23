@@ -9,6 +9,7 @@ import { dateCourte } from "@/lib/accueil-v4";
 import { montantSaisi } from "@/lib/ajout-v4";
 import { daysBetween } from "@/lib/dates";
 import { montantV4 } from "@/lib/montant-v4";
+import { A_L_ARRIVEE } from "@/lib/entrees-v4";
 import type { SubscriptionFrequency } from "@/lib/subscriptions/compute";
 import { CHAMP, Choix, ChoixCategorie, GARDE_LE_FOCUS, SAISIE_TEXTE } from "../../components/ChampsV4";
 import { creerAbonnementV4, modifierAbonnementV4 } from "../actions";
@@ -27,7 +28,8 @@ import { creerAbonnementV4, modifierAbonnementV4 } from "../actions";
 // - Dépense ou Entrée (migration 0035, pas pour l'épargne) : une entrée est
 //   verte, sans catégorie proposée d'avance, et son jour est celui où
 //   l'argent arrive sur le compte, pas celui où le client est prélevé
-//   (décision de Tom).
+//   (décision de Tom). « À l'arrivée » (étape F) : « Me demander » (choisi
+//   d'office pour une nouvelle entrée) ou « Ajouter tout seul ».
 // - Écran bas (820 px de haut ou moins, téléphone comme PC) : la feuille se
 //   resserre (montant, champs, bouton), sauf les jours du téléphone, pour
 //   que le bouton reste visible sur un petit iPhone.
@@ -81,6 +83,7 @@ export function FormulaireAbonnementV4({
   const [nom, setNom] = useState(a?.nom ?? nomDeDepart);
   const [rythme, setRythme] = useState<SubscriptionFrequency>(a?.rythme ?? "monthly");
   const [sens, setSens] = useState<Sens>(a ? (a.entree ? "income" : "expense") : sensDeDepart);
+  const [confirmer, setConfirmer] = useState(a ? a.confirmer || !a.entree : true);
   // Nouveau : aujourd'hui par défaut (le « Prochain » le dit).
   const [jour, setJour] = useState(a?.jour ?? Number(today.slice(8)));
   const [mois, setMois] = useState(moisDe(a?.prochain ?? today));
@@ -190,6 +193,7 @@ export function FormulaireAbonnementV4({
       <input type="hidden" name="category_id" value={epargne ? "" : (categorie?.id ?? "")} />
       <input type="hidden" name="account_id" value={compte?.id ?? ""} />
       <input type="hidden" name="sens" value={entree ? "income" : "expense"} />
+      <input type="hidden" name="confirmer" value={entree && confirmer ? "1" : ""} />
       {epargne && !a && <input type="hidden" name="vers" value={livret?.id ?? ""} />}
 
       {/* Le gros montant : rouge, vert pour une entrée, noir pour un virement d'épargne, gris à 0. */}
@@ -334,6 +338,32 @@ export function FormulaireAbonnementV4({
             ))}
           </div>
         </div>
+
+        {/* Une entrée : me demander le jour prévu, ou l'ajouter toute seule. */}
+        {entree && (
+          <div className="flex flex-col gap-1.5">
+            <span className={`${ETIQUETTE} px-1 pt-1`}>{A_L_ARRIVEE.etiquette}</span>
+            <div role="group" aria-label={A_L_ARRIVEE.etiquette} className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
+              {([true, false] as const).map((choix) => (
+                <button
+                  key={String(choix)}
+                  type="button"
+                  aria-pressed={confirmer === choix}
+                  onMouseDown={GARDE_LE_FOCUS}
+                  onClick={() => changer(setConfirmer)(choix)}
+                  className={`v4-appui squircle-sm h-[38px] text-sm font-semibold ecran-bas:h-9 ${
+                    confirmer === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
+                  }`}
+                >
+                  {choix ? A_L_ARRIVEE.demander : A_L_ARRIVEE.toutSeul}
+                </button>
+              ))}
+            </div>
+            <p aria-live="polite" className="px-1 text-[13px] leading-snug text-v4-discret">
+              {confirmer ? A_L_ARRIVEE.aideDemander : A_L_ARRIVEE.aideToutSeul}
+            </p>
+          </div>
+        )}
 
         {/* Catégorie : pas pour un virement d'épargne. */}
         {!epargne && (

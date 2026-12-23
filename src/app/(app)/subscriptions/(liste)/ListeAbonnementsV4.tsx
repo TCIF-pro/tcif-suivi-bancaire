@@ -19,6 +19,7 @@ import { PastilleCompte } from "@/components/v4/PastilleCompte";
 import { CARTE, CARTES, ENTETE, FILTRES, iconeAbonnement, LIGNE, PAGE, TABLEAU } from "./formes-v4";
 import { FormulaireAbonnementV4 } from "./FeuilleAbonnementV4";
 import { DetailAbonnementV4 } from "./DetailAbonnementV4";
+import { PASTILLE_ATTENTE } from "@/lib/entrees-v4";
 
 // Partie vivante de la page Abonnements V4 (AbonnementsV4.tsx) : le compte,
 // les cartes, les filtres et la liste. Tout est déjà chargé (quelques
@@ -341,9 +342,13 @@ export function ListeAbonnementsV4({
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
                       <Prix a={a} className="text-[19px]" />
-                      <span className={`${ETIQUETTE} tracking-[0.06em] ${quand.proche && !a.entree ? "text-v4-depense-petit" : "text-v4-discret"}`}>
-                        {quand.texte}
-                      </span>
+                      {a.confirmer && a.prochain <= today ? (
+                        <PastilleAttente />
+                      ) : (
+                        <span className={`${ETIQUETTE} tracking-[0.06em] ${quand.proche && !a.entree ? "text-v4-depense-petit" : "text-v4-discret"}`}>
+                          {quand.texte}
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>
@@ -405,7 +410,7 @@ export function ListeAbonnementsV4({
                       </td>
                       <td className="truncate text-sm text-v4-discret">{rythmeTexte(a)}</td>
                       <td className={`${ETIQUETTE} text-[11px] tracking-[0.08em] ${quand.proche && !a.entree ? "text-v4-depense-petit" : "text-v4-discret"}`}>
-                        {quand.texte}
+                        {a.confirmer && a.prochain <= today ? <PastilleAttente /> : quand.texte}
                       </td>
                       <td className="text-right">
                         <Prix a={a} className="text-[20px]" />
@@ -447,4 +452,13 @@ function retirerDeLAdresse(nom: string) {
   if (!adresse.searchParams.has(nom)) return;
   adresse.searchParams.delete(nom);
   window.history.replaceState(window.history.state, "", adresse);
+}
+
+/** Une entrée « Me demander » arrivée à échéance, sans réponse (étape F). */
+function PastilleAttente() {
+  return (
+    <span className="v4-etiquette rounded-md bg-v4-entree-fond px-1.5 py-0.5 text-[9px] tracking-[0.1em] whitespace-nowrap text-v4-entree-petit">
+      {PASTILLE_ATTENTE}
+    </span>
+  );
 }

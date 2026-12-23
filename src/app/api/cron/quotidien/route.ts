@@ -7,6 +7,7 @@ import { envoyerRappelsSaisie } from "@/lib/alertes/rappel-envoi";
 import { purgerComptesNonConfirmes } from "@/lib/cron/purge-non-confirmes";
 import { traiterImpayes, verifierAbonnementsOrphelins } from "@/lib/cron/impayes";
 import { envoyerRappelsEssai } from "@/lib/cron/rappels-essai";
+import { envoyerEntreesAConfirmer } from "@/lib/cron/entrees-a-confirmer";
 
 // La tâche planifiée du matin (vercel.json), qui regroupe plusieurs étapes :
 // le plan gratuit de Vercel n'autorise que 2 tâches planifiées, et l'autre est
@@ -19,6 +20,7 @@ import { envoyerRappelsEssai } from "@/lib/cron/rappels-essai";
 // même, et la réponse dit laquelle a échoué (visible dans les logs Vercel).
 const ETAPES = [
   { nom: "prelevements", lancer: genererPrelevements },
+  { nom: "entreesAConfirmer", lancer: envoyerEntreesAConfirmer },
   { nom: "alertesTresorerie", lancer: envoyerAlertesTresorerie },
   { nom: "rappelsSaisie", lancer: envoyerRappelsSaisie },
   { nom: "comptesNonConfirmes", lancer: purgerComptesNonConfirmes },

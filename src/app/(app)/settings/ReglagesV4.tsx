@@ -42,6 +42,8 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
     { data: ligneAbonnement },
     { data: reglageRythme },
     { data: courants },
+    { data: notifEntree },
+    { count: entreesAConfirmer },
   ] = await Promise.all([
     supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle(),
     supabase.from("user_settings").select("accent_color, accent_teinte").maybeSingle(),
@@ -61,6 +63,9 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
       .eq("kind", "checking")
       .eq("is_archived", false)
       .order("created_at", { ascending: true }),
+    // « Argent à confirmer » (0037, étape F) : lu à part, seulement si une entrée « Me demander » existe.
+    supabase.from("user_settings").select("notif_entree").maybeSingle(),
+    supabase.from("subscriptions").select("id", { count: "exact", head: true }).eq("is_active", true).eq("confirmer", true),
   ]);
 
   // Le rythme de chaque compte courant, allumé ou non : la phrase des
@@ -96,6 +101,8 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
               rappelSaisie: alertes?.rappel_saisie !== false,
               // L'interrupteur n'existe que si Apple Pay est installé.
               apresAchat: cle ? notifAchat?.notif_apres_achat !== false : undefined,
+              // L'interrupteur n'existe que s'il y a une entrée « Me demander ».
+              argentAConfirmer: entreesAConfirmer ? notifEntree?.notif_entree !== false : undefined,
               seuilJours: SEUIL_ALERTE_JOURS,
               joursRappel: JOURS_AVANT_RAPPEL,
             }

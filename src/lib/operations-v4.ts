@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deltaPourCompte, type AccountKind } from "./accounts/balance";
 import { comptePrincipal, dateCourte, type CompteV4 } from "./accueil-v4";
+import { metaAVenir } from "./entrees-v4";
 import { iconeCategorie, sansAccents, type IconeCategorie } from "./ajout-v4";
 import { addDaysToDateString, addMonthsToDateString, daysBetween, startOfMonthDateString } from "./dates";
 import { formatHeure } from "./format";
@@ -56,6 +57,8 @@ export interface OperationV4 {
   icone: IconeOperation;
   /** De quoi ouvrir le détail ; null pour un prélèvement prévu (pas encore une opération). */
   detail: DetailOperation | null;
+  /** Entrée « Me demander » prévue (étape F) : montrée, mais comptée nulle part (pas dans la courbe). */
+  aConfirmer?: true;
 }
 
 export interface DetailOperation {
@@ -327,6 +330,8 @@ export interface AbonnementPrevu {
   is_savings: boolean | null;
   /** 'income' pour un abonnement « Entrée » (0035) ; absent ou 'expense' sinon. */
   sens?: string | null;
+  /** Entrée « Me demander » (0037, étape F). */
+  confirmer?: boolean | null;
   account_id: string | null;
   transfer_account_id: string | null;
   categorie: string | null;
@@ -343,6 +348,7 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
   for (const a of abos) {
     const type: TypeOperation = typeDeTransaction(a);
     const montant = deltaPourCompte({ type, amount: a.amount, account_id: a.account_id, transfer_account_id: a.transfer_account_id }, compteId);
+    const aConfirmer = type === "income" && a.confirmer === true;
     let date = a.next_billing_date;
     // Garde-fou : 60 tours au plus, même pour une date restée très en arrière.
     for (let i = 0; i < 60 && date <= limite; i++) {
@@ -358,10 +364,11 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
           especes: false,
           aVenir: true,
           prelevement: true,
-          meta: `${type === "income" ? "Abonnement" : "Prélèvement"} · le ${dateCourte(date)}`,
+          meta: aConfirmer ? metaAVenir(date) : `${type === "income" ? "Abonnement" : "Prélèvement"} · le ${dateCourte(date)}`,
           source: "À venir",
           icone: iconeDe(type, a.categorie, false),
           detail: null,
+          ...(aConfirmer ? { aConfirmer: true as const } : {}),
         });
       }
       date = nextOccurrence(date, a.frequency, a.jour_prelevement ?? undefined);
@@ -568,7 +575,7 @@ export async function chargerOperationsV4(
     enCours
       ? supabase
           .from("subscriptions")
-          .select("id, name, amount, frequency, next_billing_date, jour_prelevement, is_savings, sens, account_id, transfer_account_id, categories(name)")
+          .select("id, name, amount, frequency, next_billing_date, jour_prelevement, is_savings, sens, confirmer, account_id, transfer_account_id, categories(name)")
           .eq("is_active", true)
           .or(filtre)
           .then(({ data }) => data ?? [])
@@ -596,7 +603,8 @@ export async function chargerOperationsV4(
   const passees = toutes.filter((o) => !o.aVenir);
   // Mois en cours : la courbe va jusqu'à la fin du mois, avec ce qui est prévu
   // après aujourd'hui (pointillés).
-  const prevu = enCours ? aVenir.filter((o) => o.date > today) : [];
+  // Une entrée « Me demander » n'y est pas : elle n'est comptée nulle part avant la réponse.
+  const prevu = enCours ? aVenir.filter((o) => o.date > today && !o.aConfirmer) : [];
   const serie = historique.error
     ? null
     : {

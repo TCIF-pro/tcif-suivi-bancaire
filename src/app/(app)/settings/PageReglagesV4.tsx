@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { BoutonEnregistrer, ErreurBas, MILIEU, Statut, useEnregistrement, useEnregistrerPuisFermer, type Etat } from "@/components/v4/Enregistrement";
+import { INTERRUPTEUR_ENTREES } from "@/lib/entrees-v4";
 import { Feuille } from "@/components/v4/Feuille";
 import { Tourne, Trace } from "@/components/v4/Icone";
 import { COULEURS_V4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
@@ -150,7 +151,15 @@ export interface ReglagesV4Props {
   couleur: CouleurV4Id;
   cacheMontants: boolean;
   /** Absent : compte démo, sans alertes. `apresAchat` absent : Apple Pay pas installé. */
-  alertes: { alerteTresorerie: boolean; rappelSaisie: boolean; apresAchat?: boolean; seuilJours: number; joursRappel: number } | null;
+  alertes: {
+    alerteTresorerie: boolean;
+    rappelSaisie: boolean;
+    apresAchat?: boolean;
+    /** Absent : aucune entrée « Me demander » (étape F). */
+    argentAConfirmer?: boolean;
+    seuilJours: number;
+    joursRappel: number;
+  } | null;
   /** « Compter mon rythme de dépense » et le rythme de chaque compte courant. Absent : migration 0036 manquante. */
   rythme: { actif: boolean; comptes: RythmeCompte[] } | null;
   organisation: {
@@ -401,6 +410,7 @@ function Notifications(props: NonNullable<ReglagesV4Props["alertes"]>) {
     alerte_tresorerie: props.alerteTresorerie,
     rappel_saisie: props.rappelSaisie,
     notif_apres_achat: props.apresAchat,
+    notif_entree: props.argentAConfirmer,
   });
 
   async function basculer(alerte: AlerteV4, actif: boolean) {
@@ -426,6 +436,15 @@ function Notifications(props: NonNullable<ReglagesV4Props["alertes"]>) {
         actif={Boolean(valeurs.alerte_tresorerie)}
         onChange={(actif) => basculer("alerte_tresorerie", actif)}
       />
+      {valeurs.notif_entree !== undefined && (
+        <Interrupteur
+          icone={ICONES.courbe}
+          nom={INTERRUPTEUR_ENTREES.nom}
+          aide={INTERRUPTEUR_ENTREES.aide}
+          actif={valeurs.notif_entree}
+          onChange={(actif) => basculer("notif_entree", actif)}
+        />
+      )}
       <Interrupteur
         icone={ICONES.crayon}
         nom="Rappel de saisie"

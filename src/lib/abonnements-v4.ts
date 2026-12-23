@@ -38,6 +38,8 @@ export interface AbonnementV4 {
    * qui paie par prélèvement) ; le jour choisi est celui où il arrive.
    */
   entree: boolean;
+  /** Entrée « Me demander » (0037, étape F) : l'app demande si l'argent est arrivé. */
+  confirmer: boolean;
   versId: string | null;
   /** Nom du livret d'arrivée (épargne seulement). */
   vers: string | null;
@@ -173,7 +175,7 @@ export async function chargerAbonnementsV4(supabase: SupabaseClient, comptes: Co
   const { data, error } = await supabase
     .from("subscriptions")
     .select(
-      "id, name, amount, frequency, next_billing_date, jour_prelevement, monthly_equivalent_amount, category_id, categories(name), account_id, is_savings, transfer_account_id, sens, notes, created_at",
+      "id, name, amount, frequency, next_billing_date, jour_prelevement, monthly_equivalent_amount, category_id, categories(name), account_id, is_savings, transfer_account_id, sens, confirmer, notes, created_at",
     )
     .eq("is_active", true)
     .or(filtreComptesVisibles(comptes.map((c) => c.id)));
@@ -196,6 +198,7 @@ export async function chargerAbonnementsV4(supabase: SupabaseClient, comptes: Co
     compte: nom(s.account_id),
     epargne: s.is_savings === true,
     entree: s.sens === "income",
+    confirmer: s.sens === "income" && s.confirmer === true,
     versId: s.is_savings ? s.transfer_account_id : null,
     vers: s.is_savings ? nom(s.transfer_account_id) : null,
     notes: s.notes,

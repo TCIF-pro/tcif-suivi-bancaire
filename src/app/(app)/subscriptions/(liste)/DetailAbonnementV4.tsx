@@ -8,6 +8,8 @@ import { coutParAn, echeance, rythmeTexte, type AbonnementV4 } from "@/lib/abonn
 import { dateCourte } from "@/lib/accueil-v4";
 import { montantV4 } from "@/lib/montant-v4";
 import { derniersPrelevementsV4, supprimerAbonnementV4 } from "../actions";
+import { ReponseEntree } from "../../components/EntreesV4";
+import { enAttenteDepuis } from "@/lib/entrees-v4";
 import { iconeAbonnement } from "./formes-v4";
 
 // Détail d'un abonnement (chantier 6, étape C, maquette 06) : feuille du bas
@@ -116,6 +118,14 @@ export function DetailAbonnementV4({
           </span>
           <span className={`${ETIQUETTE} self-end pb-4 text-v4-discret lg:pb-5`}>/ {a.rythme === "monthly" ? "mois" : "an"}</span>
         </div>
+
+        {/* Entrée « Me demander » sans réponse (étape F) : les 3 réponses, comme sur l'accueil. */}
+        {a.confirmer && a.prochain <= today && (
+          <div className="squircle-sm flex flex-col gap-3 bg-v4-carte px-4 py-3.5">
+            <p className="text-[15px] font-semibold">{enAttenteDepuis(a.prochain)}</p>
+            <ReponseEntree entree={{ id: a.id, nom: a.nom, montant: a.montant, date: a.prochain, compte: a.compte }} />
+          </div>
+        )}
 
         {/* Deux tuiles de même hauteur ; leurs petites lignes passent à la ligne au besoin, rien n'est coupé. */}
         <div className="grid grid-cols-2 gap-2.5">

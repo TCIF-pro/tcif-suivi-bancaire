@@ -5,9 +5,10 @@ import { lireMontant } from "@/lib/montant";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { creerCompteEpargne } from "@/lib/accounts/create";
-import { jourDe } from "@/lib/subscriptions/compute";
+import { jourDe, nextOccurrence } from "@/lib/subscriptions/compute";
 import { moisDe, nouvelleEcheance, premiereEcheance } from "@/lib/abonnements-v4";
-import { todayDateString } from "@/lib/dates";
+import { addDaysToDateString, todayDateString } from "@/lib/dates";
+import { enAttente } from "@/lib/entrees-v4";
 
 function parseSubscriptionFormData(formData: FormData) {
   const categoryId = formData.get("category_id");
@@ -159,7 +160,8 @@ export async function toggleSubscriptionActive(id: string, isActive: boolean) {
 //   livret visible de l'utilisateur, autre que le compte prélevé, sans
 //   catégorie ;
 // - le sens (migration 0035) : dépense ou entrée, au choix ; un abonnement
-//   épargne reste une dépense.
+//   épargne reste une dépense ;
+// - « Me demander » (migration 0037, étape F) : seulement pour une entrée.
 // ---------------------------------------------------------------------------
 
 function lireAbonnementV4(formData: FormData) {
@@ -173,6 +175,7 @@ function lireAbonnementV4(formData: FormData) {
     category_id: categorie ? String(categorie) : null,
     account_id: String(formData.get("account_id") ?? ""),
     sens: formData.get("sens") === "income" ? ("income" as const) : ("expense" as const),
+    confirmer: formData.get("sens") === "income" && formData.get("confirmer") === "1",
   };
 }
 
@@ -231,6 +234,7 @@ export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: 
     transfer_account_id: vers || null,
     notes: null,
     sens: vers ? "expense" : lu.sens,
+    confirmer: !vers && lu.confirmer,
   });
   if (error) {
     console.error("[abonnements-v4] abonnement non créé", error);
@@ -282,7 +286,7 @@ export async function modifierAbonnementV4(id: string, formData: FormData): Prom
       frequency: lu.frequency,
       account_id: lu.account_id,
       // Épargne : pas de catégorie ni de sens dans la feuille, ceux enregistrés restent.
-      ...(actuel.is_savings ? {} : { category_id: lu.category_id, sens: lu.sens }),
+      ...(actuel.is_savings ? {} : { category_id: lu.category_id, sens: lu.sens, confirmer: lu.confirmer }),
       ...(prochain ? { next_billing_date: prochain, jour_prelevement: lu.jour } : {}),
     })
     .eq("id", id)
@@ -336,4 +340,81 @@ export async function derniersPrelevementsV4(
     return { erreur: "Prélèvements indisponibles pour l'instant." };
   }
   return { prelevements: (data ?? []).map((t) => ({ date: t.occurred_on, montant: Number(t.amount) })) };
+}
+
+// ---------------------------------------------------------------------------
+// « Tu as bien reçu ta paie ? » (étape F) : la réponse à une entrée
+// « Me demander » en attente. « Oui » ou « Autre montant » ajoute une entrée
+// normale, datée du jour de la réponse (décision de Tom, comme « Je l'ai
+// payée » des factures), puis passe à l'échéance suivante ; l'abonnement garde
+// son montant prévu. « Pas encore » : la question revient demain.
+// ---------------------------------------------------------------------------
+
+export async function confirmerEntreeV4(id: string, montantRecu?: string): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const montant = montantRecu === undefined ? null : lireMontant(montantRecu);
+  if (montantRecu !== undefined && (!montant || montant <= 0)) return { erreur: "Tape un montant." };
+
+  const today = todayDateString();
+  const { data: a } = await supabase
+    .from("subscriptions")
+    .select("name, amount, frequency, next_billing_date, jour_prelevement, category_id, account_id, sens, confirmer")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  // Déjà répondu (double appui, autre appareil) : rien à faire.
+  if (!a || !enAttente(a, today)) return {};
+
+  const { error } = await supabase.from("transactions").upsert(
+    {
+      user_id: user.id,
+      type: "income",
+      amount: montant ?? Number(a.amount),
+      occurred_on: today,
+      label: a.name,
+      category_id: a.category_id,
+      account_id: a.account_id,
+      source: "subscription",
+      subscription_id: id,
+    },
+    { onConflict: "subscription_id,occurred_on", ignoreDuplicates: true },
+  );
+  if (error) {
+    console.error("[entrees-v4] entrée non ajoutée", error);
+    return { erreur: "Pas enregistré. Retente dans un instant." };
+  }
+
+  // L'échéance suivante, après aujourd'hui.
+  let prochaine = a.next_billing_date;
+  for (let i = 0; i < 60 && prochaine <= today; i++) prochaine = nextOccurrence(prochaine, a.frequency, a.jour_prelevement ?? undefined);
+  await supabase.from("subscriptions").update({ next_billing_date: prochaine, redemander_le: null }).eq("id", id).eq("user_id", user.id);
+
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function pasEncoreEntreeV4(id: string): Promise<{ erreur?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { erreur: "Session expirée : reconnecte-toi." };
+
+  const { error } = await supabase
+    .from("subscriptions")
+    .update({ redemander_le: addDaysToDateString(todayDateString(), 1) })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("confirmer", true);
+  if (error) {
+    console.error("[entrees-v4] « Pas encore » non enregistré", error);
+    return { erreur: "Pas enregistré. Retente dans un instant." };
+  }
+  revalidatePath("/", "layout");
+  return {};
 }

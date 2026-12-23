@@ -28,6 +28,7 @@ const abo = (champs: Partial<AbonnementV4>): AbonnementV4 => ({
   compte: "Perso",
   epargne: false,
   entree: false,
+  confirmer: false,
   versId: null,
   vers: null,
   notes: null,

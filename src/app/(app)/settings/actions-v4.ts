@@ -41,7 +41,7 @@ export async function changerCouleurV4(couleur: CouleurV4Id): Promise<Reponse> {
   return estCouleurV4(couleur) ? enregistrer({ couleur_v4: couleur }) : { erreur: ECHEC };
 }
 
-const ALERTES = ["alerte_tresorerie", "rappel_saisie", "notif_apres_achat"] as const;
+const ALERTES = ["alerte_tresorerie", "rappel_saisie", "notif_apres_achat", "notif_entree"] as const;
 export type AlerteV4 = (typeof ALERTES)[number];
 
 export async function changerAlerteV4(alerte: AlerteV4, active: boolean): Promise<Reponse> {
