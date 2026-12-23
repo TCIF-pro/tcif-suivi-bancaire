@@ -84,7 +84,8 @@ function DepensesEntrees({ depenses, entrees, long = false }: { depenses: number
   if (long) {
     return (
       <>
-        {moins} de dépenses · {plus} d&apos;entrées
+        {/* En chaîne : écrit en texte JSX avec &apos; jusqu'en fin de ligne, l'espace avant « d'entrées » se perdait. */}
+        {moins} de dépenses · {plus}{" d'entrées"}
       </>
     );
   }

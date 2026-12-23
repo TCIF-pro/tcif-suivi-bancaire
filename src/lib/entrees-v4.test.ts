@@ -100,11 +100,12 @@ describe("retouches de l'étape F : « À l'arrivée » et « Ajouter ma paie »
     expect(n(ligneSuivante(martin, "2027-02-05"))).toBe("Prochain paiement prévu : 480,00 € le 5 février.");
   });
 
-  it("la bande : à 7 jours ou moins, date passée comprise, sauf le jour de la question", () => {
+  it("la bande : à 15 jours ou moins, date passée comprise, sauf le jour de la question", () => {
     const AUJ = "2026-12-23";
     const e = (next_billing_date: string, autres = {}) => ({ sens: "income", confirmer: true, next_billing_date, redemander_le: null, ...autres });
-    expect(dansLaBande(e("2026-12-30"), AUJ)).toBe(true); // 7 jours avant
-    expect(dansLaBande(e("2026-12-31"), AUJ)).toBe(false); // 8 jours : caché
+    expect(dansLaBande(e("2027-01-07"), AUJ)).toBe(true); // 15 jours avant
+    expect(dansLaBande(e("2027-01-08"), AUJ)).toBe(false); // 16 jours : caché
+    expect(dansLaBande(e("2026-12-31"), "2026-12-20")).toBe(true); // paie du 31 versée avant Noël
     expect(dansLaBande(e("2027-01-27"), AUJ)).toBe(false); // juste après l'ajout de la paie
     expect(dansLaBande(e("2026-12-20"), AUJ)).toBe(false); // passée, la carte la pose
     expect(dansLaBande(e("2026-12-20", { redemander_le: "2026-12-24" }), AUJ)).toBe(true); // après « Pas encore »

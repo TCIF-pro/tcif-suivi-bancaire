@@ -128,7 +128,7 @@ export async function AccueilV4() {
     const compte = tous.find((c) => c.id === d.account_id);
     return compte ? [{ id: d.id, nom: d.name, montant: Number(d.amount), date: d.next_billing_date, compte: compte.name }] : [];
   };
-  // La carte : la question du jour. La bande : à 7 jours ou moins, hors question du jour.
+  // La carte : la question du jour. La bande : à 15 jours ou moins, hors question du jour.
   const entrees = (aConfirmer ?? []).filter((d) => questionDue(d, today)).flatMap(versEntree);
   const enAvance: EntreeEnAvance[] = (aConfirmer ?? [])
     .filter((d) => dansLaBande(d, today))

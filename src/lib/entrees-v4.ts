@@ -109,16 +109,20 @@ export function notificationEntrees(entrees: EntreeAttendue[], url: string): Not
 // validés par Tom) : ajouter une entrée « Me demander » quand l'argent arrive
 // en avance, ou plus tôt dans la journée après « Pas encore ».
 
-/** La bande montre une entrée à 7 jours ou moins de sa date (date passée comprise) : une fois la paie ajoutée, pas celle du mois suivant tout de suite. */
-export const BANDE_JOURS = 7;
+/**
+ * La bande montre une entrée à 15 jours ou moins de sa date (date passée
+ * comprise) : une paie de fin de mois versée avant Noël y est, mais une fois la
+ * paie ajoutée, pas celle du mois suivant tout de suite (décision de Tom).
+ */
+export const BANDE_JOURS = 15;
 
-/** Une entrée « Me demander » à 7 jours ou moins de sa date, ou déjà passée. */
-export function aSeptJours(a: LigneEntree, today: string): boolean {
+/** Une entrée « Me demander » à 15 jours ou moins de sa date, ou déjà passée. */
+export function procheDeSaDate(a: LigneEntree, today: string): boolean {
   return a.sens === "income" && a.confirmer === true && a.next_billing_date <= addDaysToDateString(today, BANDE_JOURS);
 }
 
 /** Dans la bande : sauf le jour où la carte pose déjà la question (elle fait la même chose). */
-export const dansLaBande = (a: LigneEntree, today: string) => aSeptJours(a, today) && !questionDue(a, today);
+export const dansLaBande = (a: LigneEntree, today: string) => procheDeSaDate(a, today) && !questionDue(a, today);
 
 /** La date prévue après celle que l'entrée ajoutée aujourd'hui règle : au moins une échéance plus loin, et après aujourd'hui. */
 export function echeanceApres(date: string, frequency: SubscriptionFrequency, jour: number | null | undefined, today: string): string {

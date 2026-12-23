@@ -8,7 +8,7 @@ import { creerCompteEpargne } from "@/lib/accounts/create";
 import { jourDe } from "@/lib/subscriptions/compute";
 import { moisDe, nouvelleEcheance, premiereEcheance } from "@/lib/abonnements-v4";
 import { addDaysToDateString, todayDateString } from "@/lib/dates";
-import { aSeptJours, DEJA_ENREGISTRE, echeanceApres, enAttente } from "@/lib/entrees-v4";
+import { DEJA_ENREGISTRE, echeanceApres, enAttente, procheDeSaDate } from "@/lib/entrees-v4";
 
 function parseSubscriptionFormData(formData: FormData) {
   const categoryId = formData.get("category_id");
@@ -353,7 +353,7 @@ export async function derniersPrelevementsV4(
 /**
  * « Oui » ou « Autre montant » : l'entrée en attente est ajoutée aujourd'hui.
  * `enAvance` (bande « Ajouter ma paie ») : l'entrée est ajoutée aujourd'hui et
- * règle sa date prévue, même pas encore arrivée (à 7 jours ou moins).
+ * règle sa date prévue, même pas encore arrivée (à 15 jours ou moins).
  */
 export async function confirmerEntreeV4(id: string, montantRecu?: string, enAvance = false): Promise<{ erreur?: string }> {
   const supabase = await createClient();
@@ -375,7 +375,7 @@ export async function confirmerEntreeV4(id: string, montantRecu?: string, enAvan
   // Déjà répondu (double appui, autre appareil) : rien à faire. En avance,
   // la date suivante est déjà loin : la paie vient d'être ajoutée.
   if (!a) return {};
-  if (enAvance ? !aSeptJours(a, today) : !enAttente(a, today)) return enAvance ? { erreur: DEJA_ENREGISTRE } : {};
+  if (enAvance ? !procheDeSaDate(a, today) : !enAttente(a, today)) return enAvance ? { erreur: DEJA_ENREGISTRE } : {};
 
   const { data: ajoutee, error } = await supabase.from("transactions").upsert(
     {
