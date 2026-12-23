@@ -54,3 +54,11 @@ export function formatHeure(instant: string): string {
 export function formatJourMois(instant: string): string {
   return premier(jourMoisParis.format(new Date(instant)));
 }
+
+/** « 1er déc. 2026 », « 12 juil. 2025 » (date « AAAA-MM-JJ »). */
+export function jourMoisAn(date: string): string {
+  const texte = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+  return texte.replace(/^1 /, "1er ");
+}

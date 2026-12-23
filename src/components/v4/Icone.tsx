@@ -26,6 +26,11 @@ export const ICONES_OPERATION: Record<IconeOperation, string> = {
   depense: "M4 6h12l-1.2 9.5H5.2zM7.5 6a2.5 2.5 0 0 1 5 0",
 };
 
+/** L'œil des comptes : montré sur l'accueil, ou caché (barré). */
+export const OEIL = "M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
+export const OEIL_BARRE =
+  "M3 3l14 14M8.2 5a8 8 0 0 1 1.8-.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.4 3M5.6 6.6C3.4 8 2 10 2 10s3 5.5 8 5.5a8 8 0 0 0 3.4-.8";
+
 export function Trace({ d, epaisseur = 1.6, taille = 20 }: { d: string; epaisseur?: number; taille?: number }) {
   return (
     <svg width={taille} height={taille} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={epaisseur} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

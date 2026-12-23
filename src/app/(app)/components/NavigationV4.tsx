@@ -6,6 +6,7 @@ import { Suspense, use, useEffect, useLayoutEffect, useOptimistic, useRef, useSt
 import type { CompteV4 } from "@/lib/accueil-v4";
 import { montantV4 } from "@/lib/montant-v4";
 import { Bloc } from "@/components/Squelette";
+import { OEIL, OEIL_BARRE } from "@/components/v4/Icone";
 import { cacherDeLAccueil } from "../actions";
 import { ouvrirAjout } from "./AjoutV4";
 
@@ -264,7 +265,7 @@ export function BarreV4() {
       <button
         type="button"
         data-glisse="plus"
-        onClick={ouvrirAjout}
+        onClick={() => ouvrirAjout()}
         aria-label="Ajouter une opération"
         className="squircle-sm relative z-[1] flex h-12 w-12 items-center justify-center bg-v4-accent text-v4-sur-accent"
       >
@@ -303,9 +304,6 @@ export function LigneDuHautV4({ deconnexion }: { deconnexion: React.ReactNode })
   );
 }
 
-const OEIL = "M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z";
-const OEIL_BARRE =
-  "M3 3l14 14M8.2 5a8 8 0 0 1 1.8-.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.4 3M5.6 6.6C3.4 8 2 10 2 10s3 5.5 8 5.5a8 8 0 0 0 3.4-.8";
 const LIGNE_COMPTE = "flex h-12 items-center gap-2 pr-1 pl-3 ecran-bas:h-10";
 
 /**
@@ -413,7 +411,7 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
         })}
       </nav>
 
-      <button type="button" onClick={ouvrirAjout} className="v4-bouton min-h-14 ecran-bas:min-h-12">
+      <button type="button" onClick={() => ouvrirAjout()} className="v4-bouton min-h-14 ecran-bas:min-h-12">
         <Icone d={PLUS} taille={18} epaisseur={2.2} />
         Ajouter une dépense
       </button>

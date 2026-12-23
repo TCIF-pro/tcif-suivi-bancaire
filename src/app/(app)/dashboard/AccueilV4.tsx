@@ -120,34 +120,46 @@ export async function AccueilV4() {
       {/* 1. Soldes : une carte par compte ; on glisse sur téléphone, côte à côte sur PC. */}
       {comptes.length > 0 && (
         <div className={`v4-monte ${SOLDES}`} style={rang(0)}>
-          {comptes.map((c, i) => (
-            <section key={c.id} aria-label={c.nom} className={CARTE_SOLDE}>
-              <div className="flex items-center justify-between gap-3">
-                <span className="v4-etiquette truncate text-v4-discret">
-                  {c.nom} · {c.nature === "savings" ? "Épargne" : "Disponible"}
-                </span>
-                {comptes.length > 1 && (
-                  <span
-                    role="img"
-                    aria-label={`Compte ${i + 1} sur ${comptes.length}, glisse pour changer`}
-                    className="flex shrink-0 items-center gap-1 lg:hidden"
-                  >
-                    {comptes.map((_, j) => (
-                      <span
-                        key={j}
-                        className={`h-1.5 rounded-full ${j === i ? "w-4 bg-v4-encre" : "w-1.5 bg-v4-trait"}`}
-                      />
-                    ))}
+          {comptes.map((c, i) => {
+            const contenu = (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="v4-etiquette truncate text-v4-discret">
+                    {c.nom} · {c.nature === "savings" ? "Épargne" : "Disponible"}
                   </span>
-                )}
-              </div>
-              <MontantV4
-                valeur={c.solde}
-                solde
-                className={`text-[56px] ${longueur(c.solde, true) > 12 ? "max-md:text-[42px]" : longueur(c.solde, true) > 10 ? "max-md:text-[48px]" : ""}`}
-              />
-            </section>
-          ))}
+                  {comptes.length > 1 && (
+                    <span
+                      role="img"
+                      aria-label={`Compte ${i + 1} sur ${comptes.length}, glisse pour changer`}
+                      className="flex shrink-0 items-center gap-1 lg:hidden"
+                    >
+                      {comptes.map((_, j) => (
+                        <span
+                          key={j}
+                          className={`h-1.5 rounded-full ${j === i ? "w-4 bg-v4-encre" : "w-1.5 bg-v4-trait"}`}
+                        />
+                      ))}
+                    </span>
+                  )}
+                </div>
+                <MontantV4
+                  valeur={c.solde}
+                  solde
+                  className={`text-[56px] ${longueur(c.solde, true) > 12 ? "max-md:text-[42px]" : longueur(c.solde, true) > 10 ? "max-md:text-[48px]" : ""}`}
+                />
+              </>
+            );
+            // La carte d'un livret mène à sa page Épargne (Déposer, Retirer, mouvements).
+            return c.nature === "savings" ? (
+              <Link key={c.id} href={`/dashboard/epargne?compte=${c.id}`} className={`v4-appui ${CARTE_SOLDE}`}>
+                {contenu}
+              </Link>
+            ) : (
+              <section key={c.id} aria-label={c.nom} className={CARTE_SOLDE}>
+                {contenu}
+              </section>
+            );
+          })}
         </div>
       )}
 

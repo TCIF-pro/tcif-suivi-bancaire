@@ -1,4 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { PARAMETRES_AJOUT } from "@/lib/ajout-v4";
 import { TransactionForm } from "../components/TransactionForm";
 import { createTransaction } from "../actions";
 
@@ -29,6 +32,17 @@ export default async function NewTransactionPage({
   searchParams,
 }: NewTransactionPageProps) {
   const params = await searchParams;
+
+  // V4 : la feuille d'ajout, ouverte sur l'accueil avec les mêmes paramètres.
+  if (voitInterfaceV4(await utilisateurConnecte())) {
+    const suite = new URLSearchParams({ ajouter: "1" });
+    for (const nom of Object.keys(PARAMETRES_AJOUT) as (keyof typeof PARAMETRES_AJOUT)[]) {
+      const valeur = params[nom];
+      if (typeof valeur === "string" && valeur) suite.set(nom, valeur);
+    }
+    redirect(`/dashboard?${suite}`);
+  }
+
   const supabase = await createClient();
   const [{ data: categories }, { data: accounts }] = await Promise.all([
     supabase

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iconeCategorie, jourAffiche, libelleParDefaut, montantSaisi, saisieAffichee, taperTouche } from "./ajout-v4";
+import { iconeCategorie, jourAffiche, libelleParDefaut, montantSaisi, saisieAffichee, saisieDepuis, taperTouche } from "./ajout-v4";
 
 const taper = (touches: string[]) => touches.reduce(taperTouche, "");
 
@@ -34,6 +34,19 @@ describe("pavé de chiffres", () => {
     expect(saisieAffichee("1234567,5")).toBe("1\u00a0234\u00a0567,5");
     expect(saisieAffichee("")).toBe("0");
     expect(saisieAffichee("0,")).toBe("0,");
+  });
+});
+
+describe("montant reçu d'un lien (raccourci iOS)", () => {
+  it("point ou virgule, deux décimales au plus, sinon rien", () => {
+    expect(saisieDepuis("12.5")).toBe("12,5");
+    expect(saisieDepuis("12,50")).toBe("12,5");
+    expect(saisieDepuis("0042")).toBe("42");
+    expect(saisieDepuis("1.234")).toBe("");
+    expect(saisieDepuis("-3")).toBe("");
+    expect(saisieDepuis("0")).toBe("");
+    expect(saisieDepuis("1000000")).toBe("");
+    expect(saisieDepuis(undefined)).toBe("");
   });
 });
 

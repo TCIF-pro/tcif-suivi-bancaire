@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
+import { useActionState, useEffect, useId, useState } from "react";
+import { BOUTON_BAS, BoutonEnregistrer, ErreurBas, MILIEU, Statut, useEnregistrement, useEnregistrerPuisFermer, type Etat } from "@/components/v4/Enregistrement";
+import { Feuille } from "@/components/v4/Feuille";
 import { Tourne, Trace } from "@/components/v4/Icone";
 import { COULEURS_V4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
 import { classeThemeV4, COOKIE_CACHE_MONTANTS, PRENOM_MAX, THEMES_V4, type ThemeV4 } from "@/lib/reglages-v4";
@@ -42,42 +43,6 @@ const ouvrir = (evenement: string) => () => window.dispatchEvent(new Event(evene
 
 // ---------------------------------------------------------------------------
 // Petites pièces
-
-type Etat = "repos" | "encours" | "fait" | { erreur: string };
-
-/** « Enregistrement… » puis « Enregistré ✓ » (1,5 s), ou le message d'erreur. */
-function useEnregistrement() {
-  const [etat, setEtat] = useState<Etat>("repos");
-  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(minuterie.current), []);
-
-  async function lancer(action: () => Promise<{ erreur?: string }>): Promise<boolean> {
-    clearTimeout(minuterie.current);
-    setEtat("encours");
-    const { erreur } = await action().catch(() => ({ erreur: "Pas enregistré. Retente dans un instant." }));
-    setEtat(erreur ? { erreur } : "fait");
-    if (!erreur) minuterie.current = setTimeout(() => setEtat("repos"), 1500);
-    return !erreur;
-  }
-  return { etat, lancer };
-}
-
-function Statut({ etat }: { etat: Etat }) {
-  return (
-    <span aria-live="polite" className="flex min-h-4 items-center gap-1.5 text-right text-xs font-semibold">
-      {etat === "encours" ? (
-        <span className="flex items-center gap-1.5 text-v4-discret">
-          <Tourne taille={12} />
-          Enregistrement…
-        </span>
-      ) : etat === "fait" ? (
-        <span className="text-v4-entree-petit">Enregistré ✓</span>
-      ) : etat === "repos" ? null : (
-        <span className="text-v4-depense-petit">{etat.erreur}</span>
-      )}
-    </span>
-  );
-}
 
 function Section({ titre, etat, children, className = "" }: { titre: string; etat?: Etat; children: React.ReactNode; className?: string }) {
   return (
@@ -184,8 +149,7 @@ export interface ReglagesV4Props {
 export function PageReglagesV4(props: ReglagesV4Props) {
   const { profil, applePay, organisation, admin, supprimable } = props;
   // Lignes qui mènent encore à l'ancien réglage, en attendant leur étape du
-  // chantier 8 (Mes comptes et Épargne : B ; catégories et libellés : C ;
-  // Apple Pay : D).
+  // chantier 8 (catégories et libellés : C ; Apple Pay : D).
   const ANCIENS = "/settings?ancien=1";
 
   return (
@@ -259,7 +223,7 @@ export function PageReglagesV4(props: ReglagesV4Props) {
         <Apparence theme={props.theme} couleur={props.couleur} cacheMontants={props.cacheMontants} />
         {props.alertes && <Notifications {...props.alertes} />}
         <Section titre="Mon organisation">
-          <Ligne icone={ICONES.carte} nom="Mes comptes" detail={organisation.comptes.join(", ")} href={ANCIENS} />
+          <Ligne icone={ICONES.carte} nom="Mes comptes" detail={organisation.comptes.join(", ")} href="/settings/comptes" />
           <Ligne icone={ICONES.etiquette} nom="Catégories" detail={String(organisation.categories)} href={ANCIENS} />
           <Ligne icone={ICONES.liste} nom="Libellés rapides" detail={String(organisation.libelles)} href={ANCIENS} />
         </Section>
@@ -504,32 +468,18 @@ function CetAppareil() {
 // ---------------------------------------------------------------------------
 // Feuilles : Mon compte, installer l'app, supprimer mon compte
 
-const BOUTON_BAS =
-  "v4-appui squircle inline-flex h-[62px] w-full shrink-0 items-center justify-center gap-2 px-5 text-[17px] font-semibold disabled:opacity-40 ecran-bas:h-[52px]";
-const MILIEU = "-mx-4 -my-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-4 py-1 [&>*]:shrink-0";
-
 function MonCompte({ profil, abonnement, deconnexion }: Pick<ReglagesV4Props, "profil" | "abonnement" | "deconnexion">) {
-  const fermer = useFermerFeuille();
   // Le formulaire du prénom ne contient que son champ : l'abonnement et la
   // déconnexion ont leurs propres formulaires, qui ne peuvent pas s'imbriquer.
   // Le bouton du bas s'y rattache par `form`.
   const idFormulaire = useId();
   const [prenom, setPrenom] = useState(profil.prenom ?? "");
-  const [etat, setEtat] = useState<Etat>("repos");
-  const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(minuterie.current), []);
+  const { etat, lancer } = useEnregistrerPuisFermer();
 
-  async function enregistrer(e: React.FormEvent<HTMLFormElement>) {
+  function enregistrer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (etat === "encours" || etat === "fait") return;
-    setEtat("encours");
-    const { erreur } = await changerPrenomV4(new FormData(e.currentTarget)).catch(() => ({ erreur: "Pas enregistré. Retente dans un instant." }));
-    if (erreur) return setEtat({ erreur });
-    setEtat("fait");
-    minuterie.current = setTimeout(() => {
-      setEtat("repos");
-      fermer();
-    }, 600);
+    const donnees = new FormData(e.currentTarget);
+    lancer(() => changerPrenomV4(donnees));
   }
 
   return (
@@ -562,31 +512,8 @@ function MonCompte({ profil, abonnement, deconnexion }: Pick<ReglagesV4Props, "p
         {abonnement}
         {deconnexion}
       </div>
-      {etat !== "repos" && etat !== "encours" && etat !== "fait" && (
-        <p role="alert" className="shrink-0 text-center text-sm font-semibold text-v4-depense-petit">
-          {etat.erreur}
-        </p>
-      )}
-      {profil.modifiable && (
-        <button
-          type="submit"
-          form={idFormulaire}
-          disabled={etat === "encours" || etat === "fait"}
-          aria-live="polite"
-          className={`${BOUTON_BAS} bg-v4-inverse text-v4-sur-inverse`}
-        >
-          {etat === "fait" ? (
-            "Enregistré ✓"
-          ) : etat === "encours" ? (
-            <>
-              <Tourne />
-              Enregistrement…
-            </>
-          ) : (
-            "Enregistrer"
-          )}
-        </button>
-      )}
+      <ErreurBas etat={etat} />
+      {profil.modifiable && <BoutonEnregistrer etat={etat} form={idFormulaire} />}
     </div>
   );
 }

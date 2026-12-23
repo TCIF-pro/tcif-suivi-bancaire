@@ -1,13 +1,17 @@
 "use client";
 
-import { Suspense, use, useRef, useState, useTransition } from "react";
+import { Suspense, use, useEffect, useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { Feuille, useFermerFeuille } from "@/components/v4/Feuille";
 import type { CompteV4 } from "@/lib/accueil-v4";
 import {
   jourAffiche,
   libelleParDefaut,
   montantSaisi,
+  PARAMETRES_AJOUT,
   saisieAffichee,
+  saisieDepuis,
+  type Remplissage,
   taperTouche,
   type DonneesAjoutV4,
 } from "@/lib/ajout-v4";
@@ -29,17 +33,21 @@ import { CHAMP, ChampDate, Choix, ChoixCategorie, GARDE_LE_FOCUS, RANGEE_QUI_GLI
 // catégories, libellé, compte, date) défile si la place manque. Sur un écran
 // bas (820 px ou moins), tout se resserre. Téléphone : la feuille défile en
 // entier, comme avant.
+// La feuille peut s'ouvrir déjà remplie (Déposer et Retirer de la page
+// Épargne) ; /transactions/new (raccourci iOS, lien des emails) renvoie les
+// comptes V4 sur /dashboard?ajouter=1 avec ses paramètres, lus ici.
 
 const EVENEMENT = "v4:ajouter";
+const OUVRIR = "v4:ajouter-ouvrir";
 
-/** Ouvre la feuille d'ajout. */
-export function ouvrirAjout() {
-  window.dispatchEvent(new Event(EVENEMENT));
+/** Ouvre la feuille d'ajout, vide ou en partie remplie. */
+export function ouvrirAjout(remplir: Remplissage = {}) {
+  window.dispatchEvent(new CustomEvent(EVENEMENT, { detail: remplir }));
 }
 
 /** Bouton qui ouvre la feuille, pour les pages rendues côté serveur (accueil). */
 export function BoutonAjout(props: React.ComponentProps<"button">) {
-  return <button type="button" onClick={ouvrirAjout} {...props} />;
+  return <button type="button" onClick={() => ouvrirAjout()} {...props} />;
 }
 
 const ORDRE: TransactionType[] = ["expense", "income", "savings"];
@@ -80,44 +88,83 @@ const TOUCHES = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "effacer
 
 export function AjoutV4({ comptes, donnees }: { comptes: Promise<CompteV4[]>; donnees: Promise<DonneesAjoutV4> }) {
   const [type, setType] = useState<TransactionType>("expense");
-  // Chaque fermeture repart d'une feuille vide : le formulaire est recréé.
+  const [remplir, setRemplir] = useState<Remplissage>({});
+  // Chaque ouverture repart d'un formulaire neuf (recréé), vide ou rempli.
   const [tour, setTour] = useState(0);
 
-  return (
-    <Feuille
-      titre={TYPES[type].titre}
-      evenement={EVENEMENT}
-      onFerme={() => {
-        setType("expense");
+  useEffect(() => {
+    function recevoir(e: Event) {
+      const r = (e as CustomEvent<Remplissage>).detail ?? {};
+      // Le formulaire neuf est rendu avant l'ouverture : le focus va sur son montant.
+      flushSync(() => {
+        setRemplir(r);
+        setType(ORDRE.find((t) => t === r.type) ?? "expense");
         setTour((t) => t + 1);
-      }}
-    >
+      });
+      window.dispatchEvent(new Event(OUVRIR));
+    }
+    window.addEventListener(EVENEMENT, recevoir);
+
+    // Arrivée par /transactions/new : la feuille s'ouvre, l'adresse redevient propre.
+    const minuteur = new URLSearchParams(location.search).has("ajouter")
+      ? setTimeout(() => {
+          const url = new URL(location.href);
+          const r: Record<string, string> = {};
+          for (const [nom, cle] of Object.entries(PARAMETRES_AJOUT)) {
+            const valeur = url.searchParams.get(nom);
+            if (valeur) r[cle] = valeur;
+            url.searchParams.delete(nom);
+          }
+          url.searchParams.delete("ajouter");
+          history.replaceState(null, "", url);
+          ouvrirAjout(r);
+        })
+      : undefined;
+    return () => {
+      window.removeEventListener(EVENEMENT, recevoir);
+      clearTimeout(minuteur);
+    };
+  }, []);
+
+  return (
+    <Feuille titre={TYPES[type].titre} evenement={OUVRIR}>
       <Suspense fallback={<p className="py-16 text-center text-sm text-v4-discret">Chargement…</p>}>
-        <Formulaire key={tour} comptes={comptes} donnees={donnees} type={type} setType={setType} />
+        <Formulaire key={tour} comptes={comptes} donnees={donnees} remplir={remplir} type={type} setType={setType} />
       </Suspense>
     </Feuille>
   );
 }
 
+/** Un compte ou une catégorie désigné par son id, sinon par son nom (sans tenir compte de la casse). */
+function trouver<T extends { id: string; name: string }>(liste: T[], valeur?: string): T | undefined {
+  if (!valeur) return undefined;
+  return liste.find((x) => x.id === valeur) ?? liste.find((x) => x.name.toLowerCase() === valeur.toLowerCase());
+}
+
 function Formulaire({
   comptes: promesse,
   donnees,
+  remplir,
   type,
   setType,
 }: {
   comptes: Promise<CompteV4[]>;
   donnees: Promise<DonneesAjoutV4>;
+  remplir: Remplissage;
   type: TransactionType;
   setType: (type: TransactionType) => void;
 }) {
   const comptes = use(promesse);
   const { categories: lues, libelles } = use(donnees);
   const fermer = useFermerFeuille();
-  const [choixCategorie, setChoixCategorie] = useState<DonneesAjoutV4["categories"][number] | null>(null);
-  const [libelle, setLibelle] = useState("");
-  const [saisie, setSaisie] = useState("");
-  const [choixCompte, setChoixCompte] = useState<string | null>(null);
-  const [choixVers, setChoixVers] = useState<string | null>(null);
+  const [choixCategorie, setChoixCategorie] = useState<DonneesAjoutV4["categories"][number] | null>(
+    () => trouver(lues, remplir.categorie) ?? null,
+  );
+  const [libelle, setLibelle] = useState((remplir.libelle ?? "").slice(0, 80));
+  const [saisie, setSaisie] = useState(() => saisieDepuis(remplir.montant));
+  // Un nom inconnu (faute de frappe dans un raccourci) retombe sur le compte par défaut, visible avant d'ajouter.
+  const [choixCompte, setChoixCompte] = useState(() => trouver(comptes, remplir.compte)?.id ?? null);
+  const [choixVers, setChoixVers] = useState(() => trouver(comptes, remplir.vers)?.id ?? null);
   const [date, setDate] = useState<string | null>(null); // null : aujourd'hui
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, demarrer] = useTransition();

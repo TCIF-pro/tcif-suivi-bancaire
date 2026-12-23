@@ -32,6 +32,33 @@ export function montantSaisi(saisie: string): number {
   return lireMontant(saisie.replace(/,$/, "")) ?? 0;
 }
 
+/** Ce que la feuille d'ajout reçoit déjà rempli : comptes et catégorie par id ou par nom (raccourci iOS). */
+export interface Remplissage {
+  type?: string;
+  compte?: string;
+  vers?: string;
+  categorie?: string;
+  montant?: string;
+  libelle?: string;
+}
+
+/** Paramètres de /transactions/new (noms de l'ancien raccourci iOS) et leur place dans la feuille. */
+export const PARAMETRES_AJOUT = {
+  amount: "montant",
+  type: "type",
+  account: "compte",
+  vers: "vers",
+  category: "categorie",
+  label: "libelle",
+} as const satisfies Record<string, keyof Remplissage>;
+
+/** Montant reçu d'un lien (« 12.5 », « 12,50 ») en saisie du pavé ; vide s'il n'est pas valable. */
+export function saisieDepuis(montant: string | undefined): string {
+  const valeur = lireMontant(montant ?? null) ?? 0;
+  if (valeur <= 0 || valeur >= 10 ** MAX_CHIFFRES_ENTIERS) return "";
+  return String(valeur).replace(".", ",");
+}
+
 /** « 1234,5 » s'affiche « 1 234,5 » pendant la frappe (espace insécable normale, comme les montants V4). */
 export function saisieAffichee(saisie: string): string {
   const [entiers, decimales] = saisie.split(",");

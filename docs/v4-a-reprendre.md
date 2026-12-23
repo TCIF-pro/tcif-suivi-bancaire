@@ -30,12 +30,11 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 
 ## Ajouter une opération
 
-- **Retirer / Déposer** (cartes épargne de l'ancien accueil) ouvrent encore
-  l'ancien formulaire, même en V4 : les faire ouvrir la feuille V4 déjà
-  remplie (bon type, bon compte).
-- **`/transactions/new`** garde l'ancien formulaire tant que le raccourci iOS
-  l'utilise pour pré-remplir. Quand la feuille V4 saura se pré-remplir depuis
-  un lien, y renvoyer les comptes V4.
+- Fait au chantier 8 (étape B) : Déposer et Retirer de la page Épargne
+  ouvrent la feuille V4 déjà remplie, et `/transactions/new` (raccourci iOS,
+  lien des emails de rappel) renvoie les comptes V4 sur
+  `/dashboard?ajouter=1` avec les mêmes paramètres (noms des comptes et de la
+  catégorie). L'ancienne interface garde l'ancien formulaire.
 
 ## Abonnements (chantier 6)
 
@@ -64,7 +63,11 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 - Fait à l'étape A : le thème Clair / Sombre / Auto (migration 0036,
   colonne `theme_v4`), les anciens écrans en Sombre, et la carte « Prochain »
   en Sombre (montant foncé sur la carte devenue claire, 4,5:1 au moins).
-- L'œil « cacher de l'accueil » sur téléphone (étape B, Mes comptes).
+- Fait à l'étape B : Mes comptes (`/settings/comptes` : total, œil sur
+  téléphone aussi, solde de départ, nouveau livret, comptes masqués à
+  réafficher) et Épargne (`/dashboard/epargne`, ouverte par la carte du
+  livret sur l'accueil). Pas de « Masquer » en V4 (décision de Tom) : un
+  compte masqué depuis l'ancienne interface se réaffiche dans Mes comptes.
 - **Créer un abonnement épargne** (virement automatique vers un livret) dans
   la feuille V4 « Nouvel abonnement » (étape D). Aujourd'hui, la V4 sait
   seulement modifier les 2 qui existent (montant, nom, rythme, jour, compte
@@ -81,7 +84,7 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 ## Bascule (chantier 10)
 
 - Retirer l'ancien squelette et la variante `v4:` des `loading.tsx`
-  (accueil, opérations, réglages).
+  (accueil, opérations, réglages, Mes comptes, Épargne, `/transactions/new`).
 - **Réglages** : retirer l'ancienne page (la partie « sans marqueur » de
   `settings/page.tsx`, `?ancien=1` compris) et les composants qu'elle seule
   utilise, une fois les étapes B à D du chantier 8 faites. La colonne `theme`
@@ -95,7 +98,8 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   que plus aucun compte n'est sans marqueur. Garder l'adresse
   `/transactions/{id}/edit` (celle des notifications Apple Pay) : pour les
   comptes V4, elle renvoie déjà vers le détail dans Opérations.
-  `TransactionForm` sert encore à `/transactions/new` (voir plus haut).
+  `TransactionForm` sert encore à `/transactions/new` pour l'ancienne
+  interface (les comptes V4 sont renvoyés sur la feuille de l'accueil).
 - **Abonnements** : avant de retirer la pause de l'ancienne interface,
   vérifier qu'aucun abonnement n'est en pause (SQL Editor, lecture seule) :
 
