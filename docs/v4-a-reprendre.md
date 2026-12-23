@@ -139,5 +139,14 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   les adresses `/invoices/upload` et `/invoices/{id}` : pour les comptes V4,
   elles renvoient déjà vers la feuille d'import (`?importer=1`) et le détail
   (`?facture=…`). Garder `/invoices/{id}/pdf`.
+- **Connexion et abonnement TCIF** (chantier 9) : la connexion V4 ne
+  s'ouvre aujourd'hui qu'avec `?v4=1` (en-tête `x-tcif-interface-v4` posé
+  par `lib/supabase/middleware.ts`, lu par `app/layout.tsx`). À la bascule :
+  en faire la page normale de `/login` et `/mot-de-passe-oublie`, retirer
+  `?v4=1`, l'en-tête (garder celui de `/dev/abonnement`, ou retirer cette
+  page), `ConnexionActuelle.tsx`, l'ancien bouton de `BoutonDemo` et les
+  parties « sans marqueur » des pages `/abonnement`, `/abonnement-impaye`,
+  `/changer-mot-de-passe`, des bandeaux de `(app)/layout.tsx` et
+  d'`AbonnementSection`.
 - Passer la migration 0034 (`cache_accueil`) sur la PROD avant la mise en
   ligne ; `apple-pay` sur `main` avant `v4-socle`.
