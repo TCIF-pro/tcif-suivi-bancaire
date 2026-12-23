@@ -367,21 +367,38 @@ export function FormulaireAbonnementV4({
 
         {entree && grilleCompte}
 
-        <div role="group" aria-label="Rythme" className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
-          {(["monthly", "annual"] as const).map((choix) => (
-            <button
-              key={choix}
-              type="button"
-              aria-pressed={rythme === choix}
-              onMouseDown={GARDE_LE_FOCUS}
-              onClick={() => changer(setRythme)(choix)}
-              className={`v4-appui squircle-sm h-[38px] text-sm font-semibold ecran-bas:h-9 ${
-                rythme === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
-              }`}
-            >
-              {choix === "monthly" ? "Tous les mois" : "Tous les ans"}
-            </button>
-          ))}
+        {/* Entrée « Tous les ans » sur téléphone : le mois en liste à côté du
+            rythme, au lieu de la rangée des 12 mois, pour tout voir sans défiler. */}
+        <div className="flex gap-2">
+          <div role="group" aria-label="Rythme" className="squircle-sm grid flex-1 grid-cols-2 gap-1 bg-v4-carte p-1">
+            {(["monthly", "annual"] as const).map((choix) => (
+              <button
+                key={choix}
+                type="button"
+                aria-pressed={rythme === choix}
+                onMouseDown={GARDE_LE_FOCUS}
+                onClick={() => changer(setRythme)(choix)}
+                className={`v4-appui squircle-sm h-[38px] text-sm font-semibold ecran-bas:h-9 ${
+                  rythme === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
+                }`}
+              >
+                {choix === "monthly" ? "Tous les mois" : "Tous les ans"}
+              </button>
+            ))}
+          </div>
+          {entree && annuel && (
+            <span className="flex w-[118px] shrink-0 lg:hidden [&>label]:h-auto [&>label]:flex-1">
+              <Choix etiquette="Mois" valeur={`${MOIS[mois - 1]} ⌄`}>
+                <select value={mois} onChange={(e) => changer(setMois)(Number(e.target.value))}>
+                  {MOIS.map((_, i) => (
+                    <option key={i} value={i + 1}>
+                      {new Date(2026, i, 1).toLocaleDateString("fr-FR", { month: "long" }).replace(/^./, (c) => c.toUpperCase())}
+                    </option>
+                  ))}
+                </select>
+              </Choix>
+            </span>
+          )}
         </div>
 
         {/* Le jour (et le mois) du prélèvement, ou de l'arrivée de l'argent, et ce que ça donne. */}
@@ -401,7 +418,7 @@ export function FormulaireAbonnementV4({
             </span>
           </div>
           {annuel && (
-            <div ref={lesMois} role="group" aria-label={entree ? "Mois où l'argent arrive" : "Mois du prélèvement"} className={`${RANGEE} lg:grid-cols-12`}>
+            <div ref={lesMois} role="group" aria-label={entree ? "Mois où l'argent arrive" : "Mois du prélèvement"} className={`${RANGEE} lg:grid-cols-12 ${entree ? "max-lg:hidden" : ""}`}>
               {MOIS.map((nomMois, i) => (
                 <button
                   key={nomMois}
