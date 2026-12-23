@@ -356,6 +356,9 @@ html[data-interface="v4"] {
      fonds clairs (5,4:1 au pire). En sombre, les nuances vives suffisent. */
   --color-v4-depense-petit: light-dark(#b13419, #ff6b4a);
   --color-v4-entree-petit: light-dark(#1f6e40, #3ddc84);
+  /* Fond des pastilles « À payer » et « Payée » (Factures), sous les petits montants. */
+  --color-v4-depense-fond: light-dark(#ffe2da, #3a1b13);
+  --color-v4-entree-fond: light-dark(#dff1e6, #12301f);
   /* La couleur de la personne : posée en style sur <html> (lib/accent-v4.ts).
      Un style posé dans la page n'est pas traduit par Tailwind : son
      light-dark() reste celui du navigateur et suit bien chaque élément. */

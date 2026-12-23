@@ -1,14 +1,20 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { InvoiceFilters } from "../components/InvoiceFilters";
 import { InvoiceList, type InvoiceRow } from "../components/InvoiceList";
+import { FacturesV4 } from "./FacturesV4";
 
 interface InvoicesPageProps {
-  searchParams: Promise<{ doc_type?: string; status?: string }>;
+  // `compte` : V4 seulement (FacturesV4.tsx), le compte affiché.
+  searchParams: Promise<{ doc_type?: string; status?: string; compte?: string }>;
 }
 
 export default async function InvoicesPage({ searchParams }: InvoicesPageProps) {
   const params = await searchParams;
+  // Comptes V4 : la nouvelle page. Sans le marqueur, rien ne change.
+  if (voitInterfaceV4(await utilisateurConnecte())) return <FacturesV4 compte={params.compte} />;
+
   const supabase = await createClient();
 
   let query = supabase

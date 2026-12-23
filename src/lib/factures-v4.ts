@@ -1,0 +1,140 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { filtreComptesVisibles } from "./accounts/visible";
+import { dateCourte, type CompteV4 } from "./accueil-v4";
+
+// Données de la page Factures V4 (chantier 7). Seul l'affichage est neuf : la
+// table et ses règles restent celles de l'ancienne interface (invoices/actions.ts),
+// et un devis ne touche jamais le solde avant d'être payé.
+// Des mots simples (décisions de Tom) : une facture est « À payer » ou
+// « Payée » (« À encaisser » / « Encaissée » quand elle est envoyée) ; un devis
+// est « Devis en attente ».
+// - facture en attente (pending_review) : à payer ;
+// - facture confirmée, ou archivée avec son opération : payée ;
+// - devis en attente ou confirmé : devis en attente ;
+// - devis transformé en facture, document archivé sans opération : caché.
+
+export type EtatFacture = "a_payer" | "devis" | "payee";
+
+export interface FactureV4 {
+  id: string;
+  /** Le tiers, sinon le nom du fichier sans « .pdf ». */
+  nom: string;
+  etat: EtatFacture;
+  /** Envoyée à un client (l'argent arrive), sinon reçue. */
+  envoyee: boolean;
+  /** Positif ; absent tant que la facture n'est pas complétée. */
+  montant: number | null;
+  /** Date de la facture, « aaaa-mm-jj ». */
+  date: string | null;
+  compteId: string | null;
+  compte: string | null;
+  /** Importée le (horodatage). */
+  creeLe: string;
+}
+
+// ---------------------------------------------------------------------------
+// Petits calculs, testés (factures-v4.test.ts)
+// ---------------------------------------------------------------------------
+
+/** L'état affiché d'un document, ou `null` s'il est caché. */
+export function etatFacture(doc: { doc_type: string; status: string; operation: boolean }): EtatFacture | null {
+  if (doc.status === "converted") return null;
+  if (doc.status === "archived") return doc.doc_type === "facture" && doc.operation ? "payee" : null;
+  if (doc.doc_type === "devis") return "devis";
+  return doc.status === "confirmed" ? "payee" : "a_payer";
+}
+
+/** Les mots qui changent avec le sens : « À payer » ou « À encaisser »… */
+export function motsFacture(envoyee: boolean) {
+  return envoyee
+    ? { aPayer: "À encaisser", payee: "Encaissée", payees: "Encaissées" }
+    : { aPayer: "À payer", payee: "Payée", payees: "Payées" };
+}
+
+/** Le mot de la pastille. */
+export function etatTexte(f: Pick<FactureV4, "etat" | "envoyee">): string {
+  if (f.etat === "devis") return "Devis en attente";
+  const mots = motsFacture(f.envoyee);
+  return f.etat === "a_payer" ? mots.aPayer : mots.payee;
+}
+
+/** Le montant pour le compte : en moins pour une facture reçue, en plus pour une envoyée. */
+export function montantSigne(f: Pick<FactureV4, "montant" | "envoyee">): number | null {
+  return f.montant === null ? null : f.envoyee ? f.montant : -f.montant;
+}
+
+/** « 05.12 » cette année, « 05.12.25 » avant : les factures payées s'accumulent d'une année à l'autre. */
+export function dateFacture(date: string, today: string): string {
+  return date.slice(0, 4) === today.slice(0, 4) ? dateCourte(date) : `${dateCourte(date)}.${date.slice(2, 4)}`;
+}
+
+export type FiltreFactures = "tout" | EtatFacture;
+
+/** Les filtres, avec les mots du sens choisi. */
+export function filtresFactures(envoyee: boolean): { id: FiltreFactures; nom: string }[] {
+  const mots = motsFacture(envoyee);
+  return [
+    { id: "tout", nom: "Tout" },
+    { id: "a_payer", nom: mots.aPayer },
+    { id: "payee", nom: mots.payees },
+    { id: "devis", nom: "Devis" },
+  ];
+}
+
+const RANG: Record<EtatFacture, number> = { a_payer: 0, devis: 1, payee: 2 };
+
+/** À payer, puis devis, puis payées ; dans chaque groupe, la plus récente d'abord. */
+export function ordreFactures(factures: FactureV4[]): FactureV4[] {
+  const quand = (f: FactureV4) => f.date ?? f.creeLe.slice(0, 10);
+  return [...factures].sort(
+    (a, b) => RANG[a.etat] - RANG[b.etat] || quand(b).localeCompare(quand(a)) || b.creeLe.localeCompare(a.creeLe),
+  );
+}
+
+/** La carte noire : combien restent à payer (ou à encaisser), et pour combien au total. */
+export function resteAPayer(factures: FactureV4[]) {
+  const aPayer = factures.filter((f) => f.etat === "a_payer");
+  const centimes = aPayer.reduce((t, f) => t + Math.round((montantSigne(f) ?? 0) * 100), 0);
+  return { nombre: aPayer.length, total: centimes / 100 };
+}
+
+// ---------------------------------------------------------------------------
+// Lecture
+// ---------------------------------------------------------------------------
+
+export interface DonneesFacturesV4 {
+  factures: FactureV4[];
+  indisponible: boolean;
+}
+
+/** Les factures et devis des comptes visibles (et ceux sans compte), dans l'ordre affiché. */
+export async function chargerFacturesV4(supabase: SupabaseClient, comptes: CompteV4[]): Promise<DonneesFacturesV4> {
+  const { data, error } = await supabase
+    .from("invoices")
+    .select("id, doc_type, direction, status, file_name, amount, issued_date, party_name, account_id, created_at, transactions!transactions_invoice_id_fkey(id)")
+    .neq("status", "converted")
+    .or(filtreComptesVisibles(comptes.map((c) => c.id)));
+  if (error) console.error("[factures-v4] liste non chargée", error);
+
+  const factures: FactureV4[] = [];
+  for (const doc of data ?? []) {
+    // Une opération par facture au plus (invoice_id unique) : un objet, ou un
+    // tableau selon ce que PostgREST devine.
+    const operation = Array.isArray(doc.transactions) ? doc.transactions.length > 0 : Boolean(doc.transactions);
+    const etat = etatFacture({ doc_type: doc.doc_type, status: doc.status, operation });
+    if (!etat) continue;
+    factures.push({
+      id: doc.id,
+      nom: doc.party_name?.trim() || doc.file_name.replace(/\.pdf$/i, ""),
+      etat,
+      envoyee: doc.direction === "sent",
+      montant: doc.amount === null ? null : Number(doc.amount),
+      date: doc.issued_date,
+      compteId: doc.account_id,
+      compte: comptes.find((c) => c.id === doc.account_id)?.name ?? null,
+      creeLe: doc.created_at,
+    });
+  }
+
+  return { factures: ordreFactures(factures), indisponible: Boolean(error) };
+}
