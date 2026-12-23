@@ -254,6 +254,42 @@ export function FormulaireAbonnementV4({
           </div>
         )}
 
+        {/* Une entrée : me demander le jour prévu, ou l'ajouter toute seule.
+            Deux grandes cartes, chacune avec son explication (retouche 1 de
+            l'étape F) ; juste sous le sens, pour qu'on la voie sans défiler. */}
+        {entree && (
+          <div className="flex flex-col gap-1.5">
+            <span className={`${ETIQUETTE} px-1`}>{A_L_ARRIVEE.etiquette}</span>
+            <div role="group" aria-label={A_L_ARRIVEE.etiquette} className="grid grid-cols-2 gap-2">
+              {([true, false] as const).map((choix) => (
+                <button
+                  key={String(choix)}
+                  type="button"
+                  aria-pressed={confirmer === choix}
+                  onMouseDown={GARDE_LE_FOCUS}
+                  onClick={() => changer(setConfirmer)(choix)}
+                  className={`v4-appui squircle-sm flex flex-col items-start gap-1.5 p-3 text-left ${
+                    confirmer === choix ? "bg-v4-inverse text-v4-sur-inverse" : "bg-v4-carte"
+                  }`}
+                >
+                  <span className="flex w-full items-start justify-between gap-1.5 text-[15px] leading-tight font-semibold">
+                    {choix ? A_L_ARRIVEE.demander : A_L_ARRIVEE.toutSeul}
+                    {confirmer === choix && <span aria-hidden="true">✓</span>}
+                  </span>
+                  {choix && (
+                    <span className="squircle-sm bg-v4-entree px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-[#141414]">
+                      {A_L_ARRIVEE.conseille}
+                    </span>
+                  )}
+                  <span className={`text-[13px] leading-snug ${confirmer === choix ? "text-v4-discret-inverse" : "text-v4-discret"}`}>
+                    {choix ? A_L_ARRIVEE.aideDemander : A_L_ARRIVEE.aideToutSeul}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <label className={`${CHAMP} ecran-bas:h-10`}>
           <span className={`${ETIQUETTE} w-11 shrink-0`}>Nom</span>
           <input
@@ -338,32 +374,6 @@ export function FormulaireAbonnementV4({
             ))}
           </div>
         </div>
-
-        {/* Une entrée : me demander le jour prévu, ou l'ajouter toute seule. */}
-        {entree && (
-          <div className="flex flex-col gap-1.5">
-            <span className={`${ETIQUETTE} px-1 pt-1`}>{A_L_ARRIVEE.etiquette}</span>
-            <div role="group" aria-label={A_L_ARRIVEE.etiquette} className="squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1">
-              {([true, false] as const).map((choix) => (
-                <button
-                  key={String(choix)}
-                  type="button"
-                  aria-pressed={confirmer === choix}
-                  onMouseDown={GARDE_LE_FOCUS}
-                  onClick={() => changer(setConfirmer)(choix)}
-                  className={`v4-appui squircle-sm h-[38px] text-sm font-semibold ecran-bas:h-9 ${
-                    confirmer === choix ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"
-                  }`}
-                >
-                  {choix ? A_L_ARRIVEE.demander : A_L_ARRIVEE.toutSeul}
-                </button>
-              ))}
-            </div>
-            <p aria-live="polite" className="px-1 text-[13px] leading-snug text-v4-discret">
-              {confirmer ? A_L_ARRIVEE.aideDemander : A_L_ARRIVEE.aideToutSeul}
-            </p>
-          </div>
-        )}
 
         {/* Catégorie : pas pour un virement d'épargne. */}
         {!epargne && (

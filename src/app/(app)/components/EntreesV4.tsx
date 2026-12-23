@@ -8,17 +8,24 @@ import { Tourne } from "@/components/v4/Icone";
 import { montantSaisi } from "@/lib/ajout-v4";
 import {
   AUTRE_MONTANT,
+  bandeEntrees,
   BOUTONS_ENTREE,
   boutonAutreMontant,
   detailEntree,
   ETIQUETTE_ENTREES,
   ligneGroupe,
+  ligneSuivante,
   PAS_ENCORE_OK,
   PHRASE_ATTENTE,
   phraseAutreMontant,
+  phraseRecu,
+  QUEL_ARGENT,
   questionEntree,
+  RETOUR,
   titreGroupe,
+  titreRecu,
   type EntreeAttendue,
+  type EntreeEnAvance,
 } from "@/lib/entrees-v4";
 import { confirmerEntreeV4, pasEncoreEntreeV4 } from "../subscriptions/actions";
 
@@ -100,11 +107,19 @@ export function ReponseEntree({ entree, apres }: { entree: EntreeAttendue; apres
   );
 }
 
-/** Feuille « Autre montant » : le vrai montant reçu ; l'abonnement garde le sien. */
-function AutreMontant({ entree, apres }: { entree: EntreeAttendue; apres?: () => void }) {
+/**
+ * Feuille « Autre montant » : le vrai montant reçu ; l'abonnement garde le sien.
+ * `avance` (bande « Ajouter ma paie ») : le montant prévu déjà rempli, et le
+ * focus sur la feuille plutôt que sur le montant (le clavier du téléphone ne
+ * s'ouvre pas tout seul ; Entrée valide sur PC).
+ */
+function AutreMontant({ entree, apres, avance }: { entree: EntreeAttendue; apres?: () => void; avance?: { today: string; suivante: string } }) {
   const router = useRouter();
   const fermer = useFermerFeuille();
-  const [texte, setTexte] = useState("");
+  const formulaire = useRef<HTMLFormElement>(null);
+  // Ouverte après un choix dans la liste : le focus suit (fermée, sans effet).
+  useEffect(() => formulaire.current?.focus(), []);
+  const [texte, setTexte] = useState(avance ? entree.montant.toFixed(2).replace(".", ",") : "");
   const [fini, setFini] = useState(false);
   const { etat: etatBrut, lancer } = useEnregistrerPuis(() => {
     setFini(true);
@@ -117,17 +132,29 @@ function AutreMontant({ entree, apres }: { entree: EntreeAttendue; apres?: () =>
 
   function envoyer(e: React.FormEvent) {
     e.preventDefault();
-    if (montant > 0) lancer(() => confirmerEntreeV4(entree.id, texte.replace(/,$/, "")));
+    if (montant > 0) lancer(() => confirmerEntreeV4(entree.id, texte.replace(/,$/, ""), !!avance));
   }
 
   return (
-    <form onSubmit={envoyer} className="flex min-h-0 flex-col gap-3">
+    <form
+      ref={avance ? formulaire : undefined}
+      onSubmit={envoyer}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) {
+          e.preventDefault();
+          e.currentTarget.requestSubmit();
+        }
+      }}
+      tabIndex={avance ? -1 : undefined}
+      data-focus-initial={avance ? "" : undefined}
+      className="flex min-h-0 flex-col gap-3 outline-none"
+    >
       <label className="flex h-[84px] shrink-0 flex-col items-center justify-center gap-0.5">
         <span className={ETIQUETTE}>{AUTRE_MONTANT.etiquette}</span>
         <span className={`v4-chiffres flex items-end text-[60px] tabular-nums ${montant > 0 ? "text-v4-entree" : "text-v4-discret"}`}>
           {montant > 0 && <span aria-hidden="true">+</span>}
           <input
-            data-focus-initial=""
+            data-focus-initial={avance ? undefined : ""}
             inputMode="decimal"
             enterKeyHint="done"
             autoComplete="off"
@@ -146,7 +173,14 @@ function AutreMontant({ entree, apres }: { entree: EntreeAttendue; apres?: () =>
           </span>
         </span>
       </label>
-      <p className="text-center text-[15px] leading-snug text-v4-discret">{phraseAutreMontant(entree.montant)}</p>
+      {avance ? (
+        <div className="flex flex-col gap-1 text-center text-[15px] leading-snug text-v4-discret">
+          <p>{phraseRecu(entree, avance.today)}</p>
+          <p className="font-semibold text-v4-encre">{ligneSuivante(entree, avance.suivante)}</p>
+        </div>
+      ) : (
+        <p className="text-center text-[15px] leading-snug text-v4-discret">{phraseAutreMontant(entree.montant)}</p>
+      )}
       <ErreurBas etat={etat} />
       <button
         type="submit"
@@ -221,5 +255,85 @@ export function CarteEntreesV4({ entrees, style }: { entrees: EntreeAttendue[]; 
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * La bande « Ajouter ma paie » de l'accueil (retouche 2 de l'étape F) : pour
+ * une paie arrivée en avance, ou plus tôt dans la journée après « Pas encore ».
+ * Une entrée : sa feuille, montant prévu déjà rempli. Plusieurs : la feuille
+ * demande laquelle. Les entrées viennent de l'accueil (dansLaBande).
+ */
+export function BandeEntreesV4({ entrees, today, style }: { entrees: EntreeEnAvance[]; today: string; style?: React.CSSProperties }) {
+  const [choisie, setChoisie] = useState<EntreeEnAvance | null>(null);
+  // Dès l'envoi, la feuille garde son contenu jusqu'à ce qu'elle soit fermée :
+  // la page relue (l'action la relit dès sa réponse) ne le change pas.
+  const [figees, setFigees] = useState<EntreeEnAvance[] | null>(null);
+  const liste = figees ?? entrees;
+  if (liste.length === 0) return null;
+  const { titre, detail } = bandeEntrees(liste);
+  const seule = liste.length === 1 ? liste[0] : null;
+  const e = seule ?? choisie;
+  return (
+    <div className="v4-monte col-span-full" style={style}>
+      <Feuille
+        titre={seule ? titreRecu(seule) : titre}
+        onFerme={() => {
+          setChoisie(null);
+          setFigees(null);
+        }}
+        classeBouton="v4-appui squircle flex w-full items-center gap-3 bg-v4-entree-fond px-4 py-3 text-left lg:px-[22px]"
+        bouton={
+          <>
+            <span className="squircle-sm flex h-[38px] w-[38px] shrink-0 items-center justify-center bg-v4-entree text-[#141414]">
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 5L5 15M5 8v7h7" />
+              </svg>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-[16px] font-semibold">{titre}</span>
+              <span className="truncate text-[13px] text-v4-entree-petit">{detail}</span>
+            </span>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="shrink-0">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+          </>
+        }
+      >
+        {e ? (
+          <div onSubmitCapture={() => setFigees(liste)} className="flex min-h-0 flex-col gap-2">
+            {!seule && (
+              <>
+                <button type="button" onClick={() => setChoisie(null)} className="v4-appui flex min-h-11 items-center self-start text-[15px] font-semibold">
+                  {RETOUR}
+                </button>
+                <p className="text-center text-[19px] leading-snug font-semibold">{titreRecu(e)}</p>
+              </>
+            )}
+            <AutreMontant key={e.id} entree={e} avance={{ today, suivante: e.suivante }} />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 pb-2">
+            <p className="text-[19px] leading-snug font-semibold">{QUEL_ARGENT}</p>
+            <ul className="flex flex-col gap-1.5">
+              {liste.map((x) => (
+                <li key={x.id}>
+                  <button
+                    type="button"
+                    onClick={() => setChoisie(x)}
+                    className="v4-appui squircle-sm flex min-h-12 w-full items-center justify-between gap-3 bg-v4-tuile px-4 py-2 text-left text-[15px] font-semibold"
+                  >
+                    <span className="min-w-0">{ligneGroupe(x)}</span>
+                    <span aria-hidden="true" className="text-v4-discret">
+                      ›
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Feuille>
+    </div>
   );
 }

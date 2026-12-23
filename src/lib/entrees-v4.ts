@@ -1,6 +1,8 @@
+import { addDaysToDateString } from "./dates";
 import { formatDateShort } from "./format";
 import { montantV4 } from "./montant-v4";
 import type { NotificationPush } from "./push/contenu";
+import { nextOccurrence, type SubscriptionFrequency } from "./subscriptions/compute";
 
 // « Tu as bien reçu ta paie ? » (V4, étape F, textes validés par Tom le
 // 23/12/2026). Une entrée « Me demander » (migration 0037) n'est comptée
@@ -75,10 +77,10 @@ export const boutonAutreMontant = (montant: number) => (montant > 0 ? `Ajouter $
 export const A_L_ARRIVEE = {
   etiquette: "À l'arrivée",
   demander: "Me demander",
+  conseille: "Conseillé pour une paie",
   toutSeul: "Ajouter tout seul",
   aideDemander: "Le jour prévu, TCIF te demande si l'argent est arrivé. Rien n'est compté avant ta réponse.",
-  aideToutSeul:
-    "Ajouté tout seul le jour prévu, et compté d'avance dans tes jours restants. Pour un paiement sûr, comme un client prélevé par GoCardless.",
+  aideToutSeul: "Ajouté le jour prévu et compté d'avance. Pour un paiement sûr, comme un client prélevé par GoCardless.",
 } as const;
 
 /** Détail d'un abonnement en attente. */
@@ -102,3 +104,58 @@ export function notificationEntrees(entrees: EntreeAttendue[], url: string): Not
         : `Les ${euros(e.montant)} de ${e.nom} devaient arriver aujourd'hui${sur}. Tu les as reçus ?`;
   return { title: INTERRUPTEUR_ENTREES.nom, body, url };
 }
+
+// La bande « Ajouter ma paie » de l'accueil (retouche 2 de l'étape F, textes
+// validés par Tom) : ajouter une entrée « Me demander » quand l'argent arrive
+// en avance, ou plus tôt dans la journée après « Pas encore ».
+
+/** La bande montre une entrée à 7 jours ou moins de sa date (date passée comprise) : une fois la paie ajoutée, pas celle du mois suivant tout de suite. */
+export const BANDE_JOURS = 7;
+
+/** Une entrée « Me demander » à 7 jours ou moins de sa date, ou déjà passée. */
+export function aSeptJours(a: LigneEntree, today: string): boolean {
+  return a.sens === "income" && a.confirmer === true && a.next_billing_date <= addDaysToDateString(today, BANDE_JOURS);
+}
+
+/** Dans la bande : sauf le jour où la carte pose déjà la question (elle fait la même chose). */
+export const dansLaBande = (a: LigneEntree, today: string) => aSeptJours(a, today) && !questionDue(a, today);
+
+/** La date prévue après celle que l'entrée ajoutée aujourd'hui règle : au moins une échéance plus loin, et après aujourd'hui. */
+export function echeanceApres(date: string, frequency: SubscriptionFrequency, jour: number | null | undefined, today: string): string {
+  let d = date;
+  for (let i = 0; i < 60; i++) {
+    d = nextOccurrence(d, frequency, jour ?? undefined);
+    if (d > today) break;
+  }
+  return d;
+}
+
+/** Une entrée de la bande, avec sa date prévue suivante. */
+export type EntreeEnAvance = EntreeAttendue & { suivante: string };
+
+/** Le bouton : « Ajouter ma paie », « Studio Martin a payé », ou « Argent reçu » s'il y en a plusieurs. */
+export function bandeEntrees(entrees: Pick<EntreeAttendue, "nom" | "montant" | "date">[]): { titre: string; detail: string } {
+  const [e] = entrees;
+  if (entrees.length > 1) return { titre: "Argent reçu", detail: entrees.map((x) => x.nom).join(", ") };
+  return { titre: estPaie(e.nom) ? "Ajouter ma paie" : `${e.nom} a payé`, detail: `${euros(e.montant)} prévus le ${formatDateShort(e.date)}` };
+}
+
+export const QUEL_ARGENT = "Quel argent est arrivé ?";
+export const RETOUR = "← Retour";
+export const DEJA_ENREGISTRE = "Déjà enregistré aujourd'hui.";
+
+/** Titre de la feuille : « Paie reçue ? », « Studio Martin a payé ? ». */
+export const titreRecu = (e: Pick<EntreeAttendue, "nom">) => (estPaie(e.nom) ? "Paie reçue ?" : `${e.nom} a payé ?`);
+
+/** « C'est la paie prévue le 27 décembre. Elle est ajoutée aujourd'hui sur Perso : le 27, TCIF ne te demandera rien. » */
+export function phraseRecu(e: Pick<EntreeAttendue, "nom" | "date" | "compte">, today: string): string {
+  const sur = e.compte ? ` sur ${e.compte}` : "";
+  const debut = estPaie(e.nom)
+    ? `C'est la paie prévue le ${jourMois(e.date)}. Elle est ajoutée aujourd'hui${sur}`
+    : `C'est le paiement prévu le ${jourMois(e.date)}. Il est ajouté aujourd'hui${sur}`;
+  return e.date > today ? `${debut} : le ${jourMois(e.date).split(" ")[0]}, TCIF ne te demandera rien.` : `${debut}.`;
+}
+
+/** « Prochaine paie prévue : 1 550,00 € le 27 janvier. » */
+export const ligneSuivante = (e: Pick<EntreeAttendue, "nom" | "montant">, suivante: string) =>
+  `${estPaie(e.nom) ? "Prochaine paie prévue" : "Prochain paiement prévu"} : ${euros(e.montant)} le ${jourMois(suivante)}.`;

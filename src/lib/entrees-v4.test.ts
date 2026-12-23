@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  A_L_ARRIVEE,
+  bandeEntrees,
   boutonAutreMontant,
+  dansLaBande,
+  echeanceApres,
+  ligneSuivante,
+  phraseRecu,
+  titreRecu,
   detailEntree,
   enAttente,
   enAttenteDepuis,
@@ -64,5 +71,54 @@ describe("quand la question est posée", () => {
     expect(questionDue({ ...ligne, sens: "expense" }, "2026-12-27")).toBe(false);
     expect(questionDue({ ...ligne, confirmer: false }, "2026-12-27")).toBe(false);
     expect(enAttente({ ...ligne, confirmer: false }, "2026-12-27")).toBe(false);
+  });
+});
+
+describe("retouches de l'étape F : « À l'arrivée » et « Ajouter ma paie »", () => {
+  it("les deux cartes « À l'arrivée »", () => {
+    expect(A_L_ARRIVEE.conseille).toBe("Conseillé pour une paie");
+    expect(A_L_ARRIVEE.aideDemander).toBe("Le jour prévu, TCIF te demande si l'argent est arrivé. Rien n'est compté avant ta réponse.");
+    expect(A_L_ARRIVEE.aideToutSeul).toBe("Ajouté le jour prévu et compté d'avance. Pour un paiement sûr, comme un client prélevé par GoCardless.");
+  });
+
+  it("la bande et sa feuille, avec de vrais chiffres", () => {
+    const martin = { ...client, date: "2027-01-05" };
+    expect(n(bandeEntrees([paie]).titre)).toBe("Ajouter ma paie");
+    expect(n(bandeEntrees([paie]).detail)).toBe("1 550,00 € prévus le 27 déc.");
+    expect(n(bandeEntrees([martin]).titre)).toBe("Studio Martin a payé");
+    expect(n(bandeEntrees([martin]).detail)).toBe("480,00 € prévus le 5 janv.");
+    expect(bandeEntrees([paie, martin])).toEqual({ titre: "Argent reçu", detail: "Paie, Studio Martin" });
+    expect(titreRecu(paie)).toBe("Paie reçue ?");
+    expect(titreRecu(martin)).toBe("Studio Martin a payé ?");
+    const AUJ = "2026-12-23";
+    expect(phraseRecu(paie, AUJ)).toBe("C'est la paie prévue le 27 décembre. Elle est ajoutée aujourd'hui sur Perso : le 27, TCIF ne te demandera rien.");
+    expect(phraseRecu({ ...paie, date: "2026-12-20" }, AUJ)).toBe("C'est la paie prévue le 20 décembre. Elle est ajoutée aujourd'hui sur Perso.");
+    expect(phraseRecu({ ...paie, date: AUJ }, AUJ)).toBe("C'est la paie prévue le 23 décembre. Elle est ajoutée aujourd'hui sur Perso.");
+    expect(phraseRecu(martin, AUJ)).toBe("C'est le paiement prévu le 5 janvier. Il est ajouté aujourd'hui sur Pro : le 5, TCIF ne te demandera rien.");
+    expect(phraseRecu({ ...martin, date: "2027-01-01" }, AUJ)).toContain(": le 1er, TCIF");
+    expect(n(ligneSuivante(paie, "2027-01-27"))).toBe("Prochaine paie prévue : 1 550,00 € le 27 janvier.");
+    expect(n(ligneSuivante(martin, "2027-02-05"))).toBe("Prochain paiement prévu : 480,00 € le 5 février.");
+  });
+
+  it("la bande : à 7 jours ou moins, date passée comprise, sauf le jour de la question", () => {
+    const AUJ = "2026-12-23";
+    const e = (next_billing_date: string, autres = {}) => ({ sens: "income", confirmer: true, next_billing_date, redemander_le: null, ...autres });
+    expect(dansLaBande(e("2026-12-30"), AUJ)).toBe(true); // 7 jours avant
+    expect(dansLaBande(e("2026-12-31"), AUJ)).toBe(false); // 8 jours : caché
+    expect(dansLaBande(e("2027-01-27"), AUJ)).toBe(false); // juste après l'ajout de la paie
+    expect(dansLaBande(e("2026-12-20"), AUJ)).toBe(false); // passée, la carte la pose
+    expect(dansLaBande(e("2026-12-20", { redemander_le: "2026-12-24" }), AUJ)).toBe(true); // après « Pas encore »
+    expect(dansLaBande(e("2026-12-27", { confirmer: false }), AUJ)).toBe(false); // « Ajouter tout seul »
+    expect(dansLaBande(e("2026-12-27", { sens: "expense" }), AUJ)).toBe(false);
+  });
+
+  it("la date suivante : la paie ajoutée règle sa date, la suivante vient après", () => {
+    const AUJ = "2026-12-23";
+    expect(echeanceApres("2026-12-27", "monthly", 27, AUJ)).toBe("2027-01-27"); // en avance
+    expect(echeanceApres("2026-12-20", "monthly", 20, AUJ)).toBe("2027-01-20"); // en retard
+    expect(echeanceApres(AUJ, "monthly", 23, AUJ)).toBe("2027-01-23"); // le jour même
+    expect(echeanceApres("2026-10-23", "monthly", 23, AUJ)).toBe("2027-01-23"); // plusieurs mois sans réponse
+    expect(echeanceApres("2026-12-27", "annual", 27, AUJ)).toBe("2027-12-27");
+    expect(echeanceApres("2027-01-31", "monthly", 31, "2027-01-25")).toBe("2027-02-28");
   });
 });

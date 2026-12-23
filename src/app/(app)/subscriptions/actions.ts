@@ -5,10 +5,10 @@ import { lireMontant } from "@/lib/montant";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { creerCompteEpargne } from "@/lib/accounts/create";
-import { jourDe, nextOccurrence } from "@/lib/subscriptions/compute";
+import { jourDe } from "@/lib/subscriptions/compute";
 import { moisDe, nouvelleEcheance, premiereEcheance } from "@/lib/abonnements-v4";
 import { addDaysToDateString, todayDateString } from "@/lib/dates";
-import { enAttente } from "@/lib/entrees-v4";
+import { aSeptJours, DEJA_ENREGISTRE, echeanceApres, enAttente } from "@/lib/entrees-v4";
 
 function parseSubscriptionFormData(formData: FormData) {
   const categoryId = formData.get("category_id");
@@ -350,7 +350,12 @@ export async function derniersPrelevementsV4(
 // son montant prévu. « Pas encore » : la question revient demain.
 // ---------------------------------------------------------------------------
 
-export async function confirmerEntreeV4(id: string, montantRecu?: string): Promise<{ erreur?: string }> {
+/**
+ * « Oui » ou « Autre montant » : l'entrée en attente est ajoutée aujourd'hui.
+ * `enAvance` (bande « Ajouter ma paie ») : l'entrée est ajoutée aujourd'hui et
+ * règle sa date prévue, même pas encore arrivée (à 7 jours ou moins).
+ */
+export async function confirmerEntreeV4(id: string, montantRecu?: string, enAvance = false): Promise<{ erreur?: string }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -367,10 +372,12 @@ export async function confirmerEntreeV4(id: string, montantRecu?: string): Promi
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
-  // Déjà répondu (double appui, autre appareil) : rien à faire.
-  if (!a || !enAttente(a, today)) return {};
+  // Déjà répondu (double appui, autre appareil) : rien à faire. En avance,
+  // la date suivante est déjà loin : la paie vient d'être ajoutée.
+  if (!a) return {};
+  if (enAvance ? !aSeptJours(a, today) : !enAttente(a, today)) return enAvance ? { erreur: DEJA_ENREGISTRE } : {};
 
-  const { error } = await supabase.from("transactions").upsert(
+  const { data: ajoutee, error } = await supabase.from("transactions").upsert(
     {
       user_id: user.id,
       type: "income",
@@ -383,15 +390,17 @@ export async function confirmerEntreeV4(id: string, montantRecu?: string): Promi
       subscription_id: id,
     },
     { onConflict: "subscription_id,occurred_on", ignoreDuplicates: true },
-  );
+  ).select("id");
   if (error) {
     console.error("[entrees-v4] entrée non ajoutée", error);
     return { erreur: "Pas enregistré. Retente dans un instant." };
   }
+  // Une entrée de cet abonnement déjà ajoutée aujourd'hui : en avance, on ne
+  // saute pas une date de plus.
+  if (enAvance && !ajoutee?.length) return { erreur: DEJA_ENREGISTRE };
 
-  // L'échéance suivante, après aujourd'hui.
-  let prochaine = a.next_billing_date;
-  for (let i = 0; i < 60 && prochaine <= today; i++) prochaine = nextOccurrence(prochaine, a.frequency, a.jour_prelevement ?? undefined);
+  // L'échéance suivante, après aujourd'hui (et au moins une plus loin).
+  const prochaine = echeanceApres(a.next_billing_date, a.frequency, a.jour_prelevement, today);
   await supabase.from("subscriptions").update({ next_billing_date: prochaine, redemander_le: null }).eq("id", id).eq("user_id", user.id);
 
   revalidatePath("/", "layout");

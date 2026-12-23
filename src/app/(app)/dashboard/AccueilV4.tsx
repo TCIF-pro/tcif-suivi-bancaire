@@ -8,8 +8,8 @@ import { ligneAccueil, rythmeDemande } from "@/lib/rythme-v4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
 import { BoutonAjout } from "../components/AjoutV4";
 import { FeuilleRythme, LigneRythme } from "../components/RythmeV4";
-import { CarteEntreesV4 } from "../components/EntreesV4";
-import { questionDue, type EntreeAttendue } from "@/lib/entrees-v4";
+import { BandeEntreesV4, CarteEntreesV4 } from "../components/EntreesV4";
+import { dansLaBande, echeanceApres, questionDue, type EntreeAttendue, type EntreeEnAvance } from "@/lib/entrees-v4";
 
 // Accueil de la V4 (chantier 3), affiché par dashboard/page.tsx aux seuls
 // comptes V4. Une seule page pour toutes les largeurs (maquettes « Accueil »
@@ -111,26 +111,28 @@ export async function AccueilV4() {
   const supabase = await createClient();
   const today = todayDateString();
   // Lu à part : sans la migration 0036, le rythme reste simplement éteint.
-  const [tous, user, { data: reglage }, { data: dues }] = await Promise.all([
+  const [tous, user, { data: reglage }, { data: aConfirmer }] = await Promise.all([
     comptesV4(today),
     utilisateurConnecte(),
     supabase.from("user_settings").select("rythme_depense").maybeSingle(),
-    // « Tu as bien reçu ta paie ? » (étape F) : les entrées « Me demander » arrivées à échéance.
+    // « Tu as bien reçu ta paie ? » et « Ajouter ma paie » (étape F) : les entrées « Me demander ».
     supabase
       .from("subscriptions")
-      .select("id, name, amount, next_billing_date, redemander_le, account_id, sens, confirmer")
+      .select("id, name, amount, frequency, jour_prelevement, next_billing_date, redemander_le, account_id, sens, confirmer")
       .eq("is_active", true)
       .eq("sens", "income")
       .eq("confirmer", true)
-      .lte("next_billing_date", today)
       .order("next_billing_date"),
   ]);
-  const entrees: EntreeAttendue[] = (dues ?? [])
-    .filter((d) => questionDue(d, today))
-    .flatMap((d) => {
-      const compte = tous.find((c) => c.id === d.account_id);
-      return compte ? [{ id: d.id, nom: d.name, montant: Number(d.amount), date: d.next_billing_date, compte: compte.name }] : [];
-    });
+  const versEntree = (d: NonNullable<typeof aConfirmer>[number]): EntreeAttendue[] => {
+    const compte = tous.find((c) => c.id === d.account_id);
+    return compte ? [{ id: d.id, nom: d.name, montant: Number(d.amount), date: d.next_billing_date, compte: compte.name }] : [];
+  };
+  // La carte : la question du jour. La bande : à 7 jours ou moins, hors question du jour.
+  const entrees = (aConfirmer ?? []).filter((d) => questionDue(d, today)).flatMap(versEntree);
+  const enAvance: EntreeEnAvance[] = (aConfirmer ?? [])
+    .filter((d) => dansLaBande(d, today))
+    .flatMap((d) => versEntree(d).map((e) => ({ ...e, suivante: echeanceApres(d.next_billing_date, d.frequency, d.jour_prelevement, today) })));
   const { comptes, tresorerie, prelevements, operations, depenses } = await chargerAccueilV4(
     supabase,
     today,
@@ -212,6 +214,9 @@ export async function AccueilV4() {
           })}
         </div>
       )}
+
+      {/* « Ajouter ma paie » : sous les soldes, sur toute la largeur. */}
+      <BandeEntreesV4 entrees={enAvance} today={today} style={rang(1)} />
 
       {/* 2. Jours restants (compte principal) et le gros bouton. */}
       {tresorerie && (
