@@ -47,6 +47,18 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 - **Notes** : la V4 ne les montre pas et n'y touche pas (celles de l'ancienne
   interface restent en base).
 
+## Factures (chantier 7)
+
+- **Pas de recherche** dans la page Factures V4 (décision de Tom). À ajouter
+  si la liste devient longue.
+- **Date du paiement** : en V4, « Je l'ai payée / encaissée » crée
+  l'opération à la date du jour ; l'ancienne interface la crée à la date de
+  la facture. Modifier une facture payée ne déplace jamais la date de son
+  opération.
+- **Pas d'« Archiver » en V4.** Une facture archivée avec son opération est
+  montrée « Payée » ; archivée sans opération, elle est cachée. Un devis
+  accepté (`converted`) est caché : sa facture prend la suite.
+
 ## Chantier 8 (réglages)
 
 - Choix du thème Clair / Auto / Sombre (demande une migration) ; Sombre forcé
@@ -92,5 +104,14 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   `updateSubscription`, `deleteSubscription`, `toggleSubscriptionActive`).
   Garder les deux adresses : pour les comptes V4, elles renvoient déjà vers
   la feuille (`?nouveau=1`) et le détail (`?abo=…`).
+- **Factures** : retirer l'ancienne liste (la partie « sans marqueur » de
+  `invoices/(liste)/page.tsx` et son squelette dans `loading.tsx`), l'ancien
+  import (`invoices/upload`, sauf `MESSAGES_ERREUR` et
+  `codeErreurStockage` que la V4 réutilise : les déplacer), l'ancien détail
+  (`invoices/[id]/page.tsx` et la variante `v4:hidden` de son
+  `loading.tsx`) et les anciennes actions de `invoices/actions.ts`. Garder
+  les adresses `/invoices/upload` et `/invoices/{id}` : pour les comptes V4,
+  elles renvoient déjà vers la feuille d'import (`?importer=1`) et le détail
+  (`?facture=…`). Garder `/invoices/{id}/pdf`.
 - Passer la migration 0034 (`cache_accueil`) sur la PROD avant la mise en
   ligne ; `apple-pay` sur `main` avant `v4-socle`.

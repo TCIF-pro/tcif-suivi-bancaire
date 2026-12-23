@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { estDemo } from "@/lib/auth/roles";
+import { estDemo, voitInterfaceV4 } from "@/lib/auth/roles";
 import { IndisponibleEnDemo } from "../../components/IndisponibleEnDemo";
 import { FormulaireImport } from "./FormulaireImport";
 
@@ -11,6 +11,8 @@ export default async function UploadInvoicePage() {
   } = await supabase.auth.getUser();
 
   if (!user) redirect("/login");
+  // Comptes V4 : l'import se fait dans la page Factures (feuille d'import ouverte).
+  if (voitInterfaceV4(user)) redirect("/invoices?importer=1");
 
   if (estDemo(user)) {
     return (

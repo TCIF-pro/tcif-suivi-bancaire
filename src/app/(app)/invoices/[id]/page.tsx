@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { notFound, redirect } from "next/navigation";
+import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { formatCurrency, formatDateLong } from "@/lib/format";
 import { PdfViewer } from "../components/PdfViewer";
 import { InvoiceReviewForm } from "../components/InvoiceReviewForm";
@@ -32,6 +33,8 @@ const STATUS_BADGE_CLASSES: Record<string, string> = {
 
 export default async function InvoiceDetailPage({ params }: InvoiceDetailPageProps) {
   const { id } = await params;
+  // Comptes V4 : le détail s'ouvre dans la page Factures.
+  if (voitInterfaceV4(await utilisateurConnecte())) redirect(`/invoices?facture=${encodeURIComponent(id)}`);
   const supabase = await createClient();
 
   const { data: invoice } = await supabase

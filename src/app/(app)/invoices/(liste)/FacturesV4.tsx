@@ -1,4 +1,4 @@
-import { comptesV4, createClient, donneesAjoutV4 } from "@/lib/supabase/server";
+import { comptesV4, createClient, donneesAjoutV4, utilisateurConnecte } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerFacturesV4, compteParDefautFacture } from "@/lib/factures-v4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
@@ -11,8 +11,9 @@ import { CARTE, CARTES, ENTETE, LIGNE, LIGNE_PLEINE, PAGE, PUCES, SENS, TABLEAU 
 // devis de tous les comptes visibles, lus une fois ; le compte, le sens et
 // les filtres trient sur place (ListeFacturesV4.tsx).
 
-export async function FacturesV4({ compte }: { compte?: string }) {
+export async function FacturesV4({ compte, facture, importer }: { compte?: string; facture?: string; importer?: boolean }) {
   const supabase = await createClient();
+  const user = await utilisateurConnecte();
   const [comptes, { categories }] = await Promise.all([comptesV4(todayDateString()), donneesAjoutV4()]);
   const donnees = await chargerFacturesV4(supabase, comptes);
   const parDefaut = compteParDefautFacture(comptes);
@@ -35,6 +36,9 @@ export async function FacturesV4({ compte }: { compte?: string }) {
       compteParDefaut={parDefaut ? { id: parDefaut.id, nom: parDefaut.name } : null}
       today={todayDateString()}
       compteInitial={compte}
+      userId={user?.id ?? ""}
+      factureOuverte={facture}
+      importer={importer}
     />
   );
 }

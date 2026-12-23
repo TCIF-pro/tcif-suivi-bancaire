@@ -7,8 +7,9 @@ import { TAILLE_MAX_PDF, TAILLE_MAX_PDF_MO } from "@/lib/pdf/limites";
 import { enregistrerFactureImportee } from "../actions";
 
 // Messages associés aux codes d'erreur. Ils disent ce qui s'est passé ET quoi
-// faire, jamais juste « une erreur est survenue ».
-const MESSAGES_ERREUR: Record<string, string> = {
+// faire, jamais juste « une erreur est survenue ». Repris par l'import V4
+// ((liste)/ImportFactureV4.tsx).
+export const MESSAGES_ERREUR: Record<string, string> = {
   session:
     "Ta session a expiré pendant l'envoi. Reconnecte-toi, puis retente l'import.",
   "fichier-vide": "Aucun fichier reçu. Choisis un PDF avant de valider.",
@@ -19,13 +20,13 @@ const MESSAGES_ERREUR: Record<string, string> = {
   enregistrement: "La facture n'a pas pu être créée. Retente dans un instant.",
 };
 
-const MESSAGE_PAR_DEFAUT =
+export const MESSAGE_PAR_DEFAUT =
   "L'import a échoué. Retente, et préviens-moi si ça se reproduit.";
 
 // Traduit un refus du stockage en code d'erreur. Les codes viennent de l'API
 // Storage de Supabase : EntityTooLarge et InvalidMimeType correspondent aux
 // règles posées par la migration 0020.
-function codeErreurStockage(erreur: { code?: string; statusCode?: string }): string {
+export function codeErreurStockage(erreur: { code?: string; statusCode?: string }): string {
   if (erreur.code === "EntityTooLarge" || erreur.statusCode === "413") return "trop-lourd";
   if (erreur.code === "InvalidMimeType" || erreur.statusCode === "415") return "pas-un-pdf";
   return "storage";

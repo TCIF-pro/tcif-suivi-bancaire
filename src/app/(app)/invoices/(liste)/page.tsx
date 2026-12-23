@@ -6,14 +6,17 @@ import { InvoiceList, type InvoiceRow } from "../components/InvoiceList";
 import { FacturesV4 } from "./FacturesV4";
 
 interface InvoicesPageProps {
-  // `compte` : V4 seulement (FacturesV4.tsx), le compte affiché.
-  searchParams: Promise<{ doc_type?: string; status?: string; compte?: string }>;
+  // V4 seulement (FacturesV4.tsx) : le compte affiché, la facture ou
+  // l'import à ouvrir à l'arrivée (anciennes adresses, voir upload/ et [id]/).
+  searchParams: Promise<{ doc_type?: string; status?: string; compte?: string; facture?: string; importer?: string }>;
 }
 
 export default async function InvoicesPage({ searchParams }: InvoicesPageProps) {
   const params = await searchParams;
   // Comptes V4 : la nouvelle page. Sans le marqueur, rien ne change.
-  if (voitInterfaceV4(await utilisateurConnecte())) return <FacturesV4 compte={params.compte} />;
+  if (voitInterfaceV4(await utilisateurConnecte())) {
+    return <FacturesV4 compte={params.compte} facture={params.facture} importer={params.importer === "1"} />;
+  }
 
   const supabase = await createClient();
 

@@ -6,7 +6,8 @@ import { Bloc, EcranDeChargement } from "@/components/Squelette";
 // formulaire n'arrive pas plus haut qu'il ne finira.
 export default function ChargementFacture() {
   return (
-    <EcranDeChargement quoi="de la facture">
+    // Comptes V4 : rien, le temps d'être renvoyé vers la page Factures (page.tsx).
+    <EcranDeChargement quoi="de la facture" className="flex flex-col gap-6 v4:hidden">
       <div className="flex flex-col">
         <Bloc className="h-8 w-64 max-w-full" />
         <div className="mt-3 flex items-center gap-2">
