@@ -5,6 +5,7 @@ import { prevenir } from "./prevenir";
 import { parseAccountKind } from "@/lib/accounts/balance";
 import { tresorerieDuCompte } from "@/lib/runway/compte";
 import { adresseDeLApp } from "@/lib/app-url";
+import { rythmeDemande } from "@/lib/rythme-v4";
 import { deciderAlerte, emailAlerte, notificationAlerte } from "./tresorerie";
 
 // Étape « alertes de trésorerie » de la tâche du matin. `admin` : client
@@ -31,6 +32,16 @@ export async function envoyerAlertesTresorerie(admin: SupabaseClient, today: str
     if (r.alerte_tresorerie === false) destinataires.delete(r.user_id);
   }
 
+  // Rythme de dépense (étape E) : comptes V4 dont l'interrupteur est allumé.
+  // Lu à part : sans la migration 0036, les alertes partent comme avant.
+  const { data: rythmes } = await admin
+    .from("user_settings")
+    .select("user_id, rythme_depense")
+    .eq("rythme_depense", true)
+    .in("user_id", [...destinataires.keys()]);
+  const utilisateurs = new Map(listeUtilisateurs.users.map((u) => [u.id, u]));
+  const avecRythme = new Set((rythmes ?? []).filter((r) => rythmeDemande(utilisateurs.get(r.user_id) ?? null, r.rythme_depense)).map((r) => r.user_id));
+
   // Comptes courants seulement (un livret ne se vide pas tout seul), et pas
   // les comptes masqués.
   const { data: comptes, error: erreurComptes } = await admin
@@ -49,6 +60,8 @@ export async function envoyerAlertesTresorerie(admin: SupabaseClient, today: str
       admin,
       { ...compte, kind: parseAccountKind(compte.kind) },
       today,
+      undefined,
+      avecRythme.has(compte.user_id),
     );
     const decision = deciderAlerte(tresorerie, compte.alerte_tresorerie_envoyee_le);
 

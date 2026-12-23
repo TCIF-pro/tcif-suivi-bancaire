@@ -56,7 +56,7 @@ export interface Tresorerie extends RunwayResult {
 // période, lues seulement quand le rythme est demandé.
 // ponytail: une seule lecture, donc au plus 1 000 dépenses en 90 jours
 // (limite Supabase) ; lire par paquets si un compte en approche.
-async function rythmeDuCompte(supabase: SupabaseClient, compte: CompteBrut, today: string): Promise<Rythme | undefined> {
+export async function rythmeDuCompte(supabase: SupabaseClient, compte: CompteBrut, today: string): Promise<Rythme | undefined> {
   const { apres, encore } = periodeRythme(compte.starting_balance_date, today);
   if (encore > 0) return { etat: "recent", encore };
   const { data, error } = await supabase

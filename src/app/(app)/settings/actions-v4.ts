@@ -48,6 +48,12 @@ export async function changerAlerteV4(alerte: AlerteV4, active: boolean): Promis
   return ALERTES.includes(alerte) && typeof active === "boolean" ? enregistrer({ [alerte]: active }) : { erreur: ECHEC };
 }
 
+// « Compter mon rythme de dépense » (migration 0036, étape E). Le layout
+// revalidé refait l'accueil : les jours restants suivent tout de suite.
+export async function changerRythmeV4(actif: boolean): Promise<Reponse> {
+  return typeof actif === "boolean" ? enregistrer({ rythme_depense: actif }) : { erreur: ECHEC };
+}
+
 /** « Mon compte » : le prénom, gardé avec le compte de connexion (affichage seulement). */
 export async function changerPrenomV4(formData: FormData): Promise<Reponse> {
   const supabase = await createClient();

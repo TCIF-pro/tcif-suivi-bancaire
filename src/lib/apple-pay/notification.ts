@@ -3,7 +3,7 @@ import { doitSouscrire, type LigneAbonnement } from "@/lib/abonnement/regles";
 import { estAccesSuspendu, jamaisSuspendu } from "@/lib/auth/roles";
 import { formatCurrency } from "@/lib/format";
 import type { NotificationPush } from "@/lib/push/contenu";
-import type { RunwayResult } from "@/lib/runway/compute";
+import type { Tresorerie } from "@/lib/runway/compte";
 
 // Notification après un achat Apple Pay : la décision et le texte, sans accès
 // à la base ni envoi (testés dans notification.test.ts). L'envoi est dans
@@ -27,13 +27,15 @@ export function accesBloque(
 export interface CompteDeLAchat {
   nom: string;
   solde: number;
-  tresorerie: RunwayResult;
+  /** Avec `rythme` si le rythme de dépense est allumé (V4). */
+  tresorerie: Tresorerie;
 }
 
 /**
  * « -23,40 € · Supermarché » / « Ajouté tout seul sur Perso. Il te reste
  * 389,20 €, de quoi tenir 19 jours. » Les chiffres sont ceux du tableau de
- * bord (même calcul). Un appui ouvre l'opération (`url`).
+ * bord (même calcul). Un appui ouvre l'opération (`url`). Rythme de dépense
+ * compté (étape E) : « … de quoi tenir 34 jours à ton rythme. »
  */
 export function notificationAchat({
   montant,
@@ -58,6 +60,6 @@ export function notificationAchat({
   const duree =
     jours === 0
       ? "mais pas de quoi tenir jusqu'à demain"
-      : `de quoi tenir ${jours} jour${jours > 1 ? "s" : ""}`;
+      : `de quoi tenir ${jours} jour${jours > 1 ? "s" : ""}${compte.tresorerie.rythme?.etat === "calcule" ? " à ton rythme" : ""}`;
   return { title, body: `${debut}. Il te reste ${reste}, ${duree}.`, url };
 }

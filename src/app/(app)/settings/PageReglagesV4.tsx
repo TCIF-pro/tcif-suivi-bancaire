@@ -10,7 +10,9 @@ import { classeThemeV4, COOKIE_CACHE_MONTANTS, PRENOM_MAX, THEMES_V4, type Theme
 import { EtapesInstallation } from "../components/installation/EtapesInstallation";
 import { useEnvironnement } from "../components/installation/environnement";
 import { useNotificationsAppareil } from "./components/NotificationsAppareil";
-import { changerAlerteV4, changerCouleurV4, changerPrenomV4, changerThemeV4, type AlerteV4 } from "./actions-v4";
+import { phraseReglages, type RythmeCompte } from "@/lib/rythme-v4";
+import { FeuilleRythme, ouvrirRythme, Phrase } from "../components/RythmeV4";
+import { changerAlerteV4, changerCouleurV4, changerPrenomV4, changerRythmeV4, changerThemeV4, type AlerteV4 } from "./actions-v4";
 import { supprimerMonCompte, type EtatSuppression } from "./compte-actions";
 import { CARTE_SECTION, ENTETE_SECTION, ETIQUETTE, GRILLE, PAGE } from "./formes-v4";
 import {
@@ -37,6 +39,7 @@ const ICONES = {
   cloche: "M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5H4zM8.5 17h3",
   horloge: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM10 6.5V10l2.5 1.5",
   crayon: "M12.5 3.5l4 4L8 16H4v-4z",
+  courbe: "M3 14l4.5-4.5 3 3L17 6M12.5 6H17v4.5",
   telephone: "M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM9 15h2",
   etiquette: "M3 3h6.5L17 10.5 10.5 17 3 9.5zM6.5 6.5h.01",
   liste: "M7 5.5h10M7 10h10M7 14.5h10M3.5 5.5h.01M3.5 10h.01M3.5 14.5h.01",
@@ -113,7 +116,7 @@ function Interrupteur({
 }: {
   icone: string;
   nom: string;
-  aide: string;
+  aide: React.ReactNode;
   actif: boolean;
   onChange: (actif: boolean) => void;
 }) {
@@ -148,6 +151,8 @@ export interface ReglagesV4Props {
   cacheMontants: boolean;
   /** Absent : compte démo, sans alertes. `apresAchat` absent : Apple Pay pas installé. */
   alertes: { alerteTresorerie: boolean; rappelSaisie: boolean; apresAchat?: boolean; seuilJours: number; joursRappel: number } | null;
+  /** « Compter mon rythme de dépense » et le rythme de chaque compte courant. Absent : migration 0036 manquante. */
+  rythme: { actif: boolean; comptes: RythmeCompte[] } | null;
   organisation: {
     comptes: { id: string; nom: string }[];
     categories: { id: string; name: string }[];
@@ -233,6 +238,7 @@ export function PageReglagesV4(props: ReglagesV4Props) {
       <div className={GRILLE}>
         <Apparence theme={props.theme} couleur={props.couleur} cacheMontants={props.cacheMontants} />
         {props.alertes && <Notifications {...props.alertes} />}
+        {props.rythme && <Calcul {...props.rythme} />}
         <Section titre="Mon organisation">
           <Ligne icone={ICONES.carte} nom="Mes comptes" detail={organisation.comptes.map((c) => c.nom).join(", ")} href="/settings/comptes" />
           <Ligne icone={ICONES.etiquette} nom="Catégories" detail={String(organisation.categories.length)} onClick={ouvrir(EVENEMENT_CATEGORIES)} />
@@ -264,6 +270,7 @@ export function PageReglagesV4(props: ReglagesV4Props) {
       <FeuilleCategories categories={organisation.categories} />
       <FeuilleLibelles libelles={organisation.libelles} categories={organisation.categories} />
       <FeuilleExport comptes={organisation.comptes} />
+      {props.rythme && <FeuilleRythme comptes={props.rythme.comptes} />}
       {supprimable && (
         <Feuille titre="Supprimer mon compte" evenement={EVENEMENT_SUPPRIMER}>
           <SupprimerLeCompte />
@@ -427,6 +434,32 @@ function Notifications(props: NonNullable<ReglagesV4Props["alertes"]>) {
         onChange={(actif) => basculer("rappel_saisie", actif)}
       />
       <CetAppareil />
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Calcul : le rythme de dépense (étape E, textes validés par Tom le 23/12/2026)
+
+function Calcul({ actif: actifInitial, comptes }: NonNullable<ReglagesV4Props["rythme"]>) {
+  const { etat, lancer } = useEnregistrement();
+  const [actif, setActif] = useState(actifInitial);
+
+  async function basculer(a: boolean) {
+    setActif(a);
+    if (!(await lancer(() => changerRythmeV4(a)))) setActif(!a);
+  }
+
+  return (
+    <Section titre="Calcul" etat={etat}>
+      <Interrupteur
+        icone={ICONES.courbe}
+        nom="Compter mon rythme de dépense"
+        aide={<Phrase morceaux={phraseReglages(comptes, actif)} />}
+        actif={actif}
+        onChange={basculer}
+      />
+      <Ligne icone={ICONES.aide} nom="Comment ça marche ?" onClick={ouvrirRythme} />
     </Section>
   );
 }

@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { comptesV4, createClient } from "@/lib/supabase/server";
+import { comptesV4, createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
 import { montantV4 } from "@/lib/montant-v4";
+import { ligneAccueil, rythmeDemande } from "@/lib/rythme-v4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
 import { BoutonAjout } from "../components/AjoutV4";
+import { FeuilleRythme, LigneRythme } from "../components/RythmeV4";
 
 // Accueil de la V4 (chantier 3), affiché par dashboard/page.tsx aux seuls
 // comptes V4. Une seule page pour toutes les largeurs (maquettes « Accueil »
@@ -106,11 +108,19 @@ const nomDuMois = (date: string) =>
 export async function AccueilV4() {
   const supabase = await createClient();
   const today = todayDateString();
+  // Lu à part : sans la migration 0036, le rythme reste simplement éteint.
+  const [tous, user, { data: reglage }] = await Promise.all([
+    comptesV4(today),
+    utilisateurConnecte(),
+    supabase.from("user_settings").select("rythme_depense").maybeSingle(),
+  ]);
   const { comptes, tresorerie, prelevements, operations, depenses } = await chargerAccueilV4(
     supabase,
     today,
-    await comptesV4(today),
+    tous,
+    rythmeDemande(user, reglage?.rythme_depense),
   );
+  const rythme = tresorerie?.rythme ?? null;
   const plusGrosse = Math.max(0, ...depenses.categories.map((c) => c.montant));
 
   return (
@@ -183,10 +193,17 @@ export async function AccueilV4() {
             </span>
           )}
           <span className="v4-etiquette tracking-[0.1em] text-v4-discret-inverse">
-            {tresorerie.jusquau ? `Jusqu'au ${dateCourte(tresorerie.jusquau, true)}` : "Aucune dépense prévue"}
+            {tresorerie.jusquau
+              ? `Jusqu'au ${dateCourte(tresorerie.jusquau, true)}`
+              : rythme?.etat === "calcule" && tresorerie.jours === null
+                ? "Tes entrées couvrent tes dépenses"
+                : "Aucune dépense prévue"}
           </span>
+          {/* Rythme de dépense allumé : pourquoi ce chiffre ; un appui l'explique. */}
+          {rythme && <LigneRythme morceaux={ligneAccueil(rythme)} />}
         </section>
       )}
+      {tresorerie?.rythme && <FeuilleRythme comptes={[{ nom: tresorerie.nom, rythme: tresorerie.rythme }]} />}
       <BoutonAjouter seul={!tresorerie} className="v4-monte" style={rang(1)} />
 
       {/* 3. Les 3 prochains prélèvements. */}

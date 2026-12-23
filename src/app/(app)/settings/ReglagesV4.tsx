@@ -3,7 +3,9 @@ import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { estAdmin, estDemo, estGratuitAVie, voitApplePay } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import { premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
-import { jourAParis } from "@/lib/dates";
+import { jourAParis, todayDateString } from "@/lib/dates";
+import { parseAccountKind } from "@/lib/accounts/balance";
+import { rythmeDuCompte } from "@/lib/runway/compte";
 import { couleurChoisieV4 } from "@/lib/accent-v4";
 import { COOKIE_CACHE_MONTANTS, estThemeV4, initialeProfil } from "@/lib/reglages-v4";
 import { SEUIL_ALERTE_JOURS } from "@/lib/alertes/tresorerie";
@@ -36,6 +38,8 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
     { data: cle },
     { data: notifAchat },
     { data: ligneAbonnement },
+    { data: reglageRythme },
+    { data: courants },
   ] = await Promise.all([
     supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle(),
     supabase.from("user_settings").select("accent_color, accent_teinte").maybeSingle(),
@@ -48,7 +52,21 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
     avecAbonnement
       ? supabase.from("abonnements").select("statut, impaye_depuis, acces_jusqu_au").maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("user_settings").select("rythme_depense").maybeSingle(),
+    supabase
+      .from("accounts")
+      .select("id, name, kind, starting_balance, starting_balance_date")
+      .eq("kind", "checking")
+      .eq("is_archived", false)
+      .order("created_at", { ascending: true }),
   ]);
+
+  // Le rythme de chaque compte courant, allumé ou non : la phrase des
+  // Réglages montre ce que l'interrupteur changerait.
+  const today = todayDateString();
+  const rythmes = await Promise.all(
+    (courants ?? []).map(async (c) => ({ nom: c.name, rythme: await rythmeDuCompte(supabase, { ...c, kind: parseAccountKind(c.kind) }, today) })),
+  );
 
   const prenom = typeof user.user_metadata?.prenom === "string" && user.user_metadata.prenom ? user.user_metadata.prenom : null;
   const email = user.email ?? "";
@@ -79,6 +97,15 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
               seuilJours: SEUIL_ALERTE_JOURS,
               joursRappel: JOURS_AVANT_RAPPEL,
             }
+      }
+      // Sans la migration 0036 (lecture en échec), pas de section « Calcul ».
+      rythme={
+        reglageRythme
+          ? {
+              actif: reglageRythme.rythme_depense === true,
+              comptes: rythmes.flatMap((r) => (r.rythme ? [{ nom: r.nom, rythme: r.rythme }] : [])),
+            }
+          : null
       }
       organisation={{
         comptes: (comptes ?? []).map((c) => ({ id: c.id, nom: c.name })),

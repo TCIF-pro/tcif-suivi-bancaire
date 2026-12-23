@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseAccountKind, type AccountKind } from "./accounts/balance";
 import { filtreComptesVisibles } from "./accounts/visible";
 import { soldeDuCompte, tresorerieDuCompte, type CompteBrut } from "./runway/compte";
+import type { Rythme } from "./runway/rythme";
 import { daysBetween, startOfMonthDateString } from "./dates";
 import { formatHeure } from "./format";
 
@@ -165,7 +166,8 @@ export async function chargerComptesV4(supabase: SupabaseClient, today: string):
 export interface DonneesAccueilV4 {
   comptes: { id: string; nom: string; nature: AccountKind; solde: number }[];
   /** Jours restants du compte principal (Perso, sinon le premier compte courant). */
-  tresorerie: { nom: string; jours: number | null; jusquau: string | null } | null;
+  /** `rythme` : null sans rythme de dépense (interrupteur éteint, ou pas lu). */
+  tresorerie: { nom: string; jours: number | null; jusquau: string | null; rythme: Rythme | null } | null;
   prelevements: { id: string; nom: string; montant: number; date: string }[];
   /** meta : la ligne grise du téléphone ; sur PC la catégorie a sa colonne, metaPc ne la répète pas. */
   operations: {
@@ -185,6 +187,8 @@ export async function chargerAccueilV4(
   supabase: SupabaseClient,
   today: string,
   tous: CompteV4[],
+  // Rythme de dépense (chantier 8, étape E) : compte V4, interrupteur allumé.
+  avecRythme = false,
 ): Promise<DonneesAccueilV4> {
   const comptes = tous.filter((c) => !c.cacheAccueil);
   const ids = comptes.map((c) => c.id);
@@ -226,7 +230,7 @@ export async function chargerAccueilV4(
 
   const principal = comptePrincipal(comptes);
   const runway = principal
-    ? await tresorerieDuCompte(supabase, principal, today, principal.solde)
+    ? await tresorerieDuCompte(supabase, principal, today, principal.solde, avecRythme)
     : null;
 
   return {
@@ -237,6 +241,7 @@ export async function chargerAccueilV4(
             nom: principal.name,
             jours: runway.jamaisAZero ? null : runway.daysRemaining,
             jusquau: runway.jamaisAZero ? null : runway.zeroDate,
+            rythme: runway.rythme ?? null,
           }
         : null,
     prelevements: (abonnements ?? []).map((s) => ({

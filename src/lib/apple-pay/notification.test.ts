@@ -54,6 +54,23 @@ describe("notificationAchat", () => {
   });
 });
 
+describe("notificationAchat avec le rythme de dépense (étape E)", () => {
+  it("« à ton rythme » quand le rythme est compté", () => {
+    const tresorerie = { ...jours(34), rythme: { etat: "calcule" as const, parJour: 25, total: 2250, jours: 90 } };
+    expect(texte({ nom: "Perso", solde: 1476.6, tresorerie }).body).toBe(
+      "Ajouté tout seul sur Perso. Il te reste 1 476,60 €, de quoi tenir 34 jours à ton rythme.",
+    );
+  });
+
+  it("compte récent ou aucune dépense : le texte d'avant", () => {
+    for (const rythme of [{ etat: "recent" as const, encore: 3 }, { etat: "aucune" as const, jours: 90 }]) {
+      expect(texte({ nom: "Perso", solde: 389.2, tresorerie: { ...jours(19), rythme } }).body).toBe(
+        "Ajouté tout seul sur Perso. Il te reste 389,20 €, de quoi tenir 19 jours.",
+      );
+    }
+  });
+});
+
 describe("accesBloque", () => {
   const inscription = "2026-10-01T10:00:00Z"; // essai fini le 1er décembre 2026
   const options = { configure: true, aujourdhui: "2026-12-17" };

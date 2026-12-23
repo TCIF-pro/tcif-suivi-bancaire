@@ -1,6 +1,7 @@
 import { email, type Email } from "@/lib/email/gabarit";
 import { formatCurrency, formatDateLong } from "@/lib/format";
 import type { RunwayResult } from "@/lib/runway/compute";
+import type { Tresorerie } from "@/lib/runway/compte";
 import type { NotificationPush } from "@/lib/push/contenu";
 
 // Alerte « trésorerie bientôt à zéro » : la règle de décision et le texte de
@@ -42,7 +43,7 @@ export function emailAlerte({
   lienReglages,
 }: {
   nomCompte: string;
-  tresorerie: RunwayResult;
+  tresorerie: Tresorerie;
   lienTableauDeBord: string;
   lienReglages: string;
 }): Email {
@@ -64,7 +65,11 @@ export function emailAlerte({
   return email(subject, {
     titre: jours === 0 ? `${nomCompte} arrive à zéro aujourd'hui` : `Trésorerie basse sur ${nomCompte}`,
     paragraphes: [
-      `Si rien ne rentre d'ici là, ton compte ${nomCompte} sera à zéro ${quand}, à cause des prélèvements prévus.`,
+      `Si rien ne rentre d'ici là, ton compte ${nomCompte} sera à zéro ${quand}, à cause des prélèvements prévus${
+        tresorerie.rythme?.etat === "calcule"
+          ? ` et de tes dépenses habituelles (${formatCurrency(tresorerie.rythme.parJour)} par jour en moyenne)`
+          : ""
+      }.`,
     ],
     details: [["Solde actuel", formatCurrency(tresorerie.currentBalance)]],
     bouton: { libelle: "Voir mon tableau de bord", url: lienTableauDeBord },
@@ -83,7 +88,7 @@ export function notificationAlerte({
   url,
 }: {
   nomCompte: string;
-  tresorerie: RunwayResult;
+  tresorerie: Tresorerie;
   url: string;
 }): NotificationPush {
   const jours = tresorerie.daysRemaining ?? 0;
@@ -98,7 +103,7 @@ export function notificationAlerte({
     body:
       jours === 0 || !date
         ? "Si rien ne rentre, à cause des prélèvements prévus. Touche pour voir ton tableau de bord."
-        : `À zéro le ${date} si rien ne rentre. Touche pour voir ton tableau de bord.`,
+        : `À zéro le ${date} si rien ne rentre${tresorerie.rythme?.etat === "calcule" ? ", à ton rythme de dépense" : ""}. Touche pour voir ton tableau de bord.`,
     url,
   };
 }

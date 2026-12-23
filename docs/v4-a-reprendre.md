@@ -76,6 +76,13 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   « Épargne » de la feuille « Nouvel abonnement » (virement vers un livret
   choisi ; sans livret, renvoi vers Mes comptes). Le livret d'arrivée d'un
   abonnement épargne existant ne change toujours pas en modifiant.
+- Fait à l'étape E : « Compter mon rythme de dépense » (Réglages, section
+  Calcul, éteint par défaut, comptes V4 seulement). Règle validée par Tom le
+  23/12/2026, dans `src/lib/runway/rythme.ts` ; textes dans
+  `src/lib/rythme-v4.ts`. Elle touche les jours restants de l'accueil, la
+  notification Apple Pay et l'alerte « peu de jours » ; l'ancien tableau de
+  bord ne la lit jamais. Éteint : empreinte de 3 000 situations identique.
+  Limite connue : une seule lecture des dépenses (1 000 au plus en 90 jours).
 - Les 4 étapes Apple Pay se cochent à la main (elles se passent sur
   l'iPhone) : rien n'est gardé, elles repartent décochées à la visite
   suivante tant qu'aucun achat n'est arrivé.

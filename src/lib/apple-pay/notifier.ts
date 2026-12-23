@@ -4,6 +4,7 @@ import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
 import type { LigneAbonnement } from "@/lib/abonnement/regles";
 import { envoyerPush } from "@/lib/push/envoyer";
 import { soldeDuCompte, tresorerieDuCompte } from "@/lib/runway/compte";
+import { rythmeDemande } from "@/lib/rythme-v4";
 import { accesBloque, notificationAchat, type CompteDeLAchat } from "./notification";
 
 // Envoi de la notification après un achat Apple Pay, appelé par
@@ -25,9 +26,11 @@ export async function notifierAchat(
 ) {
   try {
     const { userId, aujourdhui } = achat;
-    const [{ data: reglages }, { data: lecture }] = await Promise.all([
+    const [{ data: reglages }, { data: lecture }, { data: rythme }] = await Promise.all([
       admin.from("user_settings").select("notif_apres_achat").eq("user_id", userId).maybeSingle(),
       admin.auth.admin.getUserById(userId),
+      // À part : sans la migration 0036, seul le rythme manque.
+      admin.from("user_settings").select("rythme_depense").eq("user_id", userId).maybeSingle(),
     ]);
     // Coupée dans Réglages, ou compte introuvable.
     if (reglages?.notif_apres_achat === false || !lecture?.user) return;
@@ -52,7 +55,7 @@ export async function notifierAchat(
         .maybeSingle();
       if (brut) {
         const solde = await soldeDuCompte(admin, brut, aujourdhui);
-        const tresorerie = await tresorerieDuCompte(admin, brut, aujourdhui, solde);
+        const tresorerie = await tresorerieDuCompte(admin, brut, aujourdhui, solde, rythmeDemande(lecture.user, rythme?.rythme_depense));
         compte = { nom: brut.name, solde, tresorerie };
       }
     }
