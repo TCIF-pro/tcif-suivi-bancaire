@@ -290,6 +290,18 @@ describe("prélèvements à venir", () => {
     expect(prevus.every((p) => p.aVenir && p.prelevement && p.detail === null)).toBe(true);
   });
 
+  it("entrée « Me demander » : pas celle du jour (en attente de réponse), les suivantes « À confirmer »", () => {
+    const paie = abo({ id: "paie", name: "Paie", amount: 1550, sens: "income", confirmer: true, next_billing_date: TODAY, jour_prelevement: 18 });
+    expect(prelevementsAVenir([paie], "perso", TODAY, 40).map((p) => [p.date, p.montant, p.meta, p.aConfirmer])).toEqual([
+      ["2027-01-18", 1550, "À confirmer · le 18 janv.", true],
+    ]);
+    // « Ajouter tout seul » : comme avant.
+    expect(prelevementsAVenir([{ ...paie, confirmer: false }], "perso", TODAY, 40).map((p) => [p.date, p.meta, p.aConfirmer])).toEqual([
+      [TODAY, "Abonnement · le 18.12", undefined],
+      ["2027-01-18", "Abonnement · le 18.01", undefined],
+    ]);
+  });
+
   it("au-delà de 30 jours ou annuel lointain : rien", () => {
     expect(prelevementsAVenir([abo({ next_billing_date: "2027-01-18" })], "perso", TODAY)).toHaveLength(0);
     expect(prelevementsAVenir([abo({ frequency: "annual", next_billing_date: "2027-06-01" })], "perso", TODAY)).toHaveLength(0);

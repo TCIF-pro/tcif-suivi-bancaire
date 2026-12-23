@@ -352,7 +352,8 @@ export function prelevementsAVenir(abos: AbonnementPrevu[], compteId: string, to
     let date = a.next_billing_date;
     // Garde-fou : 60 tours au plus, même pour une date restée très en arrière.
     for (let i = 0; i < 60 && date <= limite; i++) {
-      if (date >= today && montant !== 0) {
+      // Entrée « Me demander » : celle du jour attend sa réponse (carte de l'accueil), rien ici avant.
+      if ((aConfirmer ? date > today : date >= today) && montant !== 0) {
         prevus.push({
           id: `abo-${a.id}-${date}`,
           date,

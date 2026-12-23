@@ -37,11 +37,15 @@ const PAS_ENCORE_MS = 1500;
 /** Les 3 réponses. `apres` : une fois la réponse enregistrée (fermer une feuille). */
 export function ReponseEntree({ entree, apres }: { entree: EntreeAttendue; apres?: () => void }) {
   const router = useRouter();
+  // « Enregistré ✓ » reste affiché jusqu'à ce que la carte disparaisse.
+  const [fini, setFini] = useState(false);
   const fin = () => {
+    setFini(true);
     apres?.();
     router.refresh();
   };
-  const { etat, lancer } = useEnregistrerPuis(fin);
+  const { etat: etatBrut, lancer } = useEnregistrerPuis(fin);
+  const etat = fini ? "fait" : etatBrut;
   const [pasEncore, setPasEncore] = useState<"repos" | "encours" | "fait" | { erreur: string }>("repos");
   const minuterie = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(minuterie.current), []);
@@ -101,11 +105,14 @@ function AutreMontant({ entree, apres }: { entree: EntreeAttendue; apres?: () =>
   const router = useRouter();
   const fermer = useFermerFeuille();
   const [texte, setTexte] = useState("");
-  const { etat, lancer } = useEnregistrerPuis(() => {
+  const [fini, setFini] = useState(false);
+  const { etat: etatBrut, lancer } = useEnregistrerPuis(() => {
+    setFini(true);
     fermer();
     apres?.();
     router.refresh();
   });
+  const etat = fini ? "fait" : etatBrut;
   const montant = montantSaisi(texte);
 
   function envoyer(e: React.FormEvent) {
