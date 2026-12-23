@@ -2,8 +2,9 @@ import { cookies } from "next/headers";
 import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { estAdmin, estDemo, estGratuitAVie, voitApplePay } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
-import { premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
-import { jourAParis, todayDateString } from "@/lib/dates";
+import { enEssai, finEssai, premierPrelevementPrevu, type StatutAbonnement } from "@/lib/abonnement/regles";
+import { etatBlocAbonnement } from "@/lib/abonnement-v4";
+import { daysBetween, jourAParis, todayDateString } from "@/lib/dates";
 import { parseAccountKind } from "@/lib/accounts/balance";
 import { rythmeDuCompte } from "@/lib/runway/compte";
 import { couleurChoisieV4 } from "@/lib/accent-v4";
@@ -12,7 +13,7 @@ import { SEUIL_ALERTE_JOURS } from "@/lib/alertes/tresorerie";
 import { JOURS_AVANT_RAPPEL } from "@/lib/alertes/rappel";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
 import { signOut } from "../actions";
-import { AbonnementSection } from "./components/AbonnementSection";
+import { BlocAbonnementV4 } from "./components/AbonnementV4";
 import { PageReglagesV4 } from "./PageReglagesV4";
 import { CARTE_SECTION, ENTETE_SECTION, GRILLE, PAGE } from "./formes-v4";
 
@@ -27,6 +28,7 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
   const avecApplePay = voitApplePay(user);
   // Abonnement TCIF : seulement là où GoCardless est configuré, jamais pour la démo.
   const avecAbonnement = gocardlessConfigure() && !demo;
+  const aujourdhui = jourAParis();
 
   const [
     { data: v4 },
@@ -115,15 +117,21 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
       admin={admin}
       // Pas pour l'admin (seul accès à /admin) ni pour la démo (partagée).
       supprimable={!admin && !demo}
+      // Gratuit à vie : la phrase de Mon compte suffit (PageReglagesV4).
       abonnement={
-        avecAbonnement ? (
-          <AbonnementSection
-            gratuitAVie={estGratuitAVie(user)}
-            statut={(ligneAbonnement?.statut as StatutAbonnement | undefined) ?? null}
-            mandatInvalide={ligneAbonnement?.statut === "annule" && Boolean(ligneAbonnement?.impaye_depuis)}
-            accesJusquAu={ligneAbonnement?.statut === "annule" ? (ligneAbonnement?.acces_jusqu_au ?? null) : null}
-            vientDeSigner={abonnementSigne}
-            premierPrelevement={premierPrelevementPrevu(user.created_at, jourAParis())}
+        avecAbonnement && !estGratuitAVie(user) ? (
+          <BlocAbonnementV4
+            etat={etatBlocAbonnement(
+              ligneAbonnement
+                ? { statut: ligneAbonnement.statut as StatutAbonnement, impaye_depuis: ligneAbonnement.impaye_depuis }
+                : null,
+              { enEssai: enEssai(user.created_at, aujourdhui), vientDeSigner: abonnementSigne },
+            )}
+            dates={{
+              jours: daysBetween(aujourdhui, finEssai(user.created_at)),
+              premier: premierPrelevementPrevu(user.created_at, aujourdhui),
+              accesJusquAu: ligneAbonnement?.statut === "annule" ? (ligneAbonnement.acces_jusqu_au ?? null) : null,
+            }}
           />
         ) : null
       }

@@ -2,13 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { estAccesSuspendu } from "@/lib/auth/roles";
+import { estAccesSuspendu, voitInterfaceV4 } from "@/lib/auth/roles";
+import { accesJusquAuImpaye } from "@/lib/abonnement-v4";
 import { jourDeBlocage, situationImpaye, type StatutAbonnement } from "@/lib/abonnement/regles";
 import { changerSuspension } from "@/lib/abonnement/suspension";
 import { formatDateLong } from "@/lib/format";
 import { signOut } from "../../(app)/actions";
 import { sAbonner } from "../../(app)/settings/abonnement-actions";
 import { BoutonRelance } from "../../(app)/settings/components/BoutonRelance";
+import { EcranAbonnementV4 } from "../abonnement/EcranAbonnementV4";
 
 // Écran d'impayé. Deux façons d'y arriver :
 // - accès suspendu (7 jours après le premier impayé) : le proxy y ramène
@@ -43,6 +45,18 @@ export default async function AbonnementImpayePage({
     // la suspension. On la lève ici plutôt que de laisser la personne bloquée.
     if (suspendu) await changerSuspension(createAdminClient(), user.id, false);
     if (abonnement !== "signe") redirect("/dashboard");
+  }
+
+  // Compte V4 : l'écran de la maquette 18 (chantier 9), mêmes cas, mêmes actions.
+  if (voitInterfaceV4(user)) {
+    return (
+      <EcranAbonnementV4
+        cas={abonnement === "signe" || !situation ? "signe" : suspendu ? `pause-${situation}` : situation}
+        dates={{ accesJusquAu: ligne?.impaye_depuis ? accesJusquAuImpaye(ligne.impaye_depuis) : null }}
+        depuis="/abonnement-impaye"
+        erreur={erreur === "abonnement"}
+      />
+    );
   }
 
   return (

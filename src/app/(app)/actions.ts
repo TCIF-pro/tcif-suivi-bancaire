@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { estDemo } from "@/lib/auth/roles";
+import { estDemo, voitInterfaceV4 } from "@/lib/auth/roles";
 
 export async function signOut(formData?: FormData) {
   const supabase = await createClient();
@@ -25,7 +25,8 @@ export async function signOut(formData?: FormData) {
   // ne ferme que la session de ce navigateur. Les autres comptes gardent le
   // comportement de toujours.
   await supabase.auth.signOut(estDemo(user) ? { scope: "local" } : undefined);
-  redirect("/login");
+  // Compte V4 : la connexion V4 (chantier 9), jusqu'à la bascule.
+  redirect(voitInterfaceV4(user) ? "/login?v4=1" : "/login");
 }
 
 // Le tutoriel de bienvenue a été fermé (« C'est parti », « Passer » ou Échap) :

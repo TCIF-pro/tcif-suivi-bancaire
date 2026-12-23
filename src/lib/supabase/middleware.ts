@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { doitChangerMotDePasse, estAccesSuspendu, estDemo, estDesactive } from "@/lib/auth/roles";
+import { ENTETE_INTERFACE_V4 } from "@/lib/reglages-v4";
 
 // Pages accessibles sans être connecté. La page de retour du lien de
 // réinitialisation en fait partie : c'est elle qui ouvre la session.
@@ -19,6 +20,8 @@ const PAGES_PUBLIQUES = [
 // `startsWith`, « / » rendrait publiques toutes les pages de l'app.
 const PAGES_PUBLIQUES_EXACTES = ["/"];
 
+const PAGES_CONNEXION_V4 = ["/login", "/mot-de-passe-oublie"];
+
 const PAGE_CHANGEMENT = "/changer-mot-de-passe";
 const PAGE_IMPAYE = "/abonnement-impaye";
 
@@ -26,6 +29,19 @@ const PAGE_IMPAYE = "/abonnement-impaye";
 // session Supabase et redirige vers /login si aucun utilisateur n'est connecté
 // (sauf sur la page /login elle-même, pour éviter une boucle de redirection).
 export async function updateSession(request: NextRequest) {
+  // Nouvelle interface (V4) avant la bascule : la connexion s'affiche avant de
+  // savoir qui se connecte, donc sans le marqueur. `?v4=1` sur ces pages (et
+  // l'aperçu de l'abonnement, en local) le remplace : src/app/layout.tsx lit
+  // l'en-tête et habille la page en V4. Jamais repris du navigateur.
+  request.headers.delete(ENTETE_INTERFACE_V4);
+  const { pathname, searchParams } = request.nextUrl;
+  if (
+    (searchParams.get("v4") === "1" && PAGES_CONNEXION_V4.some((p) => pathname.startsWith(p))) ||
+    pathname.startsWith("/dev/abonnement")
+  ) {
+    request.headers.set(ENTETE_INTERFACE_V4, "1");
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

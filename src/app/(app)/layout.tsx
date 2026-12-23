@@ -24,6 +24,9 @@ import { formatDateLong } from "@/lib/format";
 import { TutorielBienvenue } from "./components/TutorielBienvenue";
 import { BandeauInstallation } from "./components/installation/BandeauInstallation";
 import { signOut } from "./actions";
+import { bandeauEssai, bandeauImpaye } from "@/lib/abonnement-v4";
+import { BandeauV4 } from "./components/BandeauV4";
+
 
 // Deuxième vérification de session, en plus du middleware : même si le
 // middleware laissait passer une requête par erreur, aucune page sous ce
@@ -98,6 +101,8 @@ export default async function AppLayout({
   // refaits s'y affichent tels quels, habillés des couleurs neutres V4
   // (globals.css). Sans le marqueur, le cadre actuel ne change pas.
   const v4 = voitInterfaceV4(user);
+  // V4 : le premier lancement (chantier 9) remplace le tutoriel, sur sa page à lui.
+  if (afficherTutoriel && v4) redirect("/bienvenue");
 
   return (
     // Une seule mise en page pour tous les écrans, deux bascules seulement :
@@ -161,7 +166,13 @@ export default async function AppLayout({
           </div>
         )}
 
-        {joursEssai !== null && (
+        {/* V4 : mêmes bandeaux, textes du chantier 9 (lib/abonnement-v4.ts). */}
+        {v4 && joursEssai !== null && <BandeauV4 texte={bandeauEssai(joursEssai)} lien="/abonnement" action="Ajouter mon RIB" />}
+        {v4 && impaye && (
+          <BandeauV4 alerte texte={bandeauImpaye(impaye, abonnement!.impaye_depuis as string)} lien="/abonnement-impaye" action="Régler ça" />
+        )}
+
+        {!v4 && joursEssai !== null && (
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-accent/30 bg-accent/10 px-4 py-2 text-center text-xs font-medium text-foreground">
             <span>
               Essai gratuit : encore {joursEssai} jour{joursEssai > 1 ? "s" : ""}.
@@ -175,7 +186,7 @@ export default async function AppLayout({
         {/* Bandeau d'impayé, jusqu'à la suspension (ensuite le proxy envoie
             directement sur l'écran d'impayé). Disparaît dès que le paiement
             passe ou qu'un nouveau mandat est signé. */}
-        {impaye && (
+        {!v4 && impaye && (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-danger/30 bg-danger-bg px-4 py-2 text-center text-xs font-medium text-danger"

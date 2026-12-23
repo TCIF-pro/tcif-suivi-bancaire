@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { jamaisSuspendu } from "@/lib/auth/roles";
+import { jamaisSuspendu, voitInterfaceV4 } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
-import { doitSouscrire, premierPrelevementPrevu, type LigneAbonnement } from "@/lib/abonnement/regles";
-import { jourAParis } from "@/lib/dates";
+import { doitSouscrire, finEssai, premierPrelevementPrevu, type LigneAbonnement } from "@/lib/abonnement/regles";
+import { daysBetween, jourAParis } from "@/lib/dates";
 import { formatDateLong } from "@/lib/format";
 import { signOut } from "../../(app)/actions";
 import { sAbonner } from "../../(app)/settings/abonnement-actions";
 import { SupprimerMonCompte } from "../../(app)/settings/components/SupprimerMonCompte";
+import { EcranAbonnementV4 } from "./EcranAbonnementV4";
 
 export const metadata = { title: "Choisis ton abonnement - TCIF" };
 
@@ -46,6 +47,18 @@ export default async function ChoisisTonAbonnement({
 
   const signe = abonnement === "signe";
   const premierPrelevement = premierPrelevementPrevu(user.created_at, jourAParis());
+
+  // Compte V4 : l'écran de la maquette 18 (chantier 9), mêmes cas, mêmes actions.
+  if (voitInterfaceV4(user)) {
+    return (
+      <EcranAbonnementV4
+        cas={signe ? "signe" : essai ? "essai" : ligne ? "termine" : "fini"}
+        dates={{ jours: essai ? daysBetween(jourAParis(), finEssai(user.created_at)) : 0, premier: premierPrelevement }}
+        depuis="/abonnement"
+        erreur={erreur === "abonnement"}
+      />
+    );
+  }
 
   return (
     <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-7 shadow-card sm:p-8">

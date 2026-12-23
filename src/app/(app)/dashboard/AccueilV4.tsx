@@ -121,11 +121,32 @@ export async function AccueilV4() {
     rythmeDemande(user, reglage?.rythme_depense),
   );
   const rythme = tresorerie?.rythme ?? null;
+  // « Renseigne ton solde » (chantier 9) : tant que tous les comptes courants
+  // sont à 0,00 € et qu'aucune opération n'existe. Compté seulement dans ce cas.
+  const courants = tous.filter((c) => c.kind === "checking");
+  const soldeARemplir =
+    courants.length > 0 &&
+    courants.every((c) => Number(c.starting_balance) === 0) &&
+    (await supabase.from("transactions").select("id", { count: "exact", head: true })).count === 0;
   const plusGrosse = Math.max(0, ...depenses.categories.map((c) => c.montant));
 
   return (
     <div className={`v4-accueil grid ${GRILLE}`}>
       <h1 className="sr-only">Accueil</h1>
+
+      {soldeARemplir && (
+        <div className="v4-monte v4-carte col-span-full flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" style={rang(0)}>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-[17px] font-semibold">Renseigne ton solde</h2>
+            <p className="text-[15px] leading-snug text-v4-discret">
+              Pour que tes jours restants soient justes, recopie le solde de ton compte. Ça prend 1 minute.
+            </p>
+          </div>
+          <Link href="/bienvenue?solde=1" className="v4-bouton shrink-0">
+            Renseigner
+          </Link>
+        </div>
+      )}
 
       {/* 1. Soldes : une carte par compte ; on glisse sur téléphone, côte à côte sur PC. */}
       {comptes.length > 0 && (

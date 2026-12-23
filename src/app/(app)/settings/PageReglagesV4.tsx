@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useState } from "react";
-import { BOUTON_BAS, BoutonEnregistrer, ErreurBas, MILIEU, Statut, useEnregistrement, useEnregistrerPuisFermer, type Etat } from "@/components/v4/Enregistrement";
+import { useEffect, useId, useState } from "react";
+import { BoutonEnregistrer, ErreurBas, MILIEU, Statut, useEnregistrement, useEnregistrerPuisFermer, type Etat } from "@/components/v4/Enregistrement";
 import { Feuille } from "@/components/v4/Feuille";
 import { Tourne, Trace } from "@/components/v4/Icone";
 import { COULEURS_V4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
@@ -13,7 +13,7 @@ import { useNotificationsAppareil } from "./components/NotificationsAppareil";
 import { phraseReglages, type RythmeCompte } from "@/lib/rythme-v4";
 import { FeuilleRythme, ouvrirRythme, Phrase } from "../components/RythmeV4";
 import { changerAlerteV4, changerCouleurV4, changerPrenomV4, changerRythmeV4, changerThemeV4, type AlerteV4 } from "./actions-v4";
-import { supprimerMonCompte, type EtatSuppression } from "./compte-actions";
+import { SupprimerLeCompte } from "./components/SupprimerLeCompteV4";
 import { CARTE_SECTION, ENTETE_SECTION, ETIQUETTE, GRILLE, PAGE } from "./formes-v4";
 import {
   EVENEMENT_CATEGORIES,
@@ -556,7 +556,7 @@ function MonCompte({ profil, abonnement, deconnexion }: Pick<ReglagesV4Props, "p
           <span className={`${ETIQUETTE} w-16 shrink-0 text-v4-discret`}>Email</span>
           <span className="min-w-0 flex-1 text-base leading-tight break-all">{profil.email}</span>
         </div>
-        {profil.gratuitAVie && <p className="px-1 text-sm text-v4-discret">Ton compte est gratuit à vie.</p>}
+        {profil.gratuitAVie && <p className="px-1 text-sm text-v4-discret">Gratuit à vie, rien à payer.</p>}
         {abonnement}
         {deconnexion}
       </div>
@@ -612,55 +612,5 @@ function Installation() {
         )}
       </div>
     </Feuille>
-  );
-}
-
-function SupprimerLeCompte() {
-  const [etat, supprimer, enCours] = useActionState<EtatSuppression, FormData>(supprimerMonCompte, {});
-  const [coche, setCoche] = useState(false);
-
-  // Entrée sur PC : comme le bouton, et seulement une fois la case cochée.
-  function auClavier(e: React.KeyboardEvent<HTMLFormElement>) {
-    if (e.key !== "Enter" || e.defaultPrevented || !coche) return;
-    e.preventDefault();
-    e.currentTarget.requestSubmit();
-  }
-
-  return (
-    <form action={supprimer} onKeyDown={auClavier} className="flex min-h-0 flex-col gap-3">
-      <div className={MILIEU}>
-        <p className="px-1 text-[15px] leading-relaxed">
-          Toutes tes données (comptes, opérations, abonnements suivis, factures) sont effacées définitivement, et ton abonnement TCIF est
-          résilié. <strong>Impossible à annuler.</strong>
-        </p>
-        <label className="squircle-sm flex items-start gap-3 bg-v4-carte p-3.5 text-[15px]">
-          <input
-            type="checkbox"
-            name="confirmation"
-            required
-            checked={coche}
-            onChange={(e) => setCoche(e.target.checked)}
-            data-focus-initial
-            className="mt-0.5 h-5 w-5 shrink-0 accent-v4-depense"
-          />
-          Je veux supprimer définitivement mon compte et toutes mes données.
-        </label>
-      </div>
-      {etat.erreur && (
-        <p role="alert" className="shrink-0 text-center text-sm font-semibold text-v4-depense-petit">
-          {etat.erreur}
-        </p>
-      )}
-      <button type="submit" disabled={!coche || enCours} aria-live="polite" className={`${BOUTON_BAS} bg-v4-depense text-[#141414]`}>
-        {enCours ? (
-          <>
-            <Tourne />
-            Suppression…
-          </>
-        ) : (
-          "Supprimer définitivement"
-        )}
-      </button>
-    </form>
   );
 }

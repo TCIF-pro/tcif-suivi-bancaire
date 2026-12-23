@@ -63,6 +63,8 @@ export function FormulaireAbonnementV4({
   comptes,
   compteParDefaut,
   today,
+  sensDeDepart = "expense",
+  nomDeDepart = "",
 }: {
   /** null : nouvel abonnement. */
   abonnement: AbonnementV4 | null;
@@ -70,19 +72,22 @@ export function FormulaireAbonnementV4({
   comptes: { id: string; nom: string; livret: boolean }[];
   compteParDefaut: string;
   today: string;
+  /** Nouvel abonnement : Dépense ou Entrée au départ, et un nom déjà rempli (premier lancement : « Paie »). */
+  sensDeDepart?: "expense" | "income";
+  nomDeDepart?: string;
 }) {
   const fermer = useFermerFeuille();
   const [texteMontant, setTexteMontant] = useState(a ? enTexte(a.montant) : "");
-  const [nom, setNom] = useState(a?.nom ?? "");
+  const [nom, setNom] = useState(a?.nom ?? nomDeDepart);
   const [rythme, setRythme] = useState<SubscriptionFrequency>(a?.rythme ?? "monthly");
-  const [sens, setSens] = useState<Sens>(a?.entree ? "income" : "expense");
+  const [sens, setSens] = useState<Sens>(a ? (a.entree ? "income" : "expense") : sensDeDepart);
   // Nouveau : aujourd'hui par défaut (le « Prochain » le dit).
   const [jour, setJour] = useState(a?.jour ?? Number(today.slice(8)));
   const [mois, setMois] = useState(moisDe(a?.prochain ?? today));
   // Nouveau : « Abonnements » pour une dépense.
   const parDefaut = categories.find((c) => c.name.toLocaleLowerCase("fr") === "abonnements") ?? null;
   const [categorie, setCategorie] = useState(
-    a ? (a.categorieId ? { id: a.categorieId, name: a.categorie ?? "" } : null) : parDefaut,
+    a ? (a.categorieId ? { id: a.categorieId, name: a.categorie ?? "" } : null) : sensDeDepart === "income" ? null : parDefaut,
   );
   const [compteId, setCompteId] = useState(a?.compteId ?? compteParDefaut);
   const livrets = comptes.filter((c) => c.livret);

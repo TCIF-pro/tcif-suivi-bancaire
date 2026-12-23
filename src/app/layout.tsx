@@ -3,9 +3,9 @@ import { Archivo, Bricolage_Grotesque, Figtree, Geist, Geist_Mono, IBM_Plex_Mono
 import { createClient } from "@/lib/supabase/server";
 import { nuancesAccent } from "@/lib/accent-colors";
 import { voitInterfaceV4 } from "@/lib/auth/roles";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { couleurChoisieV4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
-import { classeThemeV4, COOKIE_CACHE_MONTANTS, estThemeV4, type ThemeV4 } from "@/lib/reglages-v4";
+import { classeThemeV4, COOKIE_CACHE_MONTANTS, ENTETE_INTERFACE_V4, estThemeV4, type ThemeV4 } from "@/lib/reglages-v4";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -113,13 +113,22 @@ async function getAppearance(): Promise<{
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Connexion V4 avant la bascule (`?v4=1`, voir lib/supabase/middleware.ts) :
+  // la V4 sans le marqueur, en Clair avec la couleur par défaut.
+  const forceV4 = (await headers()).get(ENTETE_INTERFACE_V4) === "1";
+
   if (!user) {
     // Page /login : aucune préférence rattachée à un compte, puisqu'il n'y a
     // pas encore de compte. On sert le thème sombre plutôt que le clair —
     // c'est celui d'un compte neuf (valeur par défaut posée par la migration
     // 0019), la première connexion s'enchaîne donc sans à-coup, et un écran
     // sombre est plus confortable de nuit sur téléphone.
-    return { theme: "dark", accent: nuancesAccent("brass", null), v4: null, themeV4: "clair" };
+    return {
+      theme: "dark",
+      accent: nuancesAccent("brass", null),
+      v4: forceV4 ? couleurChoisieV4(null, null, null) : null,
+      themeV4: "clair",
+    };
   }
 
   // La teinte (couleur personnalisée, migration 0031) est lue À PART : si la
@@ -127,7 +136,7 @@ async function getAppearance(): Promise<{
   // restent ceux de la personne au lieu de retomber sur les valeurs par défaut.
   // Thème et couleur de la V4 (migration 0036) : lus à part aussi, et
   // seulement pour la V4. Sans la colonne, ceux d'avant restent.
-  const avecV4 = voitInterfaceV4(user);
+  const avecV4 = voitInterfaceV4(user) || forceV4;
   const [{ data: settings }, { data: personnalisee }, { data: reglagesV4 }] = await Promise.all([
     supabase.from("user_settings").select("theme, accent_color").single(),
     supabase.from("user_settings").select("accent_teinte").maybeSingle(),
