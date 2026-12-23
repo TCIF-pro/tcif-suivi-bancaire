@@ -590,3 +590,13 @@ le Mac et sur l'iPhone.
       pousser le code de la V4, avec 0033 à 0035. Vérifier ensuite :
       `select count(*) from public.user_settings where theme_v4 is not null
       or couleur_v4 is not null or rythme_depense;` doit donner 0.
+
+### Étape F : « Tu as bien reçu ta paie ? »
+
+- [ ] `0037_entrees_a_confirmer.sql` sur TEST (« Me demander » pour les
+      entrées, « Pas encore », notification « Argent à confirmer »).
+- [ ] `0037_entrees_a_confirmer.sql` sur la PROD, SQL Editor → Run, **après**
+      0035 et **avant** de pousser le code de la V4, avec 0033 à 0036 (la
+      tâche du matin et les jours restants lisent `confirmer`). Vérifier
+      ensuite : `select count(*) from public.subscriptions where confirmer or
+      redemander_le is not null;` doit donner 0.

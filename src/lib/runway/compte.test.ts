@@ -81,6 +81,23 @@ describe("tresorerieDuCompte et le rythme de dépense", () => {
   });
 });
 
+describe("tresorerieDuCompte — entrée « Me demander » (étape F)", () => {
+  const loyer = { id: "loyer", amount: 750, frequency: "monthly", next_billing_date: "2027-01-05", jour_prelevement: 5, sens: "expense" };
+  const paie = { id: "paie", amount: 1550, frequency: "monthly", next_billing_date: "2026-12-27", jour_prelevement: 27, sens: "income" };
+  const avec = (abonnements: object[]) => fausseBase((l) => (l.table === "subscriptions" ? abonnements : [])).base;
+
+  it("comptée nulle part tant qu'elle n'est pas confirmée : comme si elle n'existait pas", async () => {
+    const r = await tresorerieDuCompte(avec([loyer, { ...paie, confirmer: true }]), PERSO, AUJ, 900);
+    expect(r).toEqual(await tresorerieDuCompte(avec([loyer]), PERSO, AUJ, 900));
+    expect(r.daysRemaining).toBe(44); // 900 € : le loyer du 5 février vide le compte
+  });
+
+  it("« Ajouter tout seul » : comptée d'avance, comme avant (plus de rupture)", async () => {
+    const r = await tresorerieDuCompte(avec([loyer, { ...paie, confirmer: false }]), PERSO, AUJ, 900);
+    expect(r.jamaisAZero).toBe(true);
+  });
+});
+
 // Générateur pseudo-aléatoire à graine fixe : les mêmes cas à chaque lancement.
 function hasardDepuis(graine: number) {
   return () => ((graine = (graine * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);

@@ -83,3 +83,39 @@ describe("genererPrelevements (tâche du matin)", () => {
     expect(empreinte).toBe("d4c559daddea5532eeb6c58e84a25461eb8371a50ef9b4f784c7008364c6beaf");
   });
 });
+
+describe("genererPrelevements — entrée « Me demander » (étape F)", () => {
+  const paie = {
+    id: "paie",
+    user_id: "u",
+    name: "Paie",
+    amount: 1550,
+    frequency: "monthly",
+    jour_prelevement: 27,
+    category_id: null,
+    account_id: "perso",
+    is_savings: false,
+    transfer_account_id: null,
+    sens: "income",
+    confirmer: true,
+  };
+
+  it("due aujourd'hui : rien n'est ajouté, la date reste (l'accueil pose la question)", async () => {
+    const { base, ecrits } = fausseBase([{ ...paie, next_billing_date: "2026-12-23" }]);
+    expect(await genererPrelevements(base, AUJ)).toEqual({ subscriptionsChecked: 1, created: 0 });
+    expect(ecrits).toEqual([]);
+  });
+
+  it("sans réponse, la suivante la remplace le jour où elle arrive (et « Pas encore » est oublié)", async () => {
+    const { base, ecrits } = fausseBase([{ ...paie, next_billing_date: "2026-10-27" }]);
+    expect(await genererPrelevements(base, "2026-12-27")).toEqual({ subscriptionsChecked: 1, created: 0 });
+    expect(ecrits).toEqual([["subscriptions", "update", { next_billing_date: "2026-12-27", redemander_le: null }, "eq", "id", "paie"]]);
+  });
+
+  it("« Ajouter tout seul » : ajoutée comme avant", async () => {
+    const { base, ecrits } = fausseBase([{ ...paie, confirmer: false, next_billing_date: "2026-12-23" }]);
+    expect(await genererPrelevements(base, AUJ)).toEqual({ subscriptionsChecked: 1, created: 1 });
+    expect(ecrits[0].slice(0, 2)).toEqual(["transactions", "upsert"]);
+    expect(ecrits[0][2]).toMatchObject({ type: "income", amount: 1550, occurred_on: "2026-12-23", subscription_id: "paie" });
+  });
+});

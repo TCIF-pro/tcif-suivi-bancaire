@@ -106,7 +106,7 @@ export async function tresorerieDuCompte(
         .gt("occurred_on", today),
       supabase
         .from("subscriptions")
-        .select("id, amount, frequency, next_billing_date, jour_prelevement, sens")
+        .select("id, amount, frequency, next_billing_date, jour_prelevement, sens, confirmer")
         .eq("is_active", true)
         .eq("account_id", compte.id),
       avecRythme ? rythmeDuCompte(supabase, compte, today) : undefined,
@@ -115,7 +115,10 @@ export async function tresorerieDuCompte(
   const resultat = computeRunway(
     currentBalance,
     today,
-    (activeSubscriptions ?? []).map((s) => ({
+    // Une entrée « Me demander » (0037, étape F) n'est comptée nulle part tant
+    // qu'elle n'est pas confirmée : ni celle du jour, ni celles des mois
+    // suivants. Confirmée, elle devient une opération, déjà dans le solde.
+    (activeSubscriptions ?? []).filter((s) => !(s.sens === "income" && s.confirmer)).map((s) => ({
       id: s.id,
       amount: Number(s.amount),
       frequency: s.frequency,

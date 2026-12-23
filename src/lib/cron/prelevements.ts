@@ -15,13 +15,30 @@ const MAX_ITERATIONS_PER_SUBSCRIPTION = 60;
 export async function genererPrelevements(supabase: SupabaseClient, today: string) {
   const { data: subscriptions } = await supabase
     .from("subscriptions")
-    .select("id, user_id, name, amount, frequency, next_billing_date, jour_prelevement, category_id, account_id, is_savings, transfer_account_id, sens")
+    .select("id, user_id, name, amount, frequency, next_billing_date, jour_prelevement, category_id, account_id, is_savings, transfer_account_id, sens, confirmer")
     .eq("is_active", true)
     .lte("next_billing_date", today);
 
   let created = 0;
 
   for (const sub of subscriptions ?? []) {
+    // Entrée « Me demander » (0037, étape F) : rien n'est ajouté, l'accueil
+    // pose la question. Une échéance restée sans réponse est remplacée par la
+    // suivante le jour où celle-ci arrive : jamais deux questions pour le même
+    // abonnement, et jamais d'argent compté sans réponse.
+    if (sub.confirmer) {
+      let derniere = sub.next_billing_date;
+      for (let i = 0; i < MAX_ITERATIONS_PER_SUBSCRIPTION; i++) {
+        const suivante = nextOccurrence(derniere, sub.frequency, sub.jour_prelevement ?? undefined);
+        if (suivante > today) break;
+        derniere = suivante;
+      }
+      if (derniere !== sub.next_billing_date) {
+        await supabase.from("subscriptions").update({ next_billing_date: derniere, redemander_le: null }).eq("id", sub.id);
+      }
+      continue;
+    }
+
     let dueDate = sub.next_billing_date;
     const type = typeDeTransaction(sub);
 
