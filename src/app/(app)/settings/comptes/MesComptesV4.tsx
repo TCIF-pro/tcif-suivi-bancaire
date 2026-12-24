@@ -156,7 +156,7 @@ export function MesComptesV4({ comptes, masques }: { comptes: CompteMesComptes[]
             ))}
           </div>
           <p className="px-1.5 pt-2 text-[13px] leading-snug text-v4-discret">
-            Masqués partout, depuis l&apos;ancienne interface. Leurs opérations restent gardées.
+            Masqués partout. Leurs opérations restent gardées.
           </p>
         </section>
       )}

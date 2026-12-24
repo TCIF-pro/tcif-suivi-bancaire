@@ -11,7 +11,6 @@ import { reaffecterPuisSupprimer, usagesCategorie } from "@/lib/categories";
 
 // Réglages de la V4 (chantier 8). Chaque réglage s'enregistre dès qu'on le
 // touche et répond `{ erreur }` en cas d'échec, pour que la page l'affiche.
-// Les anciennes actions (actions.ts) restent celles de l'interface actuelle.
 
 type Reponse = { erreur?: string };
 

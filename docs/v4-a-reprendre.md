@@ -110,6 +110,12 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
 - **Thème** : sans choix fait en V4 (`theme_v4` vide), l'ancien thème est
   repris : sombre devient Sombre, le reste Clair (`themeDuCompte`,
   `src/lib/reglages-v4.ts`). La couleur choisie était déjà reprise.
+- **Démo en Clair** (choix de Tom) : sa remise à zéro de la nuit pose
+  `theme_v4: "clair"` et vide `couleur_v4`, donc un visiteur qui change le
+  thème ou la couleur ne le laisse pas aux suivants
+  (`src/lib/demo/reinitialiser.ts`).
+- **Mes comptes** : sous les comptes masqués, « Masqués partout. Leurs
+  opérations restent gardées. » (choix de Tom).
 - **Retirés** : `/v4-essai`, `/dev/abonnement`, l'ancien cadre (menu latéral,
   barre du bas, bouton de thème, ancien tutoriel, anciens bandeaux), les
   anciennes listes, anciens formulaires et anciennes actions (Accueil,
@@ -164,7 +170,3 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
   (elle est contenue dans `v4-socle`).
 - **PDF des factures** : pas dans la sauvegarde de nuit (docs/sauvegardes.md).
   La bascule n'y touche pas.
-- **Textes à revoir avec Tom** : « Masqués partout, depuis l'ancienne
-  interface. » (Mes comptes, comptes masqués avant la V4) ; le compte démo
-  s'ouvre en Sombre (sa remise à zéro de la nuit pose `theme: "dark"`,
-  `src/lib/demo/reinitialiser.ts`).
