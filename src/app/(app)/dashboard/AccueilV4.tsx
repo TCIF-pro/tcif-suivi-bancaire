@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { comptesV4, createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { comptesV4, createClient } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
 import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
@@ -11,8 +11,7 @@ import { FeuilleRythme, LigneRythme } from "../components/RythmeV4";
 import { BandeEntreesV4, CarteEntreesV4 } from "../components/EntreesV4";
 import { dansLaBande, echeanceApres, questionDue, type EntreeAttendue, type EntreeEnAvance } from "@/lib/entrees-v4";
 
-// Accueil de la V4 (chantier 3), affiché par dashboard/page.tsx aux seuls
-// comptes V4. Une seule page pour toutes les largeurs (maquettes « Accueil »
+// Accueil de la V4 (chantier 3), affiché par dashboard/page.tsx. Une seule page pour toutes les largeurs (maquettes « Accueil »
 // et « PC 1 ») :
 // - téléphone : soldes qui glissent, jours restants et gros bouton,
 //   prélèvements, dernières opérations ;
@@ -111,9 +110,8 @@ export async function AccueilV4() {
   const supabase = await createClient();
   const today = todayDateString();
   // Lu à part : sans la migration 0036, le rythme reste simplement éteint.
-  const [tous, user, { data: reglage }, { data: aConfirmer }] = await Promise.all([
+  const [tous, { data: reglage }, { data: aConfirmer }] = await Promise.all([
     comptesV4(today),
-    utilisateurConnecte(),
     supabase.from("user_settings").select("rythme_depense").maybeSingle(),
     // « Tu as bien reçu ta paie ? » et « Ajouter ma paie » (étape F) : les entrées « Me demander ».
     supabase
@@ -137,7 +135,7 @@ export async function AccueilV4() {
     supabase,
     today,
     tous,
-    rythmeDemande(user, reglage?.rythme_depense),
+    rythmeDemande(reglage?.rythme_depense),
   );
   const rythme = tresorerie?.rythme ?? null;
   // « Renseigne ton solde » (chantier 9) : tant que tous les comptes courants

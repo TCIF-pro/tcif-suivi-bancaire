@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { choisirCompte, LIEN_RACCOURCI } from "@/lib/apple-pay/regles";
-import { voitApplePay, voitInterfaceV4 } from "@/lib/auth/roles";
+import { voitApplePay } from "@/lib/auth/roles";
 import { jourAParis } from "@/lib/dates";
 import { formatHeure, formatJourMois } from "@/lib/format";
 import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
@@ -9,12 +9,11 @@ import { ApplePayV4 } from "./ApplePayV4";
 // « Apple Pay automatique » de la V4 (chantier 8, étape D, maquette 11) : les
 // vraies étapes d'aujourd'hui (celles de l'ancienne section), le bloc « Ça
 // marche » une fois un achat arrivé, les cartes et leur compte, Désactiver.
-// Seulement avec le marqueur apple_pay ; l'ancienne interface garde sa section.
+// Seulement avec le marqueur apple_pay.
 
 export default async function PageApplePay() {
   const user = await utilisateurConnecte();
   if (!voitApplePay(user)) redirect("/settings");
-  if (!voitInterfaceV4(user)) redirect("/settings#apple-pay");
 
   const supabase = await createClient();
   const [{ data: cle }, { data: cartes }, { data: comptes }, { data: achats }] = await Promise.all([

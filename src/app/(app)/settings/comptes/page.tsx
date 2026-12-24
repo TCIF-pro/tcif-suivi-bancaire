@@ -1,14 +1,12 @@
-import { redirect } from "next/navigation";
-import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { ceMoisDesLivrets } from "@/lib/comptes-v4";
 import { todayDateString } from "@/lib/dates";
 import { jourMoisAn } from "@/lib/format";
 import { montantV4 } from "@/lib/montant-v4";
-import { comptesV4, createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { comptesV4, createClient } from "@/lib/supabase/server";
 import { MesComptesV4 } from "./MesComptesV4";
 
 // « Mes comptes » de la V4 (chantier 8, maquette « Comptes »), ouvert depuis
-// les Réglages. L'ancienne interface garde sa section Comptes des Réglages.
+// les Réglages.
 
 const euros = (valeur: number, solde = false) => {
   const { signe, chiffres } = montantV4(valeur, { solde });
@@ -23,7 +21,6 @@ function detail(livret: boolean, depart: number, departLe: string, ceMois: numbe
 }
 
 export default async function PageMesComptes() {
-  if (!voitInterfaceV4(await utilisateurConnecte())) redirect("/settings");
 
   const supabase = await createClient();
   const today = todayDateString();

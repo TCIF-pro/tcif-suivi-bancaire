@@ -34,8 +34,8 @@ import { CHAMP, ChampDate, Choix, ChoixCategorie, GARDE_LE_FOCUS, RANGEE_QUI_GLI
 // bas (820 px ou moins), tout se resserre. Téléphone : la feuille défile en
 // entier, comme avant.
 // La feuille peut s'ouvrir déjà remplie (Déposer et Retirer de la page
-// Épargne) ; /transactions/new (raccourci iOS, lien des emails) renvoie les
-// comptes V4 sur /dashboard?ajouter=1 avec ses paramètres, lus ici.
+// Épargne) ; /transactions/new (raccourci iOS, lien des emails) renvoie sur
+// /dashboard?ajouter=1 avec ses paramètres, lus ici.
 
 const EVENEMENT = "v4:ajouter";
 const OUVRIR = "v4:ajouter-ouvrir";

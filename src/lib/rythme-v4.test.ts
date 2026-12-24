@@ -73,12 +73,10 @@ describe("ligneAccueil et ligneMoyenne", () => {
 });
 
 describe("rythmeDemande", () => {
-  const v4 = { app_metadata: { interface_v4: true } };
-  it("seulement V4 et interrupteur allumé", () => {
-    expect(rythmeDemande(v4, true)).toBe(true);
-    expect(rythmeDemande(v4, false)).toBe(false);
-    expect(rythmeDemande(v4, null)).toBe(false);
-    expect(rythmeDemande({ app_metadata: {} }, true)).toBe(false);
-    expect(rythmeDemande(null, true)).toBe(false);
+  it("seulement interrupteur allumé", () => {
+    expect(rythmeDemande(true)).toBe(true);
+    expect(rythmeDemande(false)).toBe(false);
+    expect(rythmeDemande(null)).toBe(false);
+    expect(rythmeDemande("true")).toBe(false);
   });
 });

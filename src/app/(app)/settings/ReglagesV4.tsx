@@ -8,7 +8,7 @@ import { daysBetween, jourAParis, todayDateString } from "@/lib/dates";
 import { parseAccountKind } from "@/lib/accounts/balance";
 import { rythmeDuCompte } from "@/lib/runway/compte";
 import { couleurChoisieV4 } from "@/lib/accent-v4";
-import { COOKIE_CACHE_MONTANTS, estThemeV4, initialeProfil } from "@/lib/reglages-v4";
+import { COOKIE_CACHE_MONTANTS, initialeProfil, themeDuCompte } from "@/lib/reglages-v4";
 import { SEUIL_ALERTE_JOURS } from "@/lib/alertes/tresorerie";
 import { JOURS_AVANT_RAPPEL } from "@/lib/alertes/rappel";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
@@ -46,7 +46,7 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
     { count: entreesAConfirmer },
   ] = await Promise.all([
     supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle(),
-    supabase.from("user_settings").select("accent_color, accent_teinte").maybeSingle(),
+    supabase.from("user_settings").select("theme, accent_color, accent_teinte").maybeSingle(),
     supabase.from("user_settings").select("alerte_tresorerie, rappel_saisie").maybeSingle(),
     supabase.from("accounts").select("id, name").eq("is_archived", false).order("created_at", { ascending: true }),
     supabase.from("categories").select("id, name").eq("is_archived", false).order("created_at", { ascending: true }),
@@ -89,7 +89,7 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
         modifiable: !demo,
       }}
       applePay={avecApplePay ? { installe: Boolean(cle) } : null}
-      theme={estThemeV4(v4?.theme_v4) ? v4.theme_v4 : "clair"}
+      theme={themeDuCompte(v4?.theme_v4, actuel?.theme)}
       couleur={couleurChoisieV4(v4?.couleur_v4, actuel?.accent_color, actuel?.accent_teinte)}
       cacheMontants={(await cookies()).get(COOKIE_CACHE_MONTANTS)?.value === "1"}
       // Pas d'alertes pour la démo : elle est partagée et n'a pas de vraie boîte mail.

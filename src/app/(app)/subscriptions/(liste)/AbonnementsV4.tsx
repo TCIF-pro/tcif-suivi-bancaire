@@ -8,7 +8,7 @@ import { ListeAbonnementsV4 } from "./ListeAbonnementsV4";
 import { CARTE, CARTES, ENTETE, FILTRES, LIGNE, PAGE, TABLEAU } from "./formes-v4";
 
 // Page Abonnements de la V4 (chantier 6, maquettes 04 et « PC 3 »), affichée
-// par page.tsx aux seuls comptes V4. Les abonnements actifs de tous les
+// par page.tsx. Les abonnements actifs de tous les
 // comptes visibles, lus une fois ; le choix du compte et les filtres trient
 // sur place (ListeAbonnementsV4.tsx).
 

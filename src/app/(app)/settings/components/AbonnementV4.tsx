@@ -7,8 +7,8 @@ import { blocAbonnementV4, RESILIER, type DatesAbonnement, type EtatBlocAbonneme
 import { relancerPrelevement, resilier, sAbonner, type EtatRelance } from "../abonnement-actions";
 
 // Abonnement TCIF dans la V4 (chantier 9, étape C) : les boutons de l'écran
-// d'abonnement et le bloc des Réglages (Mon compte). Mêmes actions que
-// l'ancienne interface (abonnement-actions.ts), mêmes réponses.
+// d'abonnement et le bloc des Réglages (Mon compte). Actions :
+// abonnement-actions.ts.
 
 /** Bouton d'envoi : il s'enfonce, puis tourne jusqu'à la réponse (avec `pendant` à la place du texte, s'il est donné). */
 function Envoi({ className, pendant, children }: { className: string; pendant?: string; children: React.ReactNode }) {

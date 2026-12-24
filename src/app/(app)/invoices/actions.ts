@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { lireMontant } from "@/lib/montant";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -104,195 +103,14 @@ export async function enregistrerFactureImportee(
   return { id };
 }
 
-// Enregistre les corrections manuelles et, selon l'état de la facture/devis :
-// - pas encore confirmée + champs complets -> confirme et crée la transaction
-//   liée (facture uniquement) ;
-// - déjà confirmée -> pas de nouvelle transaction, mais la transaction liée
-//   existante est resynchronisée sur les nouvelles valeurs.
-export async function saveInvoice(id: string, formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  // « 12,50 » comme « 12.50 » ; vide ou illisible : pas de montant.
-  const amount = lireMontant(formData.get("amount"));
-  const issuedDate = formData.get("issued_date")
-    ? String(formData.get("issued_date"))
-    : null;
-  const partyName = formData.get("party_name")
-    ? String(formData.get("party_name"))
-    : null;
-  const categoryId = formData.get("category_id")
-    ? String(formData.get("category_id"))
-    : null;
-  // Le compte sur lequel la facture est réglée. Il vit sur la facture, qui fait
-  // foi, et il est recopié sur la transaction liée à chaque enregistrement.
-  const accountId = formData.get("account_id")
-    ? String(formData.get("account_id"))
-    : null;
-
-  const { data: current } = await supabase
-    .from("invoices")
-    .select("doc_type, direction, status, file_name")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
-  if (!current) return;
-
-  const wasConfirmed = current.status === "confirmed";
-  const canConfirmNow = amount !== null && issuedDate !== null;
-  const nextStatus =
-    !wasConfirmed && current.status === "pending_review" && canConfirmNow
-      ? "confirmed"
-      : current.status;
-
-  await supabase
-    .from("invoices")
-    .update({
-      amount,
-      issued_date: issuedDate,
-      party_name: partyName,
-      category_id: categoryId,
-      account_id: accountId,
-      status: nextStatus,
-    })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  if (current.doc_type === "facture") {
-    if (!wasConfirmed && nextStatus === "confirmed") {
-      await supabase.from("transactions").insert({
-        user_id: user.id,
-        type: current.direction === "received" ? "expense" : "income",
-        amount,
-        occurred_on: issuedDate,
-        label: partyName ?? current.file_name,
-        category_id: categoryId,
-        // Sans compte, la transaction comptait dans « Tous » mais disparaissait
-        // du filtre Pro comme du filtre Perso.
-        account_id: accountId,
-        source: "invoice",
-        invoice_id: id,
-      });
-    } else if (wasConfirmed) {
-      await supabase
-        .from("transactions")
-        .update({
-          amount,
-          occurred_on: issuedDate,
-          label: partyName ?? current.file_name,
-          category_id: categoryId,
-          account_id: accountId,
-        })
-        .eq("invoice_id", id)
-        .eq("user_id", user.id);
-    }
-  }
-
-  revalidatePath("/invoices");
-  revalidatePath(`/invoices/${id}`);
-  revalidatePath("/transactions");
-  revalidatePath("/dashboard");
-}
-
-export async function convertDevisToFacture(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  const { data: devis } = await supabase
-    .from("invoices")
-    .select(
-      "direction, amount, issued_date, party_name, category_id, account_id, file_path, file_name",
-    )
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (!devis) return;
-
-  const newId = crypto.randomUUID();
-
-  await supabase.from("invoices").insert({
-    id: newId,
-    user_id: user.id,
-    doc_type: "facture",
-    direction: devis.direction,
-    status: "pending_review",
-    file_path: devis.file_path,
-    file_name: devis.file_name,
-    amount: devis.amount,
-    issued_date: devis.issued_date,
-    party_name: devis.party_name,
-    category_id: devis.category_id,
-    account_id: devis.account_id,
-    converted_from_devis_id: id,
-  });
-
-  await supabase
-    .from("invoices")
-    .update({ status: "converted", converted_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  revalidatePath("/invoices");
-  revalidatePath(`/invoices/${id}`);
-  redirect(`/invoices/${newId}`);
-}
-
-export async function archiveInvoice(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  await supabase
-    .from("invoices")
-    .update({ status: "archived" })
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  revalidatePath("/invoices");
-  revalidatePath(`/invoices/${id}`);
-}
-
-export async function deleteInvoice(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  const { data: invoice } = await supabase
-    .from("invoices")
-    .select("file_path, status")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .single();
-
-  if (!invoice || invoice.status !== "pending_review") return;
-
-  await supabase.storage.from("invoices").remove([invoice.file_path]);
-  await supabase.from("invoices").delete().eq("id", id).eq("user_id", user.id);
-
-  revalidatePath("/invoices");
-  redirect("/invoices");
-}
-
 // ---------------------------------------------------------------------------
 // V4 (chantier 7) : le détail et la feuille « Modifier ». Comme les autres
 // feuilles V4, ces actions répondent `{ erreur }` au lieu de changer de page.
-// Les actions ci-dessus (ancienne interface) ne changent pas. Règles tenues
-// ici, quoi que la page envoie :
+// Règles tenues ici, quoi que la page envoie :
 // - « Je l'ai payée » (ou encaissée) crée l'opération à la DATE DU JOUR
 //   (décision de Tom, propre à la V4), sur le compte de la facture, sinon Pro ;
 // - un devis ne touche jamais le solde : « Devis accepté » le transforme en
-//   facture à payer, comme l'ancienne interface, sans changer de page ;
+//   facture à payer, sans changer de page ;
 // - Modifier ne rend jamais une facture payée ; sur une payée, l'opération
 //   suit les changements, sauf sa date (celle du paiement) ;
 // - Supprimer : seulement une facture à payer ou un devis en attente.
@@ -371,7 +189,7 @@ export async function payerFactureV4(id: string): Promise<ReponseV4> {
   return {};
 }
 
-/** « Devis accepté » : la facture à payer qui le remplace (son id), comme convertDevisToFacture. */
+/** « Devis accepté » : la facture à payer qui le remplace (son id). */
 export async function accepterDevisV4(id: string): Promise<ReponseV4 & { id?: string }> {
   const supabase = await createClient();
   const {

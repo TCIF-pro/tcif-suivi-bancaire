@@ -1,5 +1,3 @@
-import type { User } from "@supabase/supabase-js";
-import { voitInterfaceV4 } from "./auth/roles";
 import { montantV4 } from "./montant-v4";
 import type { Rythme } from "./runway/rythme";
 
@@ -8,9 +6,9 @@ import type { Rythme } from "./runway/rythme";
 // « Comment ça marche ? »). Un montant reste un nombre dans les morceaux :
 // la page le met dans un .v4-montant (« Cacher les montants »).
 
-/** Seulement un compte V4 dont l'interrupteur est allumé : l'ancienne interface ne change jamais. */
-export function rythmeDemande(user: Pick<User, "app_metadata"> | null, reglage: unknown): boolean {
-  return voitInterfaceV4(user) && reglage === true;
+/** Seulement si l'interrupteur des Réglages est allumé (éteint par défaut, migration 0036). */
+export function rythmeDemande(reglage: unknown): boolean {
+  return reglage === true;
 }
 
 export type Morceau = string | number;

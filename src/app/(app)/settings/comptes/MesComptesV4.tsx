@@ -17,8 +17,8 @@ import { CARTE_SECTION, ENTETE_SECTION, ETIQUETTE, PAGE } from "../formes-v4";
 
 // Mes comptes (V4) : le total des comptes visibles, chaque compte avec son
 // solde et son œil (caché de l'accueil), le solde de départ en touchant un
-// compte, « Nouveau compte » (un livret), et les comptes masqués dans
-// l'ancienne interface, à réafficher. Pas de « Masquer » ici (décision de Tom).
+// compte, « Nouveau compte » (un livret), et les comptes masqués avant la V4
+// (l'interface d'avant savait masquer), à réafficher. Pas de « Masquer » ici (décision de Tom).
 
 export interface CompteMesComptes {
   id: string;

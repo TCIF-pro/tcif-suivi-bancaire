@@ -10,7 +10,7 @@ import { CourbeV4 } from "./CourbeV4";
 import { DetailCategoriesV4 } from "./DetailCategoriesV4";
 
 // Page Opérations de la V4 (chantier 5, maquettes « Opérations » et « PC 2 »),
-// affichée par page.tsx aux seuls comptes V4. Un compte et un mois à la fois,
+// affichée par page.tsx. Un compte et un mois à la fois,
 // dans l'adresse (?compte=…&mois=2026-11) : le retour arrière et le
 // rechargement les gardent.
 // Recherche (?q=…) : la carte du mois et la courbe laissent la place au nombre

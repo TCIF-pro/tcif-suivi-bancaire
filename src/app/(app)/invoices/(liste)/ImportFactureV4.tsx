@@ -4,20 +4,45 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useFermerFeuille } from "@/components/v4/Feuille";
 import { Tourne, Trace } from "@/components/v4/Icone";
 import { createClient } from "@/lib/supabase/client";
-import { TAILLE_MAX_PDF } from "@/lib/pdf/limites";
+import { TAILLE_MAX_PDF, TAILLE_MAX_PDF_MO } from "@/lib/pdf/limites";
 import { GARDE_LE_FOCUS } from "../../components/ChampsV4";
 import { enregistrerFactureImportee } from "../actions";
-import { codeErreurStockage, MESSAGE_PAR_DEFAUT, MESSAGES_ERREUR } from "../upload/FormulaireImport";
 import { DOCUMENT, VIGNETTE } from "./formes-v4";
 
 // Feuille « Importer un PDF » de la V4 (chantier 7, étape C) : le fichier
 // choisi (ou glissé sur PC), Facture ou Devis, Reçue ou Envoyée (l'onglet
 // affiché est proposé), puis « Importer ». Ensuite la page ouvre la facture
 // et sa feuille Modifier, préremplie avec ce que le PDF a donné
-// (ListeFacturesV4.tsx). L'envoi est celui de l'ancien import
-// (upload/FormulaireImport.tsx) : le navigateur dépose le PDF dans le
-// stockage, le serveur le lit et crée la facture « à payer » ; un devis ne
-// touche jamais le solde.
+// (ListeFacturesV4.tsx). L'envoi se fait en deux temps, pour contourner la
+// limite de Vercel (tout envoi de plus de 4,5 Mo vers le serveur est refusé) :
+// le navigateur dépose le PDF dans le stockage (avec la session : les règles
+// d'accès du stockage s'appliquent), puis le serveur le lit et crée la
+// facture « à payer » ; un devis ne touche jamais le solde.
+
+// Messages associés aux codes d'erreur. Ils disent ce qui s'est passé ET quoi
+// faire, jamais juste « une erreur est survenue ».
+const MESSAGES_ERREUR: Record<string, string> = {
+  session:
+    "Ta session a expiré pendant l'envoi. Reconnecte-toi, puis retente l'import.",
+  "fichier-vide": "Aucun fichier reçu. Choisis un PDF avant de valider.",
+  "trop-lourd": `Ce PDF dépasse ${TAILLE_MAX_PDF_MO} Mo. Compresse-le ou choisis une version plus légère.`,
+  "pas-un-pdf": "Ce fichier n'est pas un PDF. Choisis un fichier .pdf.",
+  demo: "L'envoi de fichiers est indisponible dans le compte de démonstration.",
+  storage: "Le PDF n'a pas pu être envoyé. Vérifie ta connexion, puis retente.",
+  enregistrement: "La facture n'a pas pu être créée. Retente dans un instant.",
+};
+
+const MESSAGE_PAR_DEFAUT =
+  "L'import a échoué. Retente, et préviens-moi si ça se reproduit.";
+
+// Traduit un refus du stockage en code d'erreur. Les codes viennent de l'API
+// Storage de Supabase : EntityTooLarge et InvalidMimeType correspondent aux
+// règles posées par la migration 0020.
+function codeErreurStockage(erreur: { code?: string; statusCode?: string }): string {
+  if (erreur.code === "EntityTooLarge" || erreur.statusCode === "413") return "trop-lourd";
+  if (erreur.code === "InvalidMimeType" || erreur.statusCode === "415") return "pas-un-pdf";
+  return "storage";
+}
 
 const ENREGISTRE_MS = 600;
 const GROUPE = "squircle-sm grid grid-cols-2 gap-1 bg-v4-carte p-1";
@@ -66,12 +91,14 @@ function Bascule<T extends string>({
 export function FormulaireImportV4({
   fichier,
   userId,
+  demo = false,
   envoyeeParDefaut,
   onChoisirFichier,
   onImportee,
 }: {
   fichier: File | null;
   userId: string;
+  demo?: boolean;
   envoyeeParDefaut: boolean;
   onChoisirFichier: () => void;
   onImportee: (id: string, envoyee: boolean) => void;
@@ -96,6 +123,8 @@ export function FormulaireImportV4({
   function envoyer(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!fichier || refus || occupe) return;
+    // Compte démo, ouvert à tous : le stockage refuse ses fichiers (0017).
+    if (demo) return setErreur("demo");
     setErreur(null);
     demarrer(async () => {
       try {

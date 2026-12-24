@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { creerCleApplePay, desactiverApplePay } from "../apple-pay-actions";
+import { creerCleApplePay } from "../apple-pay-actions";
 
-// Étape 1, partagée avec l'écran V4 (settings/apple-pay).
+// Textes et clé de l'écran Apple Pay (settings/apple-pay/ApplePayV4.tsx). Étape 1 :
 export const ETAPE_CLE = {
   titre: "Copie ta clé et installe le raccourci",
   texte:
@@ -108,127 +108,4 @@ export function useCleApplePay(installe: boolean, lien: string) {
   }
 
   return { enCours, erreur, cle, copiee, installer, copierAMain };
-}
-
-// Les étapes d'installation et le bouton qui crée la clé. Rendu à la même
-// place avant et après l'installation : quand la page se met à jour (section
-// « Actif »), la clé ou le message « copiée » restent affichés.
-export function InstallationApplePay({ installe, lien }: { installe: boolean; lien: string }) {
-  const [ouvert, setOuvert] = useState(!installe);
-  const { enCours, erreur, cle, copiee, installer, copierAMain } = useCleApplePay(installe, lien);
-
-  if (!ouvert) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOuvert(true)}
-        className="mt-4 self-start inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent"
-      >
-        {installe ? "Revoir l'installation" : "Installer"}
-      </button>
-    );
-  }
-
-  return (
-    <div className="mt-4 flex flex-col gap-4">
-      <ol className="flex flex-col gap-4">
-        <li className="flex gap-3">
-          <Numero n={1} />
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-foreground">{ETAPE_CLE.titre}</p>
-            <p className="text-sm text-muted">{ETAPE_CLE.texte}</p>
-            <p className="text-sm text-muted">{ETAPE_CLE.remplacer}</p>
-            {/* Une clé existe, et ce n'est pas celle qu'on vient de créer. */}
-            {installe && !cle && (
-              <p className="text-sm font-medium text-warning">
-                L&apos;ancienne clé arrête de marcher : colle la nouvelle dans le raccourci.
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={installer}
-              disabled={enCours}
-              className="self-start inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 font-bold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {enCours ? "Un instant…" : ETAPE_CLE.bouton}
-            </button>
-
-            {erreur && (
-              <p role="alert" className="text-sm font-medium text-danger">
-                La clé n&apos;a pas pu être créée. Retente dans un instant.
-              </p>
-            )}
-            {cle && copiee && (
-              <p role="status" className="text-sm font-medium text-foreground">
-                Clé copiée.
-                {!lien && " Le raccourci « Ajouter à TCIF » n'est pas encore disponible."}
-              </p>
-            )}
-            {cle && !copiee && (
-              <div role="status" className="flex flex-col gap-2">
-                <p className="text-sm text-foreground">
-                  Ta clé n&apos;a pas pu être copiée toute seule. La voici, elle ne sera plus
-                  affichée :
-                </p>
-                <code className="break-all rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground select-all">
-                  {cle}
-                </code>
-                <button
-                  type="button"
-                  onClick={copierAMain}
-                  className="self-start inline-flex h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:border-accent"
-                >
-                  Copier
-                </button>
-              </div>
-            )}
-          </div>
-        </li>
-
-        {ETAPES.map((etape, i) => (
-          <li key={etape.titre} className="flex gap-3">
-            <Numero n={i + 2} />
-            <div>
-              <p className="text-sm font-semibold text-foreground">{etape.titre}</p>
-              <p className="mt-1 text-sm text-muted">{etape.texte}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <p className="rounded-xl bg-background px-4 py-3 text-sm text-muted">{SI_ACHAT_REFUSE}</p>
-    </div>
-  );
-}
-
-function Numero({ n }: { n: number }) {
-  return (
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent">
-      {n}
-    </span>
-  );
-}
-
-export function DesactiverApplePay() {
-  return (
-    <form
-      action={desactiverApplePay}
-      onSubmit={(event) => {
-        if (
-          !confirm(
-            "Désactiver Apple Pay automatique ? Tes prochains achats ne seront plus ajoutés tout seuls. Ceux déjà ajoutés restent.",
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-    >
-      <button
-        type="submit"
-        className="inline-flex h-11 items-center rounded-xl border border-danger px-4 text-sm font-semibold text-danger transition-colors hover:bg-danger-bg"
-      >
-        Désactiver
-      </button>
-    </form>
-  );
 }

@@ -2,10 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Bricolage_Grotesque, Figtree, Geist, Geist_Mono, IBM_Plex_Mono } from "next/font/google";
 import { createClient } from "@/lib/supabase/server";
 import { nuancesAccent } from "@/lib/accent-colors";
-import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { cookies, headers } from "next/headers";
 import { couleurChoisieV4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
-import { classeThemeV4, COOKIE_CACHE_MONTANTS, ENTETE_INTERFACE_V4, estThemeV4, type ThemeV4 } from "@/lib/reglages-v4";
+import { classeThemeV4, COOKIE_CACHE_MONTANTS, ENTETE_INTERFACE_V4, themeDuCompte, type ThemeV4 } from "@/lib/reglages-v4";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -32,9 +31,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 // Polices de la V4 : Archivo condensé (chiffres), Geist (texte), Geist Mono
-// (petites étiquettes). Sans préchargement, et branchées sur <html> pour les
-// seuls comptes V4 : un navigateur ne télécharge une police que si un texte
-// l'utilise, l'ancienne interface n'en charge donc aucune.
+// (petites étiquettes). Sans préchargement, et branchées sur <html> pour la
+// seule V4 : un navigateur ne télécharge une police que si un texte
+// l'utilise, le site public vu sans compte n'en charge donc aucune.
 const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
@@ -104,7 +103,7 @@ export const viewport: Viewport = {
 async function getAppearance(): Promise<{
   theme: "light" | "dark";
   accent: { light: string; dark: string };
-  /** Couleur V4, seulement pour les comptes qui voient la V4. */
+  /** Couleur V4 : pour tout compte connecté et les pages de connexion ; pas pour le site public. */
   v4: CouleurV4Id | null;
   themeV4: ThemeV4;
 }> {
@@ -113,16 +112,13 @@ async function getAppearance(): Promise<{
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Connexion V4 avant la bascule (`?v4=1`, voir lib/supabase/middleware.ts) :
-  // la V4 sans le marqueur, en Clair avec la couleur par défaut.
+  // Pages de connexion (en-tête du middleware, lib/supabase/middleware.ts) :
+  // la V4 sans compte, en Clair avec la couleur par défaut.
   const forceV4 = (await headers()).get(ENTETE_INTERFACE_V4) === "1";
 
   if (!user) {
-    // Page /login : aucune préférence rattachée à un compte, puisqu'il n'y a
-    // pas encore de compte. On sert le thème sombre plutôt que le clair —
-    // c'est celui d'un compte neuf (valeur par défaut posée par la migration
-    // 0019), la première connexion s'enchaîne donc sans à-coup, et un écran
-    // sombre est plus confortable de nuit sur téléphone.
+    // Aucune préférence sans compte. Le site public garde son habillage
+    // d'avant la V4, en thème sombre (celui d'un compte neuf, migration 0019).
     return {
       theme: "dark",
       accent: nuancesAccent("brass", null),
@@ -132,23 +128,21 @@ async function getAppearance(): Promise<{
   }
 
   // La teinte (couleur personnalisée, migration 0031) est lue À PART : si la
-  // colonne manque, seule cette lecture échoue, et le thème comme la couleur
-  // restent ceux de la personne au lieu de retomber sur les valeurs par défaut.
-  // Thème et couleur de la V4 (migration 0036) : lus à part aussi, et
-  // seulement pour la V4. Sans la colonne, ceux d'avant restent.
-  const avecV4 = voitInterfaceV4(user) || forceV4;
+  // colonne manque, seule cette lecture échoue, et la couleur reste celle de
+  // la personne au lieu de retomber sur la valeur par défaut. Thème et couleur
+  // de la V4 (migration 0036) : lus à part aussi. Sans choix V4, le thème
+  // d'avant la V4 est repris (sombre → Sombre).
   const [{ data: settings }, { data: personnalisee }, { data: reglagesV4 }] = await Promise.all([
     supabase.from("user_settings").select("theme, accent_color").single(),
     supabase.from("user_settings").select("accent_teinte").maybeSingle(),
-    avecV4 ? supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("user_settings").select("theme_v4, couleur_v4").maybeSingle(),
   ]);
 
-  const theme = settings?.theme === "dark" ? "dark" : "light";
   return {
-    theme,
+    theme: settings?.theme === "dark" ? "dark" : "light",
     accent: nuancesAccent(settings?.accent_color, personnalisee?.accent_teinte),
-    v4: avecV4 ? couleurChoisieV4(reglagesV4?.couleur_v4, settings?.accent_color, personnalisee?.accent_teinte) : null,
-    themeV4: estThemeV4(reglagesV4?.theme_v4) ? reglagesV4.theme_v4 : "clair",
+    v4: couleurChoisieV4(reglagesV4?.couleur_v4, settings?.accent_color, personnalisee?.accent_teinte),
+    themeV4: themeDuCompte(reglagesV4?.theme_v4, settings?.theme),
   };
 }
 
@@ -164,10 +158,10 @@ export default async function RootLayout({
   return (
     <html
       lang="fr"
-      // Nouvelle interface (V4) : ses couleurs et polices ne s'appliquent que
-      // sous cet attribut. Sans le marqueur, l'attribut est absent et la page
-      // reste identique à l'actuelle. En V4, jamais de classe `dark` : le
-      // thème V4 (Clair, Sombre ou Auto) a ses propres classes (globals.css).
+      // Interface V4 : ses couleurs et polices ne s'appliquent que sous cet
+      // attribut, absent sur le site public vu sans compte (habillage
+      // d'avant). En V4, jamais de classe `dark` : le thème V4 (Clair, Sombre
+      // ou Auto) a ses propres classes (globals.css).
       data-interface={v4 ? "v4" : undefined}
       className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} ${v4 ? `${archivo.variable} ${geist.variable} ${geistMono.variable} ${classeThemeV4(themeV4)} ${cacheMontants ? "v4-cache-montants" : ""}` : ""} h-full antialiased ${theme === "dark" && !v4 ? "dark" : ""}`}
       style={

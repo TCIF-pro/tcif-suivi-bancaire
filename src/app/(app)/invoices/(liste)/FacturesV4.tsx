@@ -1,4 +1,5 @@
 import { comptesV4, createClient, donneesAjoutV4, utilisateurConnecte } from "@/lib/supabase/server";
+import { estDemo } from "@/lib/auth/roles";
 import { todayDateString } from "@/lib/dates";
 import { chargerFacturesV4, compteParDefautFacture } from "@/lib/factures-v4";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
@@ -7,7 +8,7 @@ import { ListeFacturesV4 } from "./ListeFacturesV4";
 import { CARTE, CARTES, ENTETE, LIGNE, LIGNE_PLEINE, PAGE, PUCES, SENS, TABLEAU } from "./formes-v4";
 
 // Page Factures de la V4 (chantier 7, maquettes « Factures » et « PC
-// Factures »), affichée par page.tsx aux seuls comptes V4. Les factures et
+// Factures »), affichée par page.tsx. Les factures et
 // devis de tous les comptes visibles, lus une fois ; le compte, le sens et
 // les filtres trient sur place (ListeFacturesV4.tsx).
 
@@ -37,6 +38,7 @@ export async function FacturesV4({ compte, facture, importer }: { compte?: strin
       today={todayDateString()}
       compteInitial={compte}
       userId={user?.id ?? ""}
+      demo={estDemo(user)}
       factureOuverte={facture}
       importer={importer}
     />

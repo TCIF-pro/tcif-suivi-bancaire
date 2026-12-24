@@ -10,8 +10,8 @@ import { OEIL, OEIL_BARRE } from "@/components/v4/Icone";
 import { cacherDeLAccueil } from "../actions";
 import { ouvrirAjout } from "./AjoutV4";
 
-// Navigation de la V4 (chantier 2, étape 4), choisie par la mise en page
-// (app)/layout.tsx pour les comptes V4 seulement. Icônes et mesures des
+// Navigation de la V4 (chantier 2, étape 4), posée par la mise en page
+// (app)/layout.tsx. Icônes et mesures des
 // maquettes. « Accueil » plutôt que « Tableau de bord » : la pilule du bas
 // déborderait sur un iPhone de 375 px.
 

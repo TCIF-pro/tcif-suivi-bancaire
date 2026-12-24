@@ -34,15 +34,6 @@ export function EcranDeChargement({
   );
 }
 
-// Titre de page, identique à celui des vraies pages.
-export function TitreDePage({ children }: { children: React.ReactNode }) {
-  return (
-    <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-      {children}
-    </h1>
-  );
-}
-
 // Carte blanche (ou sombre) aux bords arrondis, comme les sections des pages.
 export function CarteSquelette({
   className = "",
@@ -57,30 +48,5 @@ export function CarteSquelette({
     >
       {children}
     </div>
-  );
-}
-
-// Liste de lignes, dans le même cadre que les listes de transactions,
-// d'abonnements et de factures. Chaque ligne : un libellé et un détail à
-// gauche, un montant à droite. Les largeurs varient d'une ligne à l'autre,
-// sinon on dirait un tableau vide plutôt qu'une liste qui arrive.
-const LARGEURS_LIBELLE = ["w-40", "w-28", "w-48", "w-32", "w-36", "w-24"];
-
-export function ListeSquelette({ lignes }: { lignes: number }) {
-  return (
-    <ul
-      aria-hidden="true"
-      className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-card"
-    >
-      {Array.from({ length: lignes }, (_, i) => (
-        <li key={i} className="flex items-center gap-3 px-3 py-3 sm:px-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Bloc className={`h-4 ${LARGEURS_LIBELLE[i % LARGEURS_LIBELLE.length]}`} />
-            <Bloc className="h-3 w-20" />
-          </div>
-          <Bloc className="h-4 w-16" />
-        </li>
-      ))}
-    </ul>
   );
 }

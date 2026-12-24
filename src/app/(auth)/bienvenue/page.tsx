@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { comptesV4, createClient, donneesAjoutV4, utilisateurConnecte } from "@/lib/supabase/server";
-import { voitApplePay, voitInterfaceV4 } from "@/lib/auth/roles";
+import { voitApplePay } from "@/lib/auth/roles";
 import { chargerAbonnementsV4, rythmeTexte } from "@/lib/abonnements-v4";
 import { comptePrincipal } from "@/lib/accueil-v4";
 import { todayDateString } from "@/lib/dates";
@@ -10,15 +10,14 @@ import { BienvenueV4 } from "./BienvenueV4";
 
 export const metadata = { title: "Bienvenue - TCIF" };
 
-// Premier lancement de la V4 (chantier 9, étape B, maquette 17). Le layout de
-// l'app y envoie un compte V4 qui n'a jamais fini le parcours (tutoriel_vu_le
+// Premier lancement (chantier 9, étape B, maquette 17). Le layout de l'app y
+// envoie un compte qui n'a jamais fini le parcours (tutoriel_vu_le
 // vide, voir (app)/layout.tsx) ; sans menu, comme la connexion.
 // `?solde=1` : l'écran du solde seul, depuis la carte « Renseigne ton solde »
 // de l'accueil.
 export default async function BienvenuePage({ searchParams }: { searchParams: Promise<{ solde?: string }> }) {
   const user = await utilisateurConnecte();
   if (!user) redirect("/login");
-  if (!voitInterfaceV4(user)) redirect("/dashboard");
 
   const { solde } = await searchParams;
   const seulSolde = solde === "1";

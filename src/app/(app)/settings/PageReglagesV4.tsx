@@ -27,7 +27,7 @@ import {
 } from "./OrganisationV4";
 
 // Réglages de la V4 (chantier 8, maquettes 10 et « PC 5 »), affichés par
-// page.tsx aux seuls comptes V4. Chaque réglage s'enregistre dès qu'on le
+// page.tsx. Chaque réglage s'enregistre dès qu'on le
 // touche : « Enregistrement… » puis « Enregistré ✓ » à côté du titre de sa
 // section. Le thème et la couleur changent tout de suite à l'écran, avant la
 // réponse du serveur, et reviennent si l'enregistrement échoue.

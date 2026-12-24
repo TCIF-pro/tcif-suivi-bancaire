@@ -32,15 +32,14 @@ export async function envoyerAlertesTresorerie(admin: SupabaseClient, today: str
     if (r.alerte_tresorerie === false) destinataires.delete(r.user_id);
   }
 
-  // Rythme de dépense (étape E) : comptes V4 dont l'interrupteur est allumé.
+  // Rythme de dépense (étape E) : comptes dont l'interrupteur est allumé.
   // Lu à part : sans la migration 0036, les alertes partent comme avant.
   const { data: rythmes } = await admin
     .from("user_settings")
     .select("user_id, rythme_depense")
     .eq("rythme_depense", true)
     .in("user_id", [...destinataires.keys()]);
-  const utilisateurs = new Map(listeUtilisateurs.users.map((u) => [u.id, u]));
-  const avecRythme = new Set((rythmes ?? []).filter((r) => rythmeDemande(utilisateurs.get(r.user_id) ?? null, r.rythme_depense)).map((r) => r.user_id));
+  const avecRythme = new Set((rythmes ?? []).filter((r) => rythmeDemande(r.rythme_depense)).map((r) => r.user_id));
 
   // Comptes courants seulement (un livret ne se vide pas tout seul), et pas
   // les comptes masqués.

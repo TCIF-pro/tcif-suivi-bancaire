@@ -49,7 +49,7 @@ import { FormulaireImportV4 } from "./ImportFactureV4";
 // sur PC, on peut aussi y glisser le PDF. La feuille d'import demande
 // Facture ou Devis, Reçue ou Envoyée ; une fois importée, la facture s'ouvre
 // avec sa feuille Modifier par-dessus, préremplie.
-// Anciennes adresses (comptes V4) : /invoices/upload arrive ici avec
+// Anciennes adresses : /invoices/upload arrive ici avec
 // ?importer=1 (la feuille d'import s'ouvre), /invoices/… avec ?facture=…
 // (le détail).
 
@@ -91,6 +91,7 @@ export function ListeFacturesV4({
   today,
   compteInitial,
   userId,
+  demo = false,
   factureOuverte,
   importer = false,
 }: {
@@ -103,6 +104,8 @@ export function ListeFacturesV4({
   compteInitial?: string;
   /** Le dossier de la personne dans le stockage des PDF. */
   userId: string;
+  /** Compte démo : le stockage refuse ses PDF, l'import le dit tout de suite. */
+  demo?: boolean;
   /** ?facture=… : le détail à ouvrir à l'arrivée. */
   factureOuverte?: string;
   /** ?importer=1 : la feuille d'import s'ouvre à l'arrivée. */
@@ -476,6 +479,7 @@ export function ListeFacturesV4({
           key={tourImport}
           fichier={fichier}
           userId={userId}
+          demo={demo}
           envoyeeParDefaut={envoyee}
           onChoisirFichier={() => choixFichier.current?.click()}
           onImportee={importeeLe}

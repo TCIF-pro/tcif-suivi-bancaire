@@ -29,18 +29,12 @@ const PAGE_IMPAYE = "/abonnement-impaye";
 // session Supabase et redirige vers /login si aucun utilisateur n'est connecté
 // (sauf sur la page /login elle-même, pour éviter une boucle de redirection).
 export async function updateSession(request: NextRequest) {
-  // Nouvelle interface (V4) avant la bascule : la connexion s'affiche avant de
-  // savoir qui se connecte, donc sans le marqueur. `?v4=1` sur ces pages (et
-  // l'aperçu de l'abonnement, en local) le remplace : src/app/layout.tsx lit
-  // l'en-tête et habille la page en V4. Jamais repris du navigateur.
+  // Pages de connexion : affichées avant de savoir qui se connecte. L'en-tête
+  // dit à src/app/layout.tsx de les habiller en V4 ; le site public, lui,
+  // garde son habillage. Jamais repris du navigateur.
   request.headers.delete(ENTETE_INTERFACE_V4);
-  const { pathname, searchParams } = request.nextUrl;
-  if (
-    (searchParams.get("v4") === "1" && PAGES_CONNEXION_V4.some((p) => pathname.startsWith(p))) ||
-    pathname.startsWith("/dev/abonnement")
-  ) {
-    request.headers.set(ENTETE_INTERFACE_V4, "1");
-  }
+  const { pathname } = request.nextUrl;
+  if (PAGES_CONNEXION_V4.some((p) => pathname.startsWith(p))) request.headers.set(ENTETE_INTERFACE_V4, "1");
 
   let supabaseResponse = NextResponse.next({ request });
 

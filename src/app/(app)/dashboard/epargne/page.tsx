@@ -1,14 +1,12 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { EnTeteRetour } from "@/components/v4/Enregistrement";
 import { ICONES_OPERATION, Trace } from "@/components/v4/Icone";
 import { MontantV4 } from "@/components/v4/MontantV4";
 import { comptePrincipal } from "@/lib/accueil-v4";
-import { voitInterfaceV4 } from "@/lib/auth/roles";
 import { ceMoisDesLivrets, lignesDuLivret, mouvementLivret } from "@/lib/comptes-v4";
 import { todayDateString } from "@/lib/dates";
 import { montantV4 } from "@/lib/montant-v4";
-import { comptesV4, createClient, utilisateurConnecte } from "@/lib/supabase/server";
+import { comptesV4, createClient } from "@/lib/supabase/server";
 import { ActionsEpargne } from "./ActionsEpargne";
 import { CARTE_EPARGNE, CARTE_MOUVEMENTS, COLONNES, PAGE_EPARGNE } from "./formes";
 
@@ -27,8 +25,6 @@ const PASTILLE = {
 };
 
 export default async function PageEpargne({ searchParams }: { searchParams: Promise<{ compte?: string }> }) {
-  if (!voitInterfaceV4(await utilisateurConnecte())) redirect("/dashboard");
-
   const { compte } = await searchParams;
   const supabase = await createClient();
   const today = todayDateString();

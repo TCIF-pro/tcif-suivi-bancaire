@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { lireMontant } from "@/lib/montant";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -32,27 +31,8 @@ function parseTransactionFormData(formData: FormData) {
   };
 }
 
-export async function createTransaction(formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  await supabase.from("transactions").insert({
-    user_id: user.id,
-    source: "manual",
-    ...parseTransactionFormData(formData),
-  });
-
-  revalidatePath("/transactions");
-  revalidatePath("/dashboard");
-  redirect("/transactions");
-}
-
-// Feuille « Ajouter une dépense » de la V4 (chantier 4) : même lecture et
-// même enregistrement que createTransaction, mais sans changer de page. Elle
-// répond `{ erreur }` pour que la feuille reste ouverte avec un message si
+// Feuille « Ajouter une dépense » de la V4 (chantier 4) : sans changer de
+// page. Elle répond `{ erreur }` pour que la feuille reste ouverte avec un message si
 // l'opération n'est pas enregistrée.
 export async function ajouterOperation(formData: FormData): Promise<{ erreur?: string }> {
   const supabase = await createClient();
@@ -162,37 +142,6 @@ export async function supprimerOperation(id: string): Promise<{ erreur?: string 
 
   revalidatePath("/", "layout");
   return {};
-}
-
-export async function updateTransaction(id: string, formData: FormData) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  await supabase
-    .from("transactions")
-    .update(parseTransactionFormData(formData))
-    .eq("id", id)
-    .eq("user_id", user.id);
-
-  revalidatePath("/transactions");
-  revalidatePath("/dashboard");
-  redirect("/transactions");
-}
-
-export async function deleteTransaction(id: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  await supabase.from("transactions").delete().eq("id", id).eq("user_id", user.id);
-
-  revalidatePath("/transactions");
-  revalidatePath("/dashboard");
 }
 
 // « + Nouvelle » de la feuille V4 : crée la catégorie tout de suite (décision

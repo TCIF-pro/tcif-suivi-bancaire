@@ -55,7 +55,7 @@ export async function notifierAchat(
         .maybeSingle();
       if (brut) {
         const solde = await soldeDuCompte(admin, brut, aujourdhui);
-        const tresorerie = await tresorerieDuCompte(admin, brut, aujourdhui, solde, rythmeDemande(lecture.user, rythme?.rythme_depense));
+        const tresorerie = await tresorerieDuCompte(admin, brut, aujourdhui, solde, rythmeDemande(rythme?.rythme_depense));
         compte = { nom: brut.name, solde, tresorerie };
       }
     }

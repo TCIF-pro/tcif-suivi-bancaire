@@ -8,8 +8,7 @@ import { BOUTON_ACCENT, BOUTON_NOIR, ECRAN_PLEIN, ERREUR, LIEN_BAS, MILIEU_ECRAN
 
 // L'écran d'abonnement TCIF de la V4 (chantier 9, étape C, maquette 18) : un
 // seul écran pour les 7 cas (lib/abonnement-v4.ts, textes validés par Tom).
-// Affiché par /abonnement et /abonnement-impaye aux comptes V4, et par
-// l'aperçu /dev/abonnement (`apercu` : rien n'y réagit).
+// Affiché par /abonnement et /abonnement-impaye.
 // Le bouton reste en bas de l'écran ; le reste défile au-dessus.
 
 const LIEN = "v4-appui flex min-h-10 items-center text-sm text-v4-discret";
@@ -19,8 +18,6 @@ export function EcranAbonnementV4({
   dates = {},
   depuis,
   erreur = false,
-  apercu = false,
-  className = "",
 }: {
   cas: CasAbonnementV4;
   dates?: DatesAbonnement;
@@ -28,13 +25,11 @@ export function EcranAbonnementV4({
   depuis: "/abonnement" | "/abonnement-impaye";
   /** La page de paiement n'a pas pu s'ouvrir (`?erreur=abonnement`). */
   erreur?: boolean;
-  apercu?: boolean;
-  className?: string;
 }) {
   const t = ecranAbonnementV4(cas, dates);
 
   return (
-    <div className={`${ECRAN_PLEIN} ${className}`} inert={apercu}>
+    <div className={ECRAN_PLEIN}>
       <div className={MILIEU_ECRAN}>
         <span className="v4-monte v4-chiffres pt-4 text-[40px] ecran-bas:pt-1 sm:pt-0">TCIF</span>
 

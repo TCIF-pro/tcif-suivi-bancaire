@@ -1,8 +1,5 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-/* Comptes V4 (marqueur posé par app/layout.tsx) : « v4:hidden ». Sert aux
-   écrans de chargement, qui ne savent pas encore qui est connecté. */
-@custom-variant v4 ([data-interface="v4"] &);
 /* Écran bas (portable de 13 pouces, fenêtre réduite) : le menu V4 se resserre. */
 @custom-variant ecran-bas (@media (max-height: 820px));
 /* Thème sombre de la V4 : Sombre, ou Auto sur un appareil en sombre
@@ -258,9 +255,10 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
 }
 
 /* =========================================================
-   V4 (chantier 2) : la nouvelle interface. Tout ce qui suit ne s'applique
-   que sous <html data-interface="v4"> (marqueur interface_v4, voir
-   lib/auth/roles.ts) ou aux classes v4-* : sans le marqueur, rien ne change.
+   V4 (chantier 2) : l'interface de l'app. Tout ce qui suit ne s'applique
+   que sous <html data-interface="v4"> (tout compte connecté et les pages de
+   connexion, voir src/app/layout.tsx) ou aux classes v4-* : le site public
+   vu sans compte garde l'habillage d'avant.
 
    Thème : Clair par défaut, même si l'appareil est en sombre (décision du
    18/12/2026). Sombre et Auto se choisissent dans les Réglages V4
@@ -289,12 +287,13 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
 
 /* ---------------------------------------------------------
    ÉCRANS ACTUELS DANS LE CADRE V4 (chantier 2, étapes 2 et 4)
-   Les écrans pas encore refaits suivent le thème V4, prennent les couleurs neutres
-   de la V4 (fond, cartes, bordures, texte) et passent en Geist. Leur couleur
-   d'accentuation reste l'actuelle : leurs liens et boutons sont réglés pour
-   être lisibles avec elle.
-   À retirer à la bascule, quand plus aucun écran actuel ne reste : du début
-   de ce bloc jusqu'à « FIN DES ÉCRANS ACTUELS ».
+   Les écrans pas encore refaits (Support, Administration, l'écran de
+   chargement par défaut) suivent le thème V4, prennent
+   les couleurs neutres de la V4 (fond, cartes, bordures, texte) et passent
+   en Geist. Leur couleur d'accentuation reste l'actuelle : leurs liens et
+   boutons sont réglés pour être lisibles avec elle.
+   À retirer quand ils seront refaits (docs/v4-a-reprendre.md) : du début de
+   ce bloc jusqu'à « FIN DES ÉCRANS ACTUELS ».
    --------------------------------------------------------- */
 
 [data-interface="v4"] {

@@ -38,42 +38,13 @@ export async function creerCleApplePay(): Promise<{ cle: string } | { erreur: tr
   return { cle };
 }
 
-// « Désactiver » : la clé disparaît, le raccourci est refusé dès l'achat
-// suivant. Les cartes et leur compte restent, pour une réinstallation.
-export async function desactiverApplePay(): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  await supabase.from("apple_pay_cles").delete().eq("user_id", user.id);
-  revalidatePath("/settings");
-}
-
-// Compte d'une carte. Vide : le compte par défaut (Perso, sinon le premier
-// compte courant visible). La base refuse un compte épargne ou celui d'un
-// autre (déclencheur de 0033).
-export async function changerCompteCarte(carteId: string, formData: FormData): Promise<void> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  const compte = String(formData.get("account_id") ?? "");
-  const { error } = await supabase
-    .from("apple_pay_cartes")
-    .update({ account_id: compte || null })
-    .eq("id", carteId)
-    .eq("user_id", user.id);
-  if (error) console.error("[apple-pay] compte de la carte non changé", error.code);
-  revalidatePath("/settings");
-}
-
 // ---------------------------------------------------------------------------
-// Écran V4 (/settings/apple-pay) : les mêmes changements, qui répondent
-// `{ erreur }` pour que l'écran l'affiche.
+// Écran V4 (/settings/apple-pay) : compte d'une carte (vide : le compte par
+// défaut, Perso sinon le premier compte courant visible ; la base refuse un
+// compte épargne ou celui d'un autre, déclencheur de 0033) et « Désactiver »
+// (la clé disparaît, le raccourci est refusé dès l'achat suivant ; les cartes
+// et leur compte restent, pour une réinstallation). Ils répondent `{ erreur }`
+// pour que l'écran l'affiche.
 
 const ECHEC = "Pas enregistré. Retente dans un instant.";
 

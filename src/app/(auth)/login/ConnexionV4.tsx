@@ -63,7 +63,7 @@ export function ConnexionV4() {
           )
         )}
 
-        <Link href="/mot-de-passe-oublie?v4=1" className="v4-appui flex min-h-9 items-center self-end text-sm text-v4-discret">
+        <Link href="/mot-de-passe-oublie" className="v4-appui flex min-h-9 items-center self-end text-sm text-v4-discret">
           Mot de passe oublié ?
         </Link>
         <button type="submit" disabled={enCours} aria-live="polite" className={BOUTON_NOIR}>

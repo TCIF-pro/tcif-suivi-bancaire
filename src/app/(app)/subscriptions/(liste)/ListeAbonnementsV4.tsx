@@ -33,7 +33,7 @@ import { PASTILLE_ATTENTE } from "@/lib/entrees-v4";
 // la droite sur PC (1 024 px), sur toute la hauteur de l'écran comme
 // « Détail par catégorie » : tout le détail y tient, boutons compris
 // (décision de Tom, même à 1 280 × 720).
-// Anciennes adresses (comptes V4) : /subscriptions/new arrive ici avec
+// Anciennes adresses : /subscriptions/new arrive ici avec
 // ?nouveau=1 (la feuille s'ouvre), /subscriptions/…/edit avec ?abo=… (le détail).
 // Abonnements « Entrée » (0035, décisions de Tom) : en vert dans la liste ;
 // « Prochain » ne montre que les dépenses ; avec au moins une entrée, « Par
