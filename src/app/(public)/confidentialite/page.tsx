@@ -26,11 +26,11 @@ export default function Confidentialite() {
           abonnements, factures et devis (fichiers PDF compris), réglages et préférences.
         </p>
         <p>
-          <strong>Notifications</strong> : si vous les activez, l&apos;adresse technique de
+          <strong>Notifications</strong>{" : si vous les activez, l'adresse technique de "}
           l&apos;appareil fournie par le service de notification (Apple, Google...).
         </p>
         <p>
-          <strong>Abonnement</strong> : les références du mandat et de l&apos;abonnement chez
+          <strong>Abonnement</strong>{" : les références du mandat et de l'abonnement chez "}
           GoCardless. Vos coordonnées bancaires complètes sont saisies chez GoCardless et ne sont
           jamais transmises à TCIF.
         </p>

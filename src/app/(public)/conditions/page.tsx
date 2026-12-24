@@ -26,7 +26,7 @@ export default function Conditions() {
           une estimation du nombre de jours de trésorerie.
         </p>
         <p>
-          <strong>TCIF n&apos;est pas une banque</strong> et n&apos;a accès à aucun compte
+          <strong>TCIF n&apos;est pas une banque</strong>{" et n'a accès à aucun compte "}
           bancaire. Les calculs reposent uniquement sur les données saisies par
           l&apos;utilisateur et sont donnés à titre indicatif : ils ne constituent ni un conseil
           financier, ni une garantie.
