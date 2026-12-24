@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { changerMotDePasse, type EtatChangement } from "../actions";
 import { ChampMotDePasse } from "@/components/ChampMotDePasse";
 import { Tourne } from "@/components/v4/Icone";
-import { BOUTON_NOIR, CHAMP_LIGNE, ERREUR, ETIQUETTE_CHAMP, SAISIE_LIGNE } from "../formes-v4";
+import { BOUTON_NOIR, CHAMP_LIGNE, ERREUR, ETIQUETTE_CHAMP, OEIL, SAISIE_LIGNE } from "../formes-v4";
 
 // Habillé comme la connexion V4.
 export function ChangerMotDePasseForm({ longueurMin }: { longueurMin: number }) {
@@ -27,13 +27,13 @@ export function ChangerMotDePasseForm({ longueurMin }: { longueurMin: number }) 
       <label className={`${CHAMP_LIGNE} pr-0`}>
         <span className={ETIQUETTE_CHAMP}>Nouveau</span>
         <span className="min-w-0 flex-1">
-          <ChampMotDePasse name="password" required minLength={longueurMin} autoComplete="new-password" className={SAISIE_LIGNE} />
+          <ChampMotDePasse name="password" required minLength={longueurMin} autoComplete="new-password" className={SAISIE_LIGNE} classeOeil={OEIL} />
         </span>
       </label>
       <label className={`${CHAMP_LIGNE} pr-0`}>
         <span className={ETIQUETTE_CHAMP}>Confirme-le</span>
         <span className="min-w-0 flex-1">
-          <ChampMotDePasse name="confirmation" required minLength={longueurMin} autoComplete="new-password" className={SAISIE_LIGNE} />
+          <ChampMotDePasse name="confirmation" required minLength={longueurMin} autoComplete="new-password" className={SAISIE_LIGNE} classeOeil={OEIL} />
         </span>
       </label>
       <p className="px-1 text-[13px] text-v4-discret">Au moins {longueurMin} caractères.</p>

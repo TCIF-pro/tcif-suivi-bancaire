@@ -16,6 +16,8 @@ export const CHAMP_LIGNE =
 export const ETIQUETTE_CHAMP = "v4-etiquette w-[92px] shrink-0 text-[10px] tracking-[0.12em] text-v4-discret";
 // 16 px au moins : en dessous, l'iPhone zoome sur le champ.
 export const SAISIE_LIGNE = "h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-v4-discret/70";
+/** L'œil du champ mot de passe (components/ChampMotDePasse.tsx). */
+export const OEIL = "text-v4-discret hover:text-v4-encre focus-visible:text-v4-encre";
 
 // Le même que BOUTON_BAS (components/v4/Enregistrement.tsx), recopié : une
 // constante d'un module « use client » n'arrive pas dans un composant serveur.

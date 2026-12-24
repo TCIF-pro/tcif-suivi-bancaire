@@ -416,7 +416,7 @@ export function MenuV4({ deconnexion, comptes }: { deconnexion: React.ReactNode;
         Ajouter une dépense
       </button>
 
-      {/* La déconnexion est partagée avec l'ancien menu : resserrée d'ici. */}
+      {/* La déconnexion (SignOutButton) est resserrée d'ici sur les écrans bas. */}
       <div className="mt-auto flex flex-col gap-1 ecran-bas:gap-0 ecran-bas:[&_button]:h-9">
         <Link
           href="/support"

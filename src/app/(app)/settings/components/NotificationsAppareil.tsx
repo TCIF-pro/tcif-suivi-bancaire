@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { EtapesInstallation } from "../../components/installation/EtapesInstallation";
 import {
   enregistrerAppareil,
   envoyerNotificationTest,
   retirerAppareil,
 } from "../push-actions";
 
-// Bloc « Notifications sur cet appareil » de Réglages → Alertes.
+// Notifications sur cet appareil (Réglages V4, section Notifications).
 //
 // Une notification push s'active appareil par appareil : c'est le navigateur
 // (ou l'app installée sur l'iPhone) qui s'abonne auprès du service de push,
@@ -48,8 +47,8 @@ function estIPhoneOuIPad(): boolean {
 
 /**
  * L'état des notifications sur cet appareil et les gestes pour les activer,
- * les désactiver ou en recevoir une de test. Partagé par ce bloc et par les
- * Réglages V4 (NotificationsV4.tsx).
+ * les désactiver ou en recevoir une de test, pour la ligne « Sur cet appareil »
+ * des Réglages V4 (PageReglagesV4.tsx).
  */
 export function useNotificationsAppareil() {
   const [etat, setEtat] = useState<EtatNotifications>("chargement");
@@ -142,88 +141,4 @@ export function useNotificationsAppareil() {
   }
 
   return { etat, enCours, message, activer, desactiver, tester };
-}
-
-export function NotificationsAppareil() {
-  const { etat, enCours, message, activer, desactiver, tester } = useNotificationsAppareil();
-  const bouton =
-    "inline-flex h-11 items-center rounded-xl px-4 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50";
-
-  return (
-    <div className="mt-5 flex flex-col gap-3 border-t border-border pt-5" aria-live="polite">
-      <div>
-        <p className="text-sm font-medium text-foreground">Notifications sur cet appareil</p>
-        <p className="text-xs text-muted">
-          Une fois activées, les alertes arrivent en notification au lieu d&apos;un email.
-          L&apos;email reste le secours si la notification ne passe pas.
-        </p>
-      </div>
-
-      {etat === "chargement" && <p className="text-sm text-muted">Vérification…</p>}
-
-      {etat === "non-configure" && (
-        <p className="text-sm text-muted">
-          Les notifications ne sont pas encore disponibles. Les alertes arrivent par email.
-        </p>
-      )}
-
-      {etat === "a-installer" && (
-        <div className="flex flex-col gap-3 text-sm text-muted">
-          <p>Sur iPhone, les notifications ne marchent qu&apos;avec l&apos;app installée :</p>
-          <EtapesInstallation systeme="ios" />
-          <p>Puis rouvre TCIF depuis son icône.</p>
-        </div>
-      )}
-
-      {etat === "non-supporte" && (
-        <p className="text-sm text-muted">
-          Ce navigateur ne gère pas les notifications. Les alertes arrivent par email.
-        </p>
-      )}
-
-      {etat === "refuse" && (
-        <p className="text-sm text-muted">
-          Les notifications sont refusées pour TCIF. Sur iPhone : Réglages → Notifications →
-          TCIF → Autoriser. Sur ordinateur : dans les réglages du site, dans le navigateur.
-        </p>
-      )}
-
-      {etat === "a-activer" && (
-        <button
-          type="button"
-          onClick={activer}
-          disabled={enCours}
-          className={`${bouton} self-start bg-accent text-on-accent`}
-        >
-          {enCours ? "Activation…" : "Activer les notifications"}
-        </button>
-      )}
-
-      {etat === "active" && (
-        <>
-          <p className="text-sm font-medium text-positive">Activées sur cet appareil.</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={tester}
-              disabled={enCours}
-              className={`${bouton} bg-accent text-on-accent`}
-            >
-              Envoyer une notification de test
-            </button>
-            <button
-              type="button"
-              onClick={desactiver}
-              disabled={enCours}
-              className={`${bouton} border border-border text-foreground`}
-            >
-              Désactiver sur cet appareil
-            </button>
-          </div>
-        </>
-      )}
-
-      {message && <p className="text-sm text-muted">{message}</p>}
-    </div>
-  );
 }

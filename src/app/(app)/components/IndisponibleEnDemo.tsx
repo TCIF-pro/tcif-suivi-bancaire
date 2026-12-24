@@ -4,11 +4,9 @@
 // la même façon.
 export function IndisponibleEnDemo({ raison }: { raison: string }) {
   return (
-    <div className="max-w-xl rounded-2xl border border-dashed border-border px-5 py-8 text-center">
-      <p className="text-sm font-semibold text-foreground">
-        Indisponible dans le compte de démonstration
-      </p>
-      <p className="mt-2 text-sm text-muted">{raison}</p>
+    <div className="squircle flex flex-col gap-2 bg-v4-carte px-5 py-6 text-center lg:max-w-xl">
+      <p className="text-[15px] font-semibold">Indisponible dans le compte de démonstration</p>
+      <p className="text-sm leading-snug text-v4-discret">{raison}</p>
     </div>
   );
 }

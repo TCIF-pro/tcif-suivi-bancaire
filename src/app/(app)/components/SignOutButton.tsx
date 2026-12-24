@@ -20,8 +20,8 @@ async function seDeconnecter(formData: FormData) {
   await signOut(formData);
 }
 
-// Extrait du layout pour pouvoir être posé indifféremment dans le menu
-// latéral (ordinateur) ou dans l'en-tête (téléphone).
+// Extrait du layout pour pouvoir être posé indifféremment dans le menu V4
+// (ordinateur) ou dans la ligne du haut (téléphone).
 export function SignOutButton({ compact = false }: { compact?: boolean }) {
   return (
     <form action={seDeconnecter} className={compact ? "" : "flex-1"}>
@@ -31,8 +31,8 @@ export function SignOutButton({ compact = false }: { compact?: boolean }) {
         title="Déconnexion"
         className={
           compact
-            ? "flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:bg-background hover:text-foreground"
-            : "flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-muted hover:bg-background hover:text-foreground"
+            ? "flex h-11 w-11 items-center justify-center rounded-xl text-v4-discret hover:bg-v4-fond hover:text-v4-encre"
+            : "flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-v4-discret hover:bg-v4-fond hover:text-v4-encre"
         }
       >
         <svg

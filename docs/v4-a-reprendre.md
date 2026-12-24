@@ -138,17 +138,41 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
 - **Gardé exprès** : l'en-tête `x-tcif-interface-v4`, posé par le middleware
   sur `/login` et `/mot-de-passe-oublie` seulement (plus avec `?v4=1`) : il
   habille ces pages en V4 sans compte connecté, alors que le site public vu
-  sans compte garde son habillage d'avant. Le bloc « ÉCRANS ACTUELS » de
-  `globals.css`, pour Support, Administration et l'écran de chargement par
-  défaut. `/dev/emails` (aperçu des emails, invisible en ligne).
+  sans compte garde son habillage d'avant. `/dev/emails` (aperçu des emails,
+  invisible en ligne).
 - Corrigé au passage : les espaces manquants des pages Conditions (« banque
   et ») et Confidentialité (« Notifications : », « Abonnement : »).
 
+## Support, Administration et bloc « ÉCRANS ACTUELS » (avant la mise en ligne)
+
+Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
+
+- **A, fait** : Support en V4 (« ‹ Réglages », carte d'explication et
+  adresse, Sujet, Message, « Envoyer » ; mêmes textes et même action
+  serveur), carte V4 pour la démo, écran de chargement par défaut V4
+  (`(app)/loading.tsx`, servi à Support et Administration). Six pièces
+  partagées passées aux couleurs V4 : bouton Déconnexion, bandeau « Installe
+  TCIF » (carte comme les autres bandeaux), étapes d'installation (pastilles
+  dans la couleur V4), œil du mot de passe (`classeOeil` : V4 sur la
+  connexion et le changement de mot de passe, inchangé sur l'inscription
+  publique), message « liste indisponible ». L'ancien bloc « Notifications
+  sur cet appareil », plus affiché nulle part, est retiré (son mécanisme
+  sert toujours à la ligne « Sur cet appareil » des Réglages V4).
+- **B, à faire** : Administration en V4 (feuille par compte, confirmations
+  au second appui, bouton « Copier » sur le mot de passe provisoire).
+- **C, à faire** : retirer le bloc. Attention, il ne sert pas qu'aux anciens
+  écrans : des règles générales lisent encore les anciennes couleurs dans la
+  V4 (`.squelette` lit `--muted` pour tous les blocs gris des chargements, et
+  le texte par défaut de la page). Les passer aux couleurs V4 avant de le
+  retirer, et comparer chaque écran avant/après.
+- Défaut déjà là, non corrigé : après une erreur d'envoi au support, le sujet
+  et le message tapés sont effacés (le formulaire se vide après l'action).
+
 ## Après la mise en ligne
 
-- **Support et Administration** en V4, avec l'écran de chargement par défaut
-  (`(app)/loading.tsx`). Ensuite, retirer le bloc « ÉCRANS ACTUELS » de
-  `src/app/globals.css`.
+- **Page « introuvable »** : celle de Next, en anglais (« This page could not
+  be found »), vue sur `/admin` par un non-admin ou sur une adresse fausse. À
+  refaire en V4.
 - **Site public** (accueil `/`, inscription, conditions, confidentialité,
   mentions légales) : encore l'habillage d'avant. L'accueil public montre un
   aperçu fait avec l'ancien tableau de bord (`dashboard/components/` :

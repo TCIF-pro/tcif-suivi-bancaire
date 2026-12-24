@@ -9,10 +9,16 @@ import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from "re
 // Il accepte les mêmes attributs qu'un <input> — name, autoComplete, required,
 // minLength, className… —, sauf `type`, qu'il gère lui-même. Le formulaire
 // envoie donc exactement le même champ qu'avant : aucune action serveur n'est
-// concernée.
-type ChampMotDePasseProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
+// concernée. `classeOeil` : les couleurs de l'œil (celles de la V4 sur ses
+// écrans, celles du site public par défaut).
+type ChampMotDePasseProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { classeOeil?: string };
 
-export function ChampMotDePasse({ id, className = "", ...attributs }: ChampMotDePasseProps) {
+export function ChampMotDePasse({
+  id,
+  className = "",
+  classeOeil = "text-muted hover:text-foreground focus-visible:text-foreground",
+  ...attributs
+}: ChampMotDePasseProps) {
   const [visible, setVisible] = useState(false);
   const champ = useRef<HTMLInputElement>(null);
   const idAuto = useId();
@@ -88,7 +94,7 @@ export function ChampMotDePasse({ id, className = "", ...attributs }: ChampMotDe
         aria-pressed={visible}
         aria-controls={idChamp}
         // 44 px de côté : la taille minimale confortable au doigt.
-        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-muted transition-colors hover:text-foreground focus-visible:text-foreground"
+        className={`absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl transition-colors ${classeOeil}`}
       >
         <svg
           aria-hidden="true"

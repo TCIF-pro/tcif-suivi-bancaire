@@ -2,8 +2,8 @@ import type { SystemeMobile } from "@/lib/pwa/installation";
 import { ETAPES_INSTALLATION } from "@/lib/pwa/etapes";
 
 // Affichage des étapes pour installer TCIF sur l'écran d'accueil (texte
-// défini dans lib/pwa/etapes.ts). Utilisé dans la visite guidée, dans
-// Réglages (sections Installer et Notifications).
+// défini dans lib/pwa/etapes.ts), dans la feuille « Installer l'app » des
+// Réglages.
 
 function IconePartager() {
   return (
@@ -30,13 +30,13 @@ export function EtapesInstallation({ systeme, avecNom = false }: { systeme: Syst
   const { nom, etapes } = ETAPES_INSTALLATION[systeme];
   return (
     <div>
-      {avecNom && <p className="mb-2 text-sm font-semibold text-foreground">{nom}</p>}
-      <ol className="flex flex-col gap-2 text-sm text-muted">
+      {avecNom && <p className="mb-2 text-sm font-semibold text-v4-encre">{nom}</p>}
+      <ol className="flex flex-col gap-2 text-sm text-v4-discret">
         {etapes.map((etape, i) => (
           <li key={i} className="flex gap-3">
             <span
               aria-hidden="true"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/12 text-xs font-bold text-accent"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-v4-accent text-xs font-bold text-v4-sur-accent"
             >
               {i + 1}
             </span>
@@ -46,7 +46,7 @@ export function EtapesInstallation({ systeme, avecNom = false }: { systeme: Syst
                   m
                 ) : (
                   <span key={j}>
-                    <strong className="text-foreground">{m.fort}</strong>
+                    <strong className="text-v4-encre">{m.fort}</strong>
                     {m.icone && <> {ICONES[m.icone]}</>}
                   </span>
                 ),

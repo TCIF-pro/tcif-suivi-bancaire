@@ -34,7 +34,7 @@ export function EcranDeChargement({
   );
 }
 
-// Carte blanche (ou sombre) aux bords arrondis, comme les sections des pages.
+// Carte V4 (blanche, ou sombre en Sombre), comme les sections des pages.
 export function CarteSquelette({
   className = "",
   children,
@@ -44,7 +44,7 @@ export function CarteSquelette({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6 ${className}`}
+      className={`squircle bg-v4-carte p-5 lg:p-[22px] ${className}`}
     >
       {children}
     </div>

@@ -8,7 +8,7 @@ export function ListeIndisponible({ quoi }: { quoi: string }) {
   return (
     <p
       role="alert"
-      className="rounded-xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
+      className="v4-texte squircle-sm bg-v4-depense-fond px-4 py-3 text-sm font-medium text-v4-depense-petit"
     >
       {/* Phrase écrite d'un seul tenant : coupée par un retour à la ligne après
           {quoi}, l'espace qui suit disparaissait (« abonnementsn'a »). */}

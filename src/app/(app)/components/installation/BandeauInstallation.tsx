@@ -50,24 +50,27 @@ export function BandeauInstallation() {
   if (!environnement || ferme === null) return null;
   if (!afficherBandeau({ ...environnement, ferme, chemin })) return null;
 
+  // Même carte que les autres bandeaux V4 (BandeauV4.tsx), avec une croix.
   return (
-    <div className="flex items-center gap-3 border-b border-accent/25 bg-accent/10 px-4 py-2 text-xs text-foreground md:hidden">
-      <p className="flex-1">
-        Installe TCIF sur ton téléphone.{" "}
-        <Link href="/settings#installer" className="whitespace-nowrap font-semibold text-accent underline underline-offset-2">
-          Comment faire
-        </Link>
-      </p>
-      <button
-        type="button"
-        onClick={fermer}
-        aria-label="Fermer ce bandeau"
-        className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:text-foreground"
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
+    <div className="px-4 pt-3 md:hidden">
+      <div className="v4-texte squircle-sm flex items-center bg-v4-carte pl-4 text-[13px] leading-snug text-v4-encre">
+        <p className="flex-1 py-2">
+          {"Installe TCIF sur ton téléphone. "}
+          <Link href="/settings#installer" className="v4-appui whitespace-nowrap font-semibold underline underline-offset-2">
+            Comment faire
+          </Link>
+        </p>
+        <button
+          type="button"
+          onClick={fermer}
+          aria-label="Fermer ce bandeau"
+          className="v4-appui flex h-11 w-11 shrink-0 items-center justify-center text-v4-discret hover:text-v4-encre"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 }

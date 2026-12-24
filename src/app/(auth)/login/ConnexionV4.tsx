@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChampMotDePasse } from "@/components/ChampMotDePasse";
 import { BoutonDemo } from "@/components/BoutonDemo";
 import { Tourne } from "@/components/v4/Icone";
-import { BOUTON_NOIR, CHAMP_LIGNE, ECRAN_LIBRE, ERREUR, ETIQUETTE_CHAMP, rang, SAISIE_LIGNE } from "../formes-v4";
+import { BOUTON_NOIR, CHAMP_LIGNE, ECRAN_LIBRE, ERREUR, ETIQUETTE_CHAMP, OEIL, rang, SAISIE_LIGNE } from "../formes-v4";
 import { useConnexion } from "./useConnexion";
 
 // Connexion de la V4 (chantier 9, étape A, maquette 16). Même connexion que
@@ -43,7 +43,7 @@ export function ConnexionV4() {
         <label className={`${CHAMP_LIGNE} pr-0`}>
           <span className={ETIQUETTE_CHAMP}>Mot de passe</span>
           <span className="min-w-0 flex-1">
-            <ChampMotDePasse name="password" required autoComplete="current-password" placeholder="••••••••" className={SAISIE_LIGNE} />
+            <ChampMotDePasse name="password" required autoComplete="current-password" placeholder="••••••••" className={SAISIE_LIGNE} classeOeil={OEIL} />
           </span>
         </label>
 
