@@ -601,3 +601,131 @@ le Mac et sur l'iPhone.
       tâche du matin et les jours restants lisent `confirmer`). Vérifier
       ensuite : `select count(*) from public.subscriptions where confirmer or
       redemander_le is not null;` doit donner 0.
+
+### Chantier 10 : la bascule, tous les comptes en V4
+
+Deux paliers, pour pouvoir revenir en arrière sans perdre de données :
+
+- **Palier 1** : `v4-socle` sur `main`. Personne ne voit de changement :
+  sans marqueur, l'ancienne interface reste. Seul ton compte, avec le
+  marqueur `interface_v4`, voit la V4 sur la PROD pendant 2 ou 3 jours.
+- **Palier 2** : `bascule` sur `main`. Tous les comptes passent en V4 à leur
+  prochaine page : aucune écriture dans les comptes, aucun marqueur à poser.
+
+Moment : un jour de semaine, entre 9 h et 11 h, quand ton père n'est pas sur
+l'app. Ni la nuit (sauvegarde à 3 h 30), ni entre 6 h 30 et 8 h (tâche du
+matin, 7 h), ni un 1er du mois (beaucoup de prélèvements). Prévenir ton père
+la veille : « L'écran change demain. Tes chiffres et tes opérations ne
+bougent pas. Si une page affiche une erreur, appuie sur F5. »
+
+**Photo des comptes (lecture seule)**, à lancer avant et après chaque palier,
+dans la même heure. Une ligne par compte TCIF, sans email. `empreinte` est
+calculée sur toutes ses opérations et factures : si une seule ligne change,
+elle change. Les migrations ne touchent ni aux opérations ni aux factures :
+l'empreinte ne bouge donc pas non plus pendant le jour 1. Garder le résultat
+chez toi (pas dans le dépôt).
+
+```sql
+select
+  left(u.id::text, 8) as compte,
+  u.raw_app_meta_data->>'gratuit_a_vie' as gratuit_a_vie,
+  (select count(*) from public.accounts a where a.user_id = u.id) as comptes,
+  (select coalesce(sum(a.starting_balance), 0) from public.accounts a where a.user_id = u.id) as soldes_de_depart,
+  (select count(*) from public.transactions t where t.user_id = u.id) as operations,
+  (select count(*) from public.subscriptions s where s.user_id = u.id) as abonnements,
+  (select count(*) from public.subscriptions s where s.user_id = u.id and not s.is_active) as en_pause,
+  (select count(*) from public.invoices i where i.user_id = u.id) as factures,
+  (select count(*) from public.categories c where c.user_id = u.id) as categories,
+  (select st.theme from public.user_settings st where st.user_id = u.id) as theme,
+  (select st.tutoriel_vu_le is not null from public.user_settings st where st.user_id = u.id) as tutoriel_vu,
+  md5(
+    coalesce((select string_agg(t::text, '|' order by t.id) from public.transactions t where t.user_id = u.id), '')
+    || coalesce((select string_agg(i::text, '|' order by i.id) from public.invoices i where i.user_id = u.id), '')
+  ) as empreinte
+from auth.users u
+order by u.created_at, u.id;
+```
+
+Attendu, avant le palier 2 : `en_pause` à 0 partout (sinon, décider avec
+Tom : réactiver ou supprimer), `gratuit_a_vie` à `true` pour Tom, son père et
+sa mère (sinon, le poser avec Tom). Note aussi, à l'écran de ton père : les
+soldes de l'accueil et les jours restants.
+
+**Jour 1 : palier 1**
+
+- [ ] Sauvegarde : GitHub → Actions → Sauvegarde → **Run workflow**. Attendre
+      la coche verte, vérifier que le fichier de la sauvegarde est là, avec
+      une taille normale.
+- [ ] Photo « avant ».
+- [ ] Migrations, une par une, dans l'ordre, chacune suivie de sa
+      vérification (sections ci-dessus) : 0033, 0034, 0035, 0036, 0037 (0037
+      après 0035). Elles ne font qu'ajouter : le site en ligne continue de
+      marcher sans rien changer.
+- [ ] `v4-socle` sur `main` (avance simple, `apple-pay` est déjà dedans),
+      pousser `main`. Vercel : déploiement « Ready ».
+- [ ] Photo « après » : mêmes nombres et mêmes empreintes que la photo
+      « avant ».
+- [ ] Marqueurs sur **ton** compte de prod seulement (adresse à remplacer).
+      Attendu : 1 ligne, `true` et `true`.
+
+      ```sql
+      update auth.users
+      set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+                              || '{"interface_v4": true, "apple_pay": true}'::jsonb
+      where email = 'ton-adresse@exemple.fr'
+      returning raw_app_meta_data->'interface_v4' as v4, raw_app_meta_data->'apple_pay' as apple_pay;
+      ```
+- [ ] Raccourci iPhone et premier achat : chapitre « Chantier 1 » ci-dessus.
+- [ ] Test sur la PROD avec ton compte : un achat Apple Pay, « Ajouter ma
+      paie », une dépense ajoutée puis supprimée. Ton père voit toujours
+      l'ancienne interface.
+
+**Jour 2 ou 3 : palier 2**
+
+- [ ] Sauvegarde (Run workflow), puis photo « avant ».
+- [ ] `bascule` sur `main`, pousser `main`. Vercel : déploiement « Ready ».
+- [ ] Photo « après » : mêmes nombres, mêmes empreintes.
+- [ ] Liste de contrôle :
+  - PC :
+    1. La connexion s'ouvre en V4 et on arrive sur l'Accueil.
+    2. Soldes et jours restants identiques à la photo « avant » (ton père et
+       toi).
+    3. Opérations : les dernières sont là. Ajouter une dépense, la modifier,
+       la supprimer.
+    4. Abonnements : même nombre qu'avant, bonnes prochaines dates.
+    5. Factures : un PDF s'ouvre.
+    6. Réglages : thème et couleur comme avant. Se déconnecter, se
+       reconnecter.
+  - iPhone :
+    7. L'app de l'écran d'accueil s'ouvre en V4.
+    8. Apple Pay : un petit achat arrive, la notification ouvre sa fiche.
+    9. « Ajouter ma paie » fonctionne.
+  - Le lendemain :
+    10. À 7 h, les prélèvements du jour sont ajoutés ; la sauvegarde de la
+        nuit est là.
+- [ ] Nettoyage, une fois la liste cochée : retirer le marqueur devenu
+      inutile (adresse à remplacer). Attendu : 1 ligne, vide.
+
+      ```sql
+      update auth.users
+      set raw_app_meta_data = raw_app_meta_data - 'interface_v4'
+      where email = 'ton-adresse@exemple.fr'
+      returning raw_app_meta_data->'interface_v4' as v4;
+      ```
+
+**Plan B (aucune donnée perdue)**
+
+- Le palier 2 casse : Vercel → Deployments → le déploiement du palier 1 →
+  **Instant Rollback**. En 1 minute, tout le monde retrouve l'ancienne
+  interface ; ton compte garde la V4 (marqueur). Rien n'est touché en base.
+  On corrige sur TEST, puis on renvoie.
+- Le palier 1 casse : revenir au déploiement d'avant (l'ancien `main`)
+  **seulement si aucune entrée n'existe** (`select count(*) from
+  public.subscriptions where sens = 'income';` doit donner 0) : l'ancien code
+  ne connaît pas les entrées, sa tâche du matin les compterait comme des
+  dépenses. Sinon, rester au palier 1 et corriger.
+- Les migrations ne se défont jamais : l'ancien code ignore leurs colonnes et
+  leurs tables.
+- La sauvegarde ne sert qu'en dernier recours, si des données étaient
+  vraiment perdues (docs/sauvegardes.md) : on perdrait ce qui a été saisi
+  depuis.

@@ -1,7 +1,8 @@
 # V4 : à reprendre plus tard
 
 Ce qui a été laissé de côté pendant les chantiers V4, volontairement, avec ce
-qui déclenchera la reprise. À relire avant la bascule (chantier 10).
+qui déclenchera la reprise. La bascule (chantier 10) est faite : la V4 est
+l'interface de tous les comptes. La liste « Après la mise en ligne » est en bas.
 
 ## Lecture des opérations par paquets
 
@@ -32,27 +33,28 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
 
 - Fait au chantier 8 (étape B) : Déposer et Retirer de la page Épargne
   ouvrent la feuille V4 déjà remplie, et `/transactions/new` (raccourci iOS,
-  lien des emails de rappel) renvoie les comptes V4 sur
-  `/dashboard?ajouter=1` avec les mêmes paramètres (noms des comptes et de la
-  catégorie). L'ancienne interface garde l'ancien formulaire.
+  lien des emails de rappel) renvoie sur `/dashboard?ajouter=1` avec les
+  mêmes paramètres (noms des comptes et de la catégorie). L'ancien formulaire
+  est retiré (chantier 10).
 
 ## Abonnements (chantier 6)
 
 - **La pause n'existe plus en V4** (décision de Tom). La colonne `is_active`
   reste : la V4 ne montre que les abonnements actifs, crée avec `true` et n'y
-  touche jamais en modifiant ; la tâche du matin et l'ancienne interface la
-  lisent toujours. Un abonnement en pause est donc invisible en V4 (aucun au
-  19/12/2026 sur la PROD).
-- **Notes** : la V4 ne les montre pas et n'y touche pas (celles de l'ancienne
-  interface restent en base).
+  touche jamais en modifiant ; la tâche du matin la lit toujours. Un
+  abonnement en pause est donc invisible en V4 (aucun sur la PROD : 16
+  abonnements, tous actifs, vérifié par Tom le 24/12/2026 ; refaire la
+  vérification dans la photo « avant » de la mise en ligne).
+- **Notes** : la V4 ne les montre pas et n'y touche pas (celles saisies avant
+  la V4 restent en base).
 
 ## Factures (chantier 7)
 
 - **Pas de recherche** dans la page Factures V4 (décision de Tom). À ajouter
   si la liste devient longue.
 - **Date du paiement** : en V4, « Je l'ai payée / encaissée » crée
-  l'opération à la date du jour ; l'ancienne interface la crée à la date de
-  la facture. Modifier une facture payée ne déplace jamais la date de son
+  l'opération à la date du jour (l'interface d'avant la créait à la date de
+  la facture). Modifier une facture payée ne déplace jamais la date de son
   opération.
 - **Pas d'« Archiver » en V4.** Une facture archivée avec son opération est
   montrée « Payée » ; archivée sans opération, elle est cachée. Un devis
@@ -67,7 +69,7 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   téléphone aussi, solde de départ, nouveau livret, comptes masqués à
   réafficher) et Épargne (`/dashboard/epargne`, ouverte par la carte du
   livret sur l'accueil). Pas de « Masquer » en V4 (décision de Tom) : un
-  compte masqué depuis l'ancienne interface se réaffiche dans Mes comptes.
+  compte masqué avant la V4 se réaffiche dans Mes comptes.
 - Fait à l'étape C : catégories, libellés rapides et export CSV dans des
   feuilles V4.
 - Fait à l'étape D : l'écran « Apple Pay automatique »
@@ -77,11 +79,12 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   choisi ; sans livret, renvoi vers Mes comptes). Le livret d'arrivée d'un
   abonnement épargne existant ne change toujours pas en modifiant.
 - Fait à l'étape E : « Compter mon rythme de dépense » (Réglages, section
-  Calcul, éteint par défaut, comptes V4 seulement). Règle validée par Tom le
+  Calcul, éteint par défaut ; tous les comptes depuis la bascule, plus
+  seulement ceux au marqueur). Règle validée par Tom le
   23/12/2026, dans `src/lib/runway/rythme.ts` ; textes dans
   `src/lib/rythme-v4.ts`. Elle touche les jours restants de l'accueil, la
-  notification Apple Pay et l'alerte « peu de jours » ; l'ancien tableau de
-  bord ne la lit jamais. Éteint : empreinte de 3 000 situations identique.
+  notification Apple Pay et l'alerte « peu de jours ». Éteint : empreinte de
+  3 000 situations identique.
   Limite connue : une seule lecture des dépenses (1 000 au plus en 90 jours).
 - Les 4 étapes Apple Pay se cochent à la main (elles se passent sur
   l'iPhone) : rien n'est gardé, elles repartent décochées à la visite
@@ -90,63 +93,78 @@ qui déclenchera la reprise. À relire avant la bascule (chantier 10).
   part déjà quand aucune notification n'est possible), et pas encore de
   notification « Bientôt : Box internet » avant un prélèvement (aperçu de la
   maquette 12) : ce serait une nouvelle tâche du matin.
-- **Mon compte** : le bloc « Abonnement » (GoCardless) y est repris tel quel,
-  avec son ancien habillage. À refaire au chantier 9.
+- **Mon compte** : le bloc « Abonnement » (GoCardless) a été refait au
+  chantier 9 (`settings/components/AbonnementV4.tsx`).
 
-## Bascule (chantier 10)
+## Bascule (chantier 10) : ce qui a été fait
 
-- Retirer l'ancien squelette et la variante `v4:` des `loading.tsx`
-  (accueil, opérations, réglages, Mes comptes, Épargne, `/transactions/new`).
-- **Réglages** : retirer l'ancienne page (la partie « sans marqueur » de
-  `settings/page.tsx`, l'ancienne section Apple Pay comprise) et les
-  composants qu'elle seule utilise (`InstallationApplePay` ne garde alors que
-  ses textes et `useCleApplePay`). La colonne `theme`
-  et l'ancien choix de couleur ne servent plus : ne pas les supprimer en base
-  sans demander.
-- Retirer le bloc « ÉCRANS ACTUELS » de `src/app/globals.css` et la page
-  `/v4-essai`.
-- Retirer l'ancienne liste des transactions (la partie « sans marqueur » de
-  `transactions/(liste)/page.tsx`, `TransactionList`, `TransactionFilters`)
-  et l'ancien formulaire de modification (`transactions/[id]/edit`), une fois
-  que plus aucun compte n'est sans marqueur. Garder l'adresse
-  `/transactions/{id}/edit` (celle des notifications Apple Pay) : pour les
-  comptes V4, elle renvoie déjà vers le détail dans Opérations.
-  `TransactionForm` sert encore à `/transactions/new` pour l'ancienne
-  interface (les comptes V4 sont renvoyés sur la feuille de l'accueil).
-- **Abonnements** : avant de retirer la pause de l'ancienne interface,
-  vérifier qu'aucun abonnement n'est en pause (SQL Editor, lecture seule) :
+Branche locale `bascule` (partie de `v4-socle`). `v4-socle` reste telle
+quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
 
-  ```sql
-  select count(*) from public.subscriptions where not is_active;
-  ```
+- **Tous les comptes en V4** : `voitInterfaceV4` et le marqueur
+  `interface_v4` ne sont plus lus nulle part. Le compte démo passe en V4 lui
+  aussi (Apple Pay reste fermé pour lui ; l'import d'un PDF y affiche tout de
+  suite « L'envoi de fichiers est indisponible dans le compte de
+  démonstration. »). Le rythme de dépense ne dépend plus que de son
+  interrupteur.
+- **Thème** : sans choix fait en V4 (`theme_v4` vide), l'ancien thème est
+  repris : sombre devient Sombre, le reste Clair (`themeDuCompte`,
+  `src/lib/reglages-v4.ts`). La couleur choisie était déjà reprise.
+- **Retirés** : `/v4-essai`, `/dev/abonnement`, l'ancien cadre (menu latéral,
+  barre du bas, bouton de thème, ancien tutoriel, anciens bandeaux), les
+  anciennes listes, anciens formulaires et anciennes actions (Accueil,
+  Opérations, Abonnements, Factures, Réglages), l'ancienne connexion, les
+  anciennes parties de `/abonnement`, `/abonnement-impaye`,
+  `/changer-mot-de-passe` et `/mot-de-passe-oublie`, les anciens squelettes
+  des `loading.tsx` et la variante CSS `v4:`. `?v4=1` ne sert plus (un vieux
+  lien qui le porte marche toujours).
+- **Adresses gardées**, qui renvoient vers la V4 : `/transactions/new`
+  (raccourci iOS, emails), `/transactions/{id}/edit` (notifications Apple
+  Pay), `/subscriptions/new`, `/subscriptions/{id}/edit`, `/invoices/upload`,
+  `/invoices/{id}`, `/invoices/{id}/pdf`.
+- **Réglages** : les deux erreurs des actions d'abonnement (`?erreur=abonnement`,
+  `?erreur=resiliation`) s'affichent en haut des Réglages V4.
+- **Gardé exprès** : l'en-tête `x-tcif-interface-v4`, posé par le middleware
+  sur `/login` et `/mot-de-passe-oublie` seulement (plus avec `?v4=1`) : il
+  habille ces pages en V4 sans compte connecté, alors que le site public vu
+  sans compte garde son habillage d'avant. Le bloc « ÉCRANS ACTUELS » de
+  `globals.css`, pour Support, Administration et l'écran de chargement par
+  défaut. `/dev/emails` (aperçu des emails, invisible en ligne).
+- Corrigé au passage : les espaces manquants des pages Conditions (« banque
+  et ») et Confidentialité (« Notifications : », « Abonnement : »).
 
-  S'il y en a, demander à Tom : les réactiver ou les supprimer. Puis retirer
-  l'ancienne liste (la partie « sans marqueur » de
-  `subscriptions/(liste)/page.tsx`, `SubscriptionList`,
-  `ToggleSubscriptionButton`, `DeleteSubscriptionButton`), l'ancien
-  squelette de `subscriptions/(liste)/loading.tsx`, et les anciens
-  formulaires (`subscriptions/new`, `subscriptions/[id]/edit`,
-  `SubscriptionForm`, les actions `createSubscription`,
-  `updateSubscription`, `deleteSubscription`, `toggleSubscriptionActive`).
-  Garder les deux adresses : pour les comptes V4, elles renvoient déjà vers
-  la feuille (`?nouveau=1`) et le détail (`?abo=…`).
-- **Factures** : retirer l'ancienne liste (la partie « sans marqueur » de
-  `invoices/(liste)/page.tsx` et son squelette dans `loading.tsx`), l'ancien
-  import (`invoices/upload`, sauf `MESSAGES_ERREUR` et
-  `codeErreurStockage` que la V4 réutilise : les déplacer), l'ancien détail
-  (`invoices/[id]/page.tsx` et la variante `v4:hidden` de son
-  `loading.tsx`) et les anciennes actions de `invoices/actions.ts`. Garder
-  les adresses `/invoices/upload` et `/invoices/{id}` : pour les comptes V4,
-  elles renvoient déjà vers la feuille d'import (`?importer=1`) et le détail
-  (`?facture=…`). Garder `/invoices/{id}/pdf`.
-- **Connexion et abonnement TCIF** (chantier 9) : la connexion V4 ne
-  s'ouvre aujourd'hui qu'avec `?v4=1` (en-tête `x-tcif-interface-v4` posé
-  par `lib/supabase/middleware.ts`, lu par `app/layout.tsx`). À la bascule :
-  en faire la page normale de `/login` et `/mot-de-passe-oublie`, retirer
-  `?v4=1`, l'en-tête (garder celui de `/dev/abonnement`, ou retirer cette
-  page), `ConnexionActuelle.tsx`, l'ancien bouton de `BoutonDemo` et les
-  parties « sans marqueur » des pages `/abonnement`, `/abonnement-impaye`,
-  `/changer-mot-de-passe`, des bandeaux de `(app)/layout.tsx` et
-  d'`AbonnementSection`.
-- Passer la migration 0034 (`cache_accueil`) sur la PROD avant la mise en
-  ligne ; `apple-pay` sur `main` avant `v4-socle`.
+## Après la mise en ligne
+
+- **Support et Administration** en V4, avec l'écran de chargement par défaut
+  (`(app)/loading.tsx`). Ensuite, retirer le bloc « ÉCRANS ACTUELS » de
+  `src/app/globals.css`.
+- **Site public** (accueil `/`, inscription, conditions, confidentialité,
+  mentions légales) : encore l'habillage d'avant. L'accueil public montre un
+  aperçu fait avec l'ancien tableau de bord (`dashboard/components/` :
+  `BalanceCard`, `EtatTresorerie`, `CategoryChart`, `UpcomingSubscriptions`)
+  et l'ancien bouton de `BoutonDemo`. Une fois refait en V4 : les retirer,
+  ainsi que l'en-tête `x-tcif-interface-v4` (la V4 partout).
+- **Fonctions de `src/lib` devenues inutiles** (règles : rien n'est retiré sans
+  l'accord de Tom) : `estChoixAccent` et `teinteProcheDe`
+  (`accent-colors.ts`), `fluxNet` (`accounts/balance.ts`),
+  `idsDesComptesVisibles` (`accounts/visible.ts`). Déjà inutiles avant :
+  `addYearsToDateString` (`dates.ts`), `fichierModele`
+  (`email/modeles-supabase.ts`).
+- **Base** : ne rien supprimer sans demander. `user_settings.theme`,
+  `accent_color` et `accent_teinte` servent encore (thème et couleur repris
+  quand rien n'est choisi en V4) ; `show_category_chart` et les autres
+  réglages de l'ancien tableau de bord ne servent plus ; `is_active` sert à la
+  tâche du matin.
+- **Marqueur `interface_v4`** : inerte. Le retirer des comptes qui le portent
+  (Tom sur la PROD et sur TEST) après la liste de contrôle
+  (supabase/MISE-EN-PROD.md).
+- **Apple Pay pour tous** : quand Tom le décidera, retirer le marqueur
+  `apple_pay` (`voitApplePay`, `src/lib/auth/roles.ts`), jamais pour la démo.
+- **Branche `apple-pay` sur GitHub** : à supprimer une fois `main` à jour
+  (elle est contenue dans `v4-socle`).
+- **PDF des factures** : pas dans la sauvegarde de nuit (docs/sauvegardes.md).
+  La bascule n'y touche pas.
+- **Textes à revoir avec Tom** : « Masqués partout, depuis l'ancienne
+  interface. » (Mes comptes, comptes masqués avant la V4) ; le compte démo
+  s'ouvre en Sombre (sa remise à zéro de la nuit pose `theme: "dark"`,
+  `src/lib/demo/reinitialiser.ts`).
