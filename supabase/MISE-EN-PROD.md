@@ -604,6 +604,19 @@ le Mac et sur l'iPhone.
 
 ### Chantier 10 : la bascule, tous les comptes en V4
 
+- [ ] `0038_theme_v4_clair_par_defaut.sql` sur TEST (un compte neuf démarre
+      en Clair dans la V4 ; sans elle, il reprendrait le « dark » par défaut
+      de 0019 et s'ouvrirait en Sombre).
+- [ ] `0038_theme_v4_clair_par_defaut.sql` sur la PROD, SQL Editor → Run,
+      le jour 1, **après** 0037. Elle ne change que la valeur par défaut :
+      aucune ligne existante n'est touchée, et l'ancienne interface ne lit
+      pas `theme_v4`. Vérifier ensuite : `select column_default from
+      information_schema.columns where table_schema = 'public' and table_name
+      = 'user_settings' and column_name = 'theme_v4';` doit donner
+      `'clair'::text`, et `select count(*) from public.user_settings where
+      theme_v4 is not null;` doit donner le même nombre qu'avant (0 si
+      personne n'a choisi de thème dans la V4).
+
 Deux paliers, pour pouvoir revenir en arrière sans perdre de données :
 
 - **Palier 1** : `v4-socle` sur `main`. Personne ne voit de changement :
@@ -659,7 +672,7 @@ soldes de l'accueil et les jours restants.
 - [ ] Photo « avant ».
 - [ ] Migrations, une par une, dans l'ordre, chacune suivie de sa
       vérification (sections ci-dessus) : 0033, 0034, 0035, 0036, 0037 (0037
-      après 0035). Elles ne font qu'ajouter : le site en ligne continue de
+      après 0035), puis 0038. Elles ne font qu'ajouter : le site en ligne continue de
       marcher sans rien changer.
 - [ ] `v4-socle` sur `main` (avance simple, `apple-pay` est déjà dedans),
       pousser `main`. Vercel : déploiement « Ready ».

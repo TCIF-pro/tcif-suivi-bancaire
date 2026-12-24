@@ -239,7 +239,8 @@ export async function reinitialiserDemo(): Promise<{ userId: string; transaction
   );
 
   // --- 5. Réglages : apparence et tableau de bord par défaut ---
-  // Thème et couleur V4 remis à zéro aussi : un visiteur peut les changer.
+  // Thème, couleur et rythme de dépense V4 remis à zéro aussi : un visiteur
+  // peut les changer.
   verifier(
     await admin
       .from("user_settings")
@@ -247,6 +248,7 @@ export async function reinitialiserDemo(): Promise<{ userId: string; transaction
         theme: "dark",
         theme_v4: "clair",
         couleur_v4: null,
+        rythme_depense: false,
         accent_color: "brass",
         upcoming_horizon_days: 7,
         show_month_stats: true,

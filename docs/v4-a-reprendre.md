@@ -110,9 +110,14 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
 - **Thème** : sans choix fait en V4 (`theme_v4` vide), l'ancien thème est
   repris : sombre devient Sombre, le reste Clair (`themeDuCompte`,
   `src/lib/reglages-v4.ts`). La couleur choisie était déjà reprise.
+- **Comptes neufs en Clair** (choix de Tom) : migration 0038, `theme_v4`
+  vaut « clair » par défaut. Sans elle, un compte neuf reprendrait le
+  « dark » par défaut de 0019 et s'ouvrirait en Sombre. Un compte créé entre
+  le palier 1 et le palier 2 voit l'ancienne interface en sombre, puis la V4
+  en Clair.
 - **Démo en Clair** (choix de Tom) : sa remise à zéro de la nuit pose
-  `theme_v4: "clair"` et vide `couleur_v4`, donc un visiteur qui change le
-  thème ou la couleur ne le laisse pas aux suivants
+  `theme_v4: "clair"`, vide `couleur_v4` et éteint le rythme de dépense,
+  donc un visiteur qui les change ne les laisse pas aux suivants
   (`src/lib/demo/reinitialiser.ts`).
 - **Mes comptes** : sous les comptes masqués, « Masqués partout. Leurs
   opérations restent gardées. » (choix de Tom).
