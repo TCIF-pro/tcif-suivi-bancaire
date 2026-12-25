@@ -4,9 +4,12 @@ import Script from "next/script";
 // Cadre des pages publiques (V3) : l'accueil, l'inscription et les pages
 // légales. Lisibles sans compte (voir PAGES_PUBLIQUES dans
 // src/lib/supabase/middleware.ts).
+// `dark`, `font-sans` et `text-foreground` : sans effet pour un visiteur (déjà
+// posés plus haut) ; une personne connectée, qui est en V4, voit ainsi les
+// pages légales comme un visiteur (lien « Conditions » de l'écran d'abonnement).
 export default function LayoutPublic({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-background">
+    <div className="dark flex min-h-full flex-1 flex-col bg-background font-sans text-foreground">
       <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-8">
           <Link href="/" className="font-display text-xl font-bold tracking-tight text-foreground">

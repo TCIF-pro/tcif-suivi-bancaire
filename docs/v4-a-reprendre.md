@@ -158,13 +158,18 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
   publique), message « liste indisponible ». L'ancien bloc « Notifications
   sur cet appareil », plus affiché nulle part, est retiré (son mécanisme
   sert toujours à la ligne « Sur cet appareil » des Réglages V4).
-- **B, à faire** : Administration en V4 (feuille par compte, confirmations
-  au second appui, bouton « Copier » sur le mot de passe provisoire).
-- **C, à faire** : retirer le bloc. Attention, il ne sert pas qu'aux anciens
-  écrans : des règles générales lisent encore les anciennes couleurs dans la
-  V4 (`.squelette` lit `--muted` pour tous les blocs gris des chargements, et
-  le texte par défaut de la page). Les passer aux couleurs V4 avant de le
-  retirer, et comparer chaque écran avant/après.
+- **B, fait** : Administration en V4 (« ‹ Réglages », messages du support
+  avec « Répondre » et « Marquer comme traité / Rouvrir », création de compte,
+  liste des comptes avec une feuille par compte, confirmations au second
+  appui avec la conséquence écrite, bouton « Copier » sur le mot de passe
+  provisoire). Actions serveur inchangées (`admin/actions.ts`).
+- **C, fait** : bloc retiré de `globals.css`. Le texte, le fond et la police
+  de base de la V4 sont posés sur `body` sous `data-interface="v4"`, les
+  blocs gris des chargements (`.squelette`) lisent le texte discret V4, la
+  clé de l'écran Apple Pay garde Geist Mono. Les pages légales vues par une
+  personne connectée (lien « Conditions » de l'écran d'abonnement) ont
+  l'habillage du site public, comme pour un visiteur (`(public)/layout.tsx`).
+  Règle `.teinte` (barre de l'ancienne page Réglages, plus utilisée) retirée.
 - Défaut déjà là, non corrigé : après une erreur d'envoi au support, le sujet
   et le message tapés sont effacés (le formulaire se vide après l'action).
 

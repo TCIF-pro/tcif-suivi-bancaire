@@ -165,7 +165,7 @@ function Cle({ installe, lien, enCours, erreur, cle, copiee, installer, copierAM
       {cle && !copiee && (
         <span role="status" className="flex flex-col gap-2">
           <span className="text-sm">Ta clé n&apos;a pas pu être copiée toute seule. La voici, elle ne sera plus affichée :</span>
-          <code className="squircle-sm bg-v4-tuile px-3 py-2 text-xs break-all select-all">{cle}</code>
+          <code className="squircle-sm bg-v4-tuile px-3 font-[family-name:var(--font-geist-mono)] py-2 text-xs break-all select-all">{cle}</code>
           <button type="button" onClick={copierAMain} className="v4-appui squircle-sm h-11 self-start bg-v4-tuile px-4 text-sm font-semibold">
             Copier
           </button>

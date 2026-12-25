@@ -190,11 +190,10 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
 }
 
 /* Squelettes des écrans de chargement (components/Squelette.tsx) : des blocs
-   de la couleur du texte secondaire, très atténuée, qui « respirent »
-   lentement. Dérivés de --muted, ils suivent le thème clair ou sombre sans
-   réglage de plus. */
+   de la couleur du texte discret de la V4, très atténuée, qui « respirent »
+   lentement, en Clair comme en Sombre. */
 .squelette {
-  background-color: color-mix(in oklab, var(--muted) 16%, transparent);
+  @apply bg-v4-discret/16;
   animation: squelette-respire 1.6s ease-in-out infinite;
 }
 
@@ -230,30 +229,6 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   }
 }
 
-/* Barre de teinte (Réglages → couleur personnalisée) : poignée ronde et
-   large, facile à attraper au doigt ; contour visible au clavier. */
-.teinte::-webkit-slider-thumb {
-  appearance: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 9999px;
-  background: #ffffff;
-  border: 3px solid #131823;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-.teinte::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border-radius: 9999px;
-  background: #ffffff;
-  border: 3px solid #131823;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-.teinte:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
 /* =========================================================
    V4 (chantier 2) : l'interface de l'app. Tout ce qui suit ne s'applique
    que sous <html data-interface="v4"> (tout compte connecté et les pages de
@@ -285,68 +260,12 @@ form:not(:has(input[name="is_savings"]:checked)) .champ-virement-abo {
   color-scheme: dark;
 }
 
-/* ---------------------------------------------------------
-   ÉCRANS ACTUELS DANS LE CADRE V4 (chantier 2, étapes 2 et 4)
-   Les écrans pas encore refaits (Administration) suivent le thème V4, prennent
-   les couleurs neutres de la V4 (fond, cartes, bordures, texte) et passent
-   en Geist. Leur couleur d'accentuation reste l'actuelle : leurs liens et
-   boutons sont réglés pour être lisibles avec elle.
-   À retirer quand ils seront refaits (docs/v4-a-reprendre.md) : du début de
-   ce bloc jusqu'à « FIN DES ÉCRANS ACTUELS ». Avant, passer aux couleurs V4
-   les règles générales qui lisent encore les anciennes (.squelette…).
-   --------------------------------------------------------- */
-
-[data-interface="v4"] {
-  --background: #f6f4ef;
-  --surface: #ffffff;
-  --sidebar: #ffffff;
-  --foreground: #141414;
-  --muted: #6a6862; /* 5,1:1 au pire, sur le fond */
-  --border: #e0ddd5;
-  --track: #e6e3dc;
+/* Texte, fond et police de base de la V4 (le site public garde ceux du
+   haut de ce fichier). */
+[data-interface="v4"] body {
+  @apply bg-v4-fond text-v4-encre;
+  font-family: var(--font-geist);
 }
-
-/* Polices : `html` en plus pour passer devant les variables posées par
-   next/font sur la même balise. */
-html[data-interface="v4"] {
-  --font-figtree: var(--font-geist);
-  --font-bricolage: var(--font-geist);
-  --font-plex-mono: var(--font-geist-mono);
-}
-
-/* Thème Sombre, ou Auto sur un appareil en sombre : copie du bloc .dark
-   ci-dessus (garder les états et l'accent identiques), couleurs neutres de
-   la V4. */
-[data-interface="v4"] {
-  @variant v4-sombre {
-    --background: #0b0b0b;
-    --surface: #171716;
-    --sidebar: #171716;
-    --foreground: #f4f2ec;
-    --muted: #9a988f;
-    --border: #33322e;
-    --track: #232321;
-
-    --expense: #f3968f;
-    --income: #7fd9a6;
-
-    --danger: #f3968f;
-    --danger-bg: #3a1f1d;
-    --positive: #7fd9a6;
-    --positive-bg: #14332a;
-    --pending: #93aaff;
-    --pending-bg: #1c2547;
-    --warning: #d79b36;
-    --warning-bg: #3a2c15;
-
-    --shadow-card-value: none;
-
-    --accent: var(--accent-dark);
-    --on-accent: #0b1020;
-  }
-}
-
-/* --- FIN DES ÉCRANS ACTUELS --- */
 
 /* Couleurs V4 : nuance claire, nuance sombre (maquettes). */
 @theme inline {
