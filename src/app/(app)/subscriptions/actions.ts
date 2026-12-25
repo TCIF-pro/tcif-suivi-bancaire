@@ -3,7 +3,7 @@
 import { lireMontant } from "@/lib/montant";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { jourDe } from "@/lib/subscriptions/compute";
+import { jourDe, nextOccurrence, typeDeTransaction } from "@/lib/subscriptions/compute";
 import { moisDe, nouvelleEcheance, premiereEcheance } from "@/lib/abonnements-v4";
 import { addDaysToDateString, todayDateString } from "@/lib/dates";
 import { DEJA_ENREGISTRE, echeanceApres, enAttente, procheDeSaDate } from "@/lib/entrees-v4";
@@ -50,6 +50,49 @@ function erreurAbonnementV4(lu: ReturnType<typeof lireAbonnementV4>): string | n
   return null;
 }
 
+/**
+ * Un abonnement ajouté tout seul (pas « Me demander ») dont la prochaine date
+ * est aujourd'hui, à la création ou en changeant son jour : l'opération du
+ * jour est créée tout de suite, sans attendre la tâche du matin du lendemain
+ * (retour de Tom). Mêmes champs que lib/cron/prelevements.ts, recopiés ici
+ * sans toucher à la tâche du matin (décision de Tom), et même protection
+ * contre les doublons : une seule opération par abonnement et par date. Si
+ * l'ajout échoue, la date reste aujourd'hui : la tâche du matin le rattrape.
+ */
+async function prelevementDuJour(supabase: Awaited<ReturnType<typeof createClient>>, id: string, today: string) {
+  const { data: sub } = await supabase
+    .from("subscriptions")
+    .select("id, user_id, name, amount, frequency, next_billing_date, jour_prelevement, category_id, account_id, is_savings, transfer_account_id, sens, confirmer, is_active")
+    .eq("id", id)
+    .maybeSingle();
+  if (!sub || !sub.is_active || sub.confirmer || sub.next_billing_date !== today) return;
+
+  const type = typeDeTransaction(sub);
+  const { error } = await supabase.from("transactions").upsert(
+    {
+      user_id: sub.user_id,
+      type,
+      transfer_account_id: type === "savings" ? sub.transfer_account_id : null,
+      amount: sub.amount,
+      occurred_on: today,
+      label: sub.name,
+      category_id: sub.category_id,
+      account_id: sub.account_id,
+      source: "subscription",
+      subscription_id: sub.id,
+    },
+    { onConflict: "subscription_id,occurred_on", ignoreDuplicates: true },
+  );
+  if (error) {
+    console.error("[abonnements-v4] opération du jour non créée", error);
+    return;
+  }
+  await supabase
+    .from("subscriptions")
+    .update({ next_billing_date: nextOccurrence(today, sub.frequency, sub.jour_prelevement ?? undefined) })
+    .eq("id", sub.id);
+}
+
 function revaliderAbonnements() {
   revalidatePath("/subscriptions");
   revalidatePath("/dashboard");
@@ -80,12 +123,14 @@ export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: 
     if (!livret) return { erreur: "Choisis le livret d'arrivée." };
   }
 
-  const { error } = await supabase.from("subscriptions").insert({
+  const today = todayDateString();
+  const premiere = premiereEcheance(lu.frequency, lu.jour, lu.mois, today);
+  const { data: cree, error } = await supabase.from("subscriptions").insert({
     user_id: user.id,
     name: lu.name,
     amount: lu.amount,
     frequency: lu.frequency,
-    next_billing_date: premiereEcheance(lu.frequency, lu.jour, lu.mois, todayDateString()),
+    next_billing_date: premiere,
     jour_prelevement: lu.jour,
     category_id: vers ? null : lu.category_id,
     account_id: lu.account_id,
@@ -95,11 +140,12 @@ export async function creerAbonnementV4(formData: FormData): Promise<{ erreur?: 
     notes: null,
     sens: vers ? "expense" : lu.sens,
     confirmer: !vers && lu.confirmer,
-  });
+  }).select("id").single();
   if (error) {
     console.error("[abonnements-v4] abonnement non créé", error);
     return { erreur: "L'abonnement n'a pas été créé. Réessaie." };
   }
+  if (premiere === today) await prelevementDuJour(supabase, cree.id, today);
 
   revaliderAbonnements();
   return {};
@@ -119,6 +165,7 @@ export async function modifierAbonnementV4(id: string, formData: FormData): Prom
     .eq("user_id", user.id)
     .maybeSingle();
   if (!actuel) return { erreur: "Cet abonnement n'existe plus." };
+  const today = todayDateString();
 
   const lu = lireAbonnementV4(formData);
   const erreur = erreurAbonnementV4(lu);
@@ -135,7 +182,7 @@ export async function modifierAbonnementV4(id: string, formData: FormData): Prom
       prochain: actuel.next_billing_date,
     },
     { rythme: lu.frequency, jour: lu.jour, mois: lu.mois || moisDe(actuel.next_billing_date) },
-    todayDateString(),
+    today,
   );
 
   const { error } = await supabase
@@ -155,6 +202,7 @@ export async function modifierAbonnementV4(id: string, formData: FormData): Prom
     console.error("[abonnements-v4] abonnement non modifié", error);
     return { erreur: "Les changements n'ont pas été enregistrés. Réessaie." };
   }
+  if (prochain === today) await prelevementDuJour(supabase, id, today);
 
   revaliderAbonnements();
   return {};
