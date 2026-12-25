@@ -90,8 +90,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4F6FA" },
-    { media: "(prefers-color-scheme: dark)", color: "#10141C" },
+    // Le fond de la V4, en Clair et en Sombre (globals.css, --color-v4-fond).
+    { media: "(prefers-color-scheme: light)", color: "#F6F4EF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0B" },
   ],
 };
 

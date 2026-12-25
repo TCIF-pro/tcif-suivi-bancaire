@@ -1,27 +1,25 @@
 import Link from "next/link";
 import { CompteurVisites } from "@/components/CompteurVisites";
 
-// Cadre de l'accueil public (V3), lisible sans compte (voir PAGES_PUBLIQUES
-// dans src/lib/supabase/middleware.ts). L'inscription et les pages légales
-// sont en V4, dans (auth)/(publiques).
+// Cadre de l'accueil public, en V4 comme la connexion, lisible sans compte
+// (voir PAGES_PUBLIQUES dans src/lib/supabase/middleware.ts).
+const LIEN_PIED = "v4-appui inline-flex min-h-11 items-center hover:text-v4-encre";
+
 export default function LayoutPublic({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 md:px-8">
-          <Link href="/" className="font-display text-xl font-bold tracking-tight text-foreground">
+    <div className="v4-texte v4-fond-points flex min-h-full flex-1 flex-col text-v4-encre">
+      <header className="sticky top-0 z-10 bg-v4-fond/90 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 md:px-8">
+          <Link href="/" className="v4-chiffres v4-appui text-[32px] leading-none">
             TCIF
           </Link>
-          <nav aria-label="Compte" className="flex items-center gap-2">
-            <Link
-              href="/login"
-              className="inline-flex h-10 items-center rounded-xl px-3 text-sm font-semibold text-muted hover:text-foreground"
-            >
+          <nav aria-label="Compte" className="flex items-center gap-1">
+            <Link href="/login" className="v4-appui inline-flex h-11 items-center px-3 text-sm font-semibold text-v4-discret hover:text-v4-encre">
               Se connecter
             </Link>
             <Link
               href="/inscription"
-              className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-bold text-on-accent transition-opacity hover:opacity-90"
+              className="v4-appui squircle-sm inline-flex h-11 items-center bg-v4-inverse px-4 text-sm font-semibold text-v4-sur-inverse"
             >
               Créer un compte
             </Link>
@@ -33,20 +31,20 @@ export default function LayoutPublic({ children }: { children: React.ReactNode }
 
       <CompteurVisites />
 
-      <footer className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted md:flex-row md:items-center md:justify-between md:px-8">
+      <footer className="border-t border-dashed border-v4-trait">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-v4-discret md:flex-row md:items-center md:justify-between md:px-8">
           <p>© {new Date().getFullYear()} TCIF</p>
-          <nav aria-label="Informations légales" className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link href="/mentions-legales" className="hover:text-foreground">
+          <nav aria-label="Informations légales" className="flex flex-wrap gap-x-5">
+            <Link href="/mentions-legales" className={LIEN_PIED}>
               Mentions légales
             </Link>
-            <Link href="/conditions" className="hover:text-foreground">
+            <Link href="/conditions" className={LIEN_PIED}>
               Conditions générales
             </Link>
-            <Link href="/confidentialite" className="hover:text-foreground">
+            <Link href="/confidentialite" className={LIEN_PIED}>
               Confidentialité
             </Link>
-            <a href="mailto:contact@tcif-pro.fr" className="hover:text-foreground">
+            <a href="mailto:contact@tcif-pro.fr" className={LIEN_PIED}>
               contact@tcif-pro.fr
             </a>
           </nav>

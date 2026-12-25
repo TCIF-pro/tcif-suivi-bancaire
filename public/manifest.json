@@ -5,8 +5,8 @@
   "lang": "fr",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#10141C",
-  "theme_color": "#10141C",
+  "background_color": "#F6F4EF",
+  "theme_color": "#F6F4EF",
   "icons": [
     {
       "src": "/icons/icon-192.png",

@@ -137,9 +137,9 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
   `?erreur=resiliation`) s'affichent en haut des Réglages V4.
 - **Gardé exprès** : l'en-tête `x-tcif-interface-v4`, posé par le middleware
   (`PAGES_V4_SANS_COMPTE` : connexion, mot de passe oublié, inscription et
-  pages légales ; plus avec `?v4=1`) : il habille ces pages en V4 sans compte
-  connecté, alors que l'accueil public `/` garde son habillage d'avant. `/dev/emails` (aperçu des emails,
-  invisible en ligne).
+  pages légales, et l'accueil public `/` depuis qu'il est en V4 ; plus avec
+  `?v4=1`) : il habille ces pages en V4 sans compte connecté. `/dev/emails`
+  (aperçu des emails, invisible en ligne).
 - Corrigé au passage : les espaces manquants des pages Conditions (« banque
   et ») et Confidentialité (« Notifications : », « Abonnement : »).
 
@@ -179,20 +179,25 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
   lignes : initiale, prénom en gras et email dessous (sans prénom, l'email
   seul en gras), « Gratuit à vie » gardé. Bouton PC et « Supprimer mon
   compte » inchangés.
+- **Accueil public en V4** (25/12/2026, oui de Tom, branche locale `accueil`) :
+  même contenu et mêmes textes, habillé comme la connexion. Deux textes
+  changés avec son accord : la phrase de l'aperçu (« Le solde de chaque
+  compte, et le nombre de jours avant zéro. En dessous, les prochains
+  prélèvements et tes dernières opérations. ») et le bouton démo, celui de la
+  connexion (« Essayer la démo, sans compte »). La vidéo (ancienne interface)
+  est retirée de la page, ses fichiers gardés dans `public/video/` pour une
+  future vidéo V4. L'aperçu est l'accueil de l'app lui-même (`VueAccueilV4`,
+  dashboard/AccueilV4.tsx) avec des données fictives fixes (27/09/2026). Au
+  passage : page introuvable en V4 (`app/not-found.tsx`), image de partage
+  aux couleurs V4 (polices Archivo condensé et Geist dans `src/assets/polices`),
+  barre du navigateur et écran de lancement Android aux fonds V4.
 - Défaut déjà là, non corrigé : après une erreur d'envoi au support, le sujet
   et le message tapés sont effacés (le formulaire se vide après l'action).
 
 ## Après la mise en ligne
 
-- **Page « introuvable »** : celle de Next, en anglais (« This page could not
-  be found »), vue sur `/admin` par un non-admin ou sur une adresse fausse. À
-  refaire en V4.
-- **Accueil public** (`/`) : encore l'habillage d'avant (l'inscription et
-  les pages légales sont en V4). L'accueil public montre un
-  aperçu fait avec l'ancien tableau de bord (`dashboard/components/` :
-  `BalanceCard`, `EtatTresorerie`, `CategoryChart`, `UpcomingSubscriptions`)
-  et l'ancien bouton de `BoutonDemo`. Une fois refait en V4 : les retirer,
-  ainsi que l'en-tête `x-tcif-interface-v4` (la V4 partout).
+- **Vidéo de l'accueil public** : à refaire avec la V4 (les fichiers de
+  l'ancienne sont dans `public/video/`), puis à remettre dans l'accroche.
 - **Fonctions de `src/lib` devenues inutiles** (règles : rien n'est retiré sans
   l'accord de Tom) : `estChoixAccent` et `teinteProcheDe`
   (`accent-colors.ts`), `fluxNet` (`accounts/balance.ts`),

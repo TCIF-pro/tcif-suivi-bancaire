@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { comptesV4, createClient } from "@/lib/supabase/server";
 import { todayDateString } from "@/lib/dates";
-import { chargerAccueilV4, dateCourte, type GenreOperation } from "@/lib/accueil-v4";
+import { chargerAccueilV4, dateCourte, type DonneesAccueilV4, type GenreOperation } from "@/lib/accueil-v4";
 import { ChiffresQuiRoulent, MontantV4 } from "@/components/v4/MontantV4";
 import { montantV4 } from "@/lib/montant-v4";
 import { ligneAccueil, rythmeDemande } from "@/lib/rythme-v4";
@@ -131,13 +131,7 @@ export async function AccueilV4() {
   const enAvance: EntreeEnAvance[] = (aConfirmer ?? [])
     .filter((d) => dansLaBande(d, today))
     .flatMap((d) => versEntree(d).map((e) => ({ ...e, suivante: echeanceApres(d.next_billing_date, d.frequency, d.jour_prelevement, today) })));
-  const { comptes, tresorerie, prelevements, operations, depenses } = await chargerAccueilV4(
-    supabase,
-    today,
-    tous,
-    rythmeDemande(reglage?.rythme_depense),
-  );
-  const rythme = tresorerie?.rythme ?? null;
+  const donnees = await chargerAccueilV4(supabase, today, tous, rythmeDemande(reglage?.rythme_depense));
   // « Renseigne ton solde » (chantier 9) : tant que tous les comptes courants
   // sont à 0,00 € et qu'aucune opération n'existe. Compté seulement dans ce cas.
   const courants = tous.filter((c) => c.kind === "checking");
@@ -145,6 +139,29 @@ export async function AccueilV4() {
     courants.length > 0 &&
     courants.every((c) => Number(c.starting_balance) === 0) &&
     (await supabase.from("transactions").select("id", { count: "exact", head: true })).count === 0;
+
+  return <VueAccueilV4 donnees={donnees} today={today} entrees={entrees} enAvance={enAvance} soldeARemplir={soldeARemplir} />;
+}
+
+/**
+ * L'accueil affiché, sans lecture en base : celui de l'app (ci-dessus), et
+ * l'aperçu de l'accueil public, avec des données fictives ((public)/page.tsx).
+ */
+export function VueAccueilV4({
+  donnees,
+  today,
+  entrees = [],
+  enAvance = [],
+  soldeARemplir = false,
+}: {
+  donnees: DonneesAccueilV4;
+  today: string;
+  entrees?: EntreeAttendue[];
+  enAvance?: EntreeEnAvance[];
+  soldeARemplir?: boolean;
+}) {
+  const { comptes, tresorerie, prelevements, operations, depenses } = donnees;
+  const rythme = tresorerie?.rythme ?? null;
   const plusGrosse = Math.max(0, ...depenses.categories.map((c) => c.montant));
 
   return (
