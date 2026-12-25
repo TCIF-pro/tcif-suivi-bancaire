@@ -2,11 +2,16 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exigerAdmin } from "@/lib/auth/admin-guard";
 import { doitChangerMotDePasse, estAdmin, estDemo, estDesactive } from "@/lib/auth/roles";
-import { formatDateLong } from "@/lib/format";
+import { jourMoisAn } from "@/lib/format";
+import { EnTeteRetour } from "@/components/v4/Enregistrement";
+import { CARTE_SECTION, ENTETE_SECTION, ETIQUETTE, GRILLE, PAGE } from "../settings/formes-v4";
 import { changerTraitementMessage } from "./actions";
 import { CreerCompteForm } from "./components/CreerCompteForm";
-import { ActionsCompte } from "./components/ActionsCompte";
+import { ComptesAdmin, type CompteAdmin } from "./components/ComptesAdmin";
+import { Pastille, PETIT_BOUTON } from "./formes";
 
+// Administration (V4) : messages du support, création d'un compte, liste des
+// comptes. Sur PC, les messages à gauche, le reste à droite.
 export default async function AdminPage() {
   const moi = await exigerAdmin();
 
@@ -37,166 +42,100 @@ export default async function AdminPage() {
   const abonnes = new Set((abonnements ?? []).map((r) => r.user_id as string));
   const inscritsSeuls = new Set((inscriptions ?? []).map((r) => r.user_id as string));
   const aTraiter = (messages ?? []).filter((m) => !m.traite).length;
-  const comptes = [...(data?.users ?? [])].sort((a, b) =>
-    a.created_at < b.created_at ? -1 : 1,
-  );
+
+  const comptes: CompteAdmin[] = [...(data?.users ?? [])]
+    .sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
+    .map((compte) => {
+      const cestMoi = compte.id === moi.id;
+      const desactive = estDesactive(compte);
+      const etiquettes: CompteAdmin["etiquettes"] = [];
+      if (estAdmin(compte)) etiquettes.push({ texte: cestMoi ? "Admin · toi" : "Admin", ton: "noir" });
+      if (estDemo(compte)) etiquettes.push({ texte: "Démo · remis à zéro chaque nuit", ton: "pointille" });
+      if (inscritsSeuls.has(compte.id)) etiquettes.push({ texte: "Inscription", ton: "vert" });
+      if (!compte.email_confirmed_at) etiquettes.push({ texte: "Non confirmé", ton: "gris" });
+      if (desactive) etiquettes.push({ texte: "Désactivé", ton: "rouge" });
+      if (!desactive && doitChangerMotDePasse(compte)) etiquettes.push({ texte: "Mot de passe provisoire", ton: "gris" });
+      const connexion = compte.last_sign_in_at
+        ? `dernière connexion le ${jourMoisAn(compte.last_sign_in_at.slice(0, 10))}`
+        : "jamais connecté";
+      return {
+        id: compte.id,
+        email: compte.email ?? "",
+        etiquettes,
+        dates: `Créé le ${jourMoisAn(compte.created_at.slice(0, 10))} · ${connexion}`,
+        cestMoi,
+        actif: !desactive,
+        // Désactiver la démo reste possible : c'est la façon de la fermer au
+        // public. Un mot de passe, ou la supprimer, en revanche, non.
+        motDePasse: !estDemo(compte),
+        abonne: abonnes.has(compte.id),
+      };
+    });
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-        Administration
-      </h1>
+    <div className={PAGE}>
+      <EnTeteRetour retour="/settings" nomRetour="Réglages" titre="Administration" />
 
-      <section className="max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
-        <h2 className="font-display text-base font-bold text-foreground">
-          Messages du support{aTraiter > 0 ? ` : ${aTraiter} à traiter` : ""}
-        </h2>
+      <div className={GRILLE}>
+        <section className="flex min-w-0 flex-col">
+          <div className={ENTETE_SECTION}>
+            <h2 className={`${ETIQUETTE} text-v4-discret`}>Messages du support</h2>
+            {aTraiter > 0 && <span className="text-xs font-semibold">{`${aTraiter} à traiter`}</span>}
+          </div>
 
-        {erreurMessages && (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            Les messages n&apos;ont pas pu être chargés.
-          </p>
-        )}
+          {erreurMessages && (
+            <p role="alert" className="squircle-sm bg-v4-depense-fond px-4 py-3 text-sm font-medium text-v4-depense-petit">
+              {"Les messages n'ont pas pu être chargés."}
+            </p>
+          )}
 
-        {(messages ?? []).length === 0 && !erreurMessages && (
-          <p className="mt-3 text-sm text-muted">Aucun message pour l&apos;instant.</p>
-        )}
+          {(messages ?? []).length === 0 && !erreurMessages && (
+            <p className="squircle bg-v4-carte px-4 py-4 text-sm text-v4-discret lg:px-[22px]">{"Aucun message pour l'instant."}</p>
+          )}
 
-        <ul className="mt-4 flex flex-col divide-y divide-border">
-          {(messages ?? []).map((m) => (
-            <li key={m.id} className={`flex flex-col gap-2 py-4 first:pt-0 ${m.traite ? "opacity-60" : ""}`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-foreground">{m.subject}</p>
-                {m.traite && (
-                  <span className="rounded-full bg-positive-bg px-2 py-0.5 text-[0.625rem] font-semibold text-positive">
-                    traité
-                  </span>
-                )}
-                {!m.notification_envoyee && (
-                  // L'email de notification n'est pas parti (clé Resend absente,
-                  // service indisponible...) : ce message n'est visible qu'ici.
-                  <span className="rounded-full bg-warning-bg px-2 py-0.5 text-[0.625rem] font-semibold text-warning">
-                    notification non envoyée
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-muted">
-                {m.email} · {formatDateLong(m.created_at.slice(0, 10))}
-              </p>
-              {/* Texte tapé par l'utilisateur : React l'échappe à l'affichage,
-                  rien de ce qu'il contient ne peut s'exécuter dans cette page. */}
-              <p className="whitespace-pre-wrap text-sm text-foreground">{m.message}</p>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${m.subject}`)}`}
-                  className="inline-flex h-10 items-center rounded-xl border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:border-accent"
-                >
-                  Répondre
-                </a>
-                <form action={changerTraitementMessage.bind(null, m.id, !m.traite)}>
-                  <button
-                    type="submit"
-                    className="inline-flex h-10 items-center rounded-xl border border-border px-3 text-xs font-semibold text-foreground transition-colors hover:border-accent"
-                  >
-                    {m.traite ? "Rouvrir" : "Marquer comme traité"}
-                  </button>
-                </form>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+          {(messages ?? []).length > 0 && (
+            <div className={CARTE_SECTION}>
+              {(messages ?? []).map((m) => (
+                <article key={m.id} className={`flex flex-col gap-2 py-4 ${m.traite ? "opacity-60" : ""}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[15px] font-semibold break-words">{m.subject}</p>
+                    {m.traite && <Pastille ton="vert">Traité</Pastille>}
+                    {/* L'email de notification n'est pas parti (clé Resend absente,
+                        service indisponible...) : ce message n'est visible qu'ici. */}
+                    {!m.notification_envoyee && <Pastille ton="rouge">Notification non envoyée</Pastille>}
+                  </div>
+                  <p className="text-[13px] break-all text-v4-discret">{`${m.email} · ${jourMoisAn(m.created_at.slice(0, 10))}`}</p>
+                  {/* Texte tapé par l'utilisateur : React l'échappe à l'affichage,
+                      rien de ce qu'il contient ne peut s'exécuter dans cette page. */}
+                  <p className="text-sm leading-snug break-words whitespace-pre-wrap">{m.message}</p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <a href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${m.subject}`)}`} className={`${PETIT_BOUTON} bg-v4-tuile`}>
+                      Répondre
+                    </a>
+                    <form action={changerTraitementMessage.bind(null, m.id, !m.traite)}>
+                      <button type="submit" className={`${PETIT_BOUTON} bg-v4-tuile`}>
+                        {m.traite ? "Rouvrir" : "Marquer comme traité"}
+                      </button>
+                    </form>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
 
-      <section className="max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
-        <h2 className="font-display text-base font-bold text-foreground">Créer un compte</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">
-          Un mot de passe provisoire est tiré au hasard et affiché une seule fois.
-          La personne choisira le sien à sa première connexion. Son compte démarre
-          avec les catégories, les libellés et les comptes par défaut.
-        </p>
-        <CreerCompteForm />
-      </section>
-
-      <section className="max-w-2xl rounded-2xl border border-border bg-surface p-5 shadow-card sm:p-6">
-        <h2 className="font-display text-base font-bold text-foreground">
-          Comptes ({comptes.length})
-        </h2>
-
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            La liste des comptes n&apos;a pas pu être chargée.
-          </p>
-        )}
-
-        <ul className="mt-4 flex flex-col divide-y divide-border">
-          {comptes.map((compte) => {
-            const cestMoi = compte.id === moi.id;
-            const desactive = estDesactive(compte);
-
-            return (
-              <li key={compte.id} className="flex flex-col gap-3 py-4 first:pt-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-foreground">{compte.email}</p>
-                  {estAdmin(compte) && (
-                    <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[0.625rem] font-semibold text-accent">
-                      admin{cestMoi ? " · toi" : ""}
-                    </span>
-                  )}
-                  {estDemo(compte) && (
-                    <span className="rounded-full bg-pending-bg px-2 py-0.5 text-[0.625rem] font-semibold text-pending">
-                      démo · remis à zéro chaque nuit
-                    </span>
-                  )}
-                  {inscritsSeuls.has(compte.id) && (
-                    <span className="rounded-full bg-positive-bg px-2 py-0.5 text-[0.625rem] font-semibold text-positive">
-                      inscription
-                    </span>
-                  )}
-                  {!compte.email_confirmed_at && (
-                    <span className="rounded-full bg-warning-bg px-2 py-0.5 text-[0.625rem] font-semibold text-warning">
-                      non confirmé
-                    </span>
-                  )}
-                  {desactive && (
-                    <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[0.625rem] font-semibold text-danger">
-                      désactivé
-                    </span>
-                  )}
-                  {!desactive && doitChangerMotDePasse(compte) && (
-                    <span className="rounded-full bg-warning-bg px-2 py-0.5 text-[0.625rem] font-semibold text-warning">
-                      mot de passe provisoire
-                    </span>
-                  )}
-                </div>
-
-                <p className="text-xs text-muted">
-                  Créé le {formatDateLong(compte.created_at.slice(0, 10))}
-                  {" · "}
-                  {compte.last_sign_in_at
-                    ? `dernière connexion le ${formatDateLong(compte.last_sign_in_at.slice(0, 10))}`
-                    : "jamais connecté"}
-                </p>
-
-                {/* Aucune action sur ton propre compte : te désactiver ou te
-                    redonner un mot de passe provisoire fermerait l'unique
-                    accès à cette page. */}
-                {!cestMoi && (
-                  <ActionsCompte
-                    userId={compte.id}
-                    email={compte.email ?? ""}
-                    actif={!desactive}
-                    // Désactiver la démo reste possible : c'est la façon de la
-                    // fermer au public. Un mot de passe, en revanche, ne lui
-                    // sert à rien.
-                    motDePasse={!estDemo(compte)}
-                    abonne={abonnes.has(compte.id)}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+        <div className="flex min-w-0 flex-col">
+          <section className="flex min-w-0 flex-col">
+            <div className={ENTETE_SECTION}>
+              <h2 className={`${ETIQUETTE} text-v4-discret`}>Créer un compte</h2>
+            </div>
+            <div className={CARTE_SECTION}>
+              <CreerCompteForm />
+            </div>
+          </section>
+          <ComptesAdmin comptes={comptes} erreurLecture={!!error} />
+        </div>
+      </div>
     </div>
   );
 }
