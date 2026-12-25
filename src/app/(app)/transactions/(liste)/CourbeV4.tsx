@@ -47,9 +47,17 @@ function euros(valeur: number, { plus = true } = {}) {
 function traces(c: Courbe) {
   const n = c.points.length;
   const valeurs = [c.avant, ...c.points.map((p) => p.solde)];
-  const haut = Math.max(...valeurs);
-  const bas = Math.min(...valeurs);
-  const marge = haut - bas || Math.max(1, Math.abs(haut));
+  let haut = Math.max(...valeurs);
+  let bas = Math.min(...valeurs);
+  // La hauteur vaut au moins 10 % du plus grand solde, et jamais moins de
+  // 50 € ; la courbe y est centrée : une petite variation reste petite
+  // (retour de Tom). Une grande variation garde toute la hauteur.
+  const manque = Math.max(50, Math.max(Math.abs(haut), Math.abs(bas)) * 0.1) - (haut - bas);
+  if (manque > 0) {
+    haut += manque / 2;
+    bas -= manque / 2;
+  }
+  const marge = haut - bas;
   const min = bas - marge * 0.12;
   const max = haut + marge * 0.1;
   const y = (v: number) => (HAUTEUR - ((v - min) / (max - min)) * HAUTEUR).toFixed(1);
