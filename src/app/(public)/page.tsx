@@ -124,9 +124,10 @@ export default async function PageAccueil() {
 
   return (
     <div className="flex flex-col gap-16 pb-16 md:gap-24 md:pb-24">
-      {/* Accroche : la promesse et les deux boutons. */}
+      {/* Accroche : la promesse et les deux boutons, à gauche sur PC. La place
+          à droite reste libre (animation à venir). */}
       <section className={`${SECTION} flex flex-col gap-6 pt-10 md:pt-20`}>
-        <h1 className="max-w-4xl text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] sm:text-6xl lg:text-[80px]">
+        <h1 className="max-w-xl text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] sm:text-5xl lg:text-[56px]">
           Vois où tu en es, avant ton banquier.
         </h1>
         <p className="max-w-[34rem] text-lg leading-relaxed text-v4-discret">
