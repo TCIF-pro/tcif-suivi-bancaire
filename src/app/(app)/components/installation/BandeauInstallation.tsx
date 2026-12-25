@@ -56,7 +56,12 @@ export function BandeauInstallation() {
       <div className="v4-texte squircle-sm flex items-center bg-v4-carte pl-4 text-[13px] leading-snug text-v4-encre">
         <p className="flex-1 py-2">
           {"Installe TCIF sur ton téléphone. "}
-          <Link href="/settings#installer" className="v4-appui whitespace-nowrap font-semibold underline underline-offset-2">
+          {/* Zone d'appui de 45 px de haut (le texte n'en fait que 17), sans
+              agrandir le bandeau ni empiéter sur la croix. */}
+          <Link
+            href="/settings#installer"
+            className="v4-appui relative whitespace-nowrap font-semibold underline underline-offset-2 after:absolute after:-inset-y-3.5 after:right-0 after:-left-2 after:content-['']"
+          >
             Comment faire
           </Link>
         </p>

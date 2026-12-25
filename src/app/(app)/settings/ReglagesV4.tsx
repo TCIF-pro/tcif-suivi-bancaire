@@ -12,7 +12,7 @@ import { COOKIE_CACHE_MONTANTS, initialeProfil, themeDuCompte } from "@/lib/regl
 import { SEUIL_ALERTE_JOURS } from "@/lib/alertes/tresorerie";
 import { JOURS_AVANT_RAPPEL } from "@/lib/alertes/rappel";
 import { Bloc, EcranDeChargement } from "@/components/Squelette";
-import { signOut } from "../actions";
+import { SeDeconnecterConfirme } from "../components/SignOutButton";
 import { BlocAbonnementV4 } from "./components/AbonnementV4";
 import { PageReglagesV4 } from "./PageReglagesV4";
 import { CARTE_SECTION, ENTETE_SECTION, GRILLE, PAGE } from "./formes-v4";
@@ -142,13 +142,7 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
           />
         ) : null
       }
-      deconnexion={
-        <form action={signOut}>
-          <button type="submit" className="v4-appui squircle-sm flex h-12 w-full items-center justify-center bg-v4-carte text-[15px] font-semibold">
-            Se déconnecter
-          </button>
-        </form>
-      }
+      deconnexion={<SeDeconnecterConfirme />}
     />
   );
 }

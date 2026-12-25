@@ -278,10 +278,11 @@ export function BarreV4() {
 }
 
 /**
- * Téléphone : petite ligne en haut de chaque écran (TCIF, Réglages, Se
- * déconnecter). Elle défile avec la page : rien n'est collé en haut.
+ * Téléphone : petite ligne en haut de chaque écran (TCIF, Réglages). Elle
+ * défile avec la page : rien n'est collé en haut. Se déconnecter est dans
+ * Réglages → Mon compte (trop près de Réglages ici, retour iPhone de Tom).
  */
-export function LigneDuHautV4({ deconnexion }: { deconnexion: React.ReactNode }) {
+export function LigneDuHautV4() {
   const pathname = usePathname();
   const reglages = LIENS[4];
   const actif = estActif(pathname, reglages.href);
@@ -289,17 +290,14 @@ export function LigneDuHautV4({ deconnexion }: { deconnexion: React.ReactNode })
   return (
     <div className="flex items-center justify-between px-4 pt-3 md:hidden">
       <span className="v4-chiffres text-[28px] text-v4-encre">TCIF</span>
-      <div className="flex items-center gap-1">
-        <Link
-          href={reglages.href}
-          aria-label={reglages.label}
-          aria-current={actif ? "page" : undefined}
-          className={`squircle-sm flex h-11 w-11 items-center justify-center ${actif ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"}`}
-        >
-          <Icone d={reglages.icone} />
-        </Link>
-        {deconnexion}
-      </div>
+      <Link
+        href={reglages.href}
+        aria-label={reglages.label}
+        aria-current={actif ? "page" : undefined}
+        className={`squircle-sm flex h-11 w-11 items-center justify-center ${actif ? "bg-v4-inverse text-v4-sur-inverse" : "text-v4-discret"}`}
+      >
+        <Icone d={reglages.icone} />
+      </Link>
     </div>
   );
 }

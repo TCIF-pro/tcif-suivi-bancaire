@@ -95,7 +95,7 @@ export default async function AppLayout({
       <MenuV4 deconnexion={<SignOutButton />} comptes={comptesV4(todayDateString())} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <LigneDuHautV4 deconnexion={<SignOutButton compact />} />
+        <LigneDuHautV4 />
 
         {/* Téléphone seulement, tant que TCIF n'est pas installée. */}
         <BandeauInstallation />
