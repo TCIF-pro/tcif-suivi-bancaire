@@ -97,7 +97,7 @@ function Appel({ prix, surNoir = false }: { prix: string; surNoir?: boolean }) {
           Créer un compte
         </Link>
         <div className="flex flex-col gap-2">
-          <BoutonDemo v4 surNoir={surNoir} />
+          <BoutonDemo surNoir={surNoir} />
         </div>
       </div>
       <p className={`text-sm ${surNoir ? "text-v4-discret-inverse" : "text-v4-discret"}`}>{prix}</p>

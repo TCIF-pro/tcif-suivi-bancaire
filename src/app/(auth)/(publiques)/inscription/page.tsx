@@ -44,7 +44,7 @@ export default async function PageInscription({ searchParams }: PageInscriptionP
             {"TCIF s'ouvre à tout le monde dans quelques semaines. En attendant, découvre l'app avec la démo : un compte rempli de données fictives, sans inscription."}
           </p>
           <div className="mt-6 flex flex-col gap-2">
-            <BoutonDemo v4 />
+            <BoutonDemo />
           </div>
           <p className="mt-6 px-1 text-sm text-v4-discret">
             {"Une question ? Écris à "}

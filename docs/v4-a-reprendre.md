@@ -135,11 +135,8 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
   `/invoices/{id}`, `/invoices/{id}/pdf`.
 - **Réglages** : les deux erreurs des actions d'abonnement (`?erreur=abonnement`,
   `?erreur=resiliation`) s'affichent en haut des Réglages V4.
-- **Gardé exprès** : l'en-tête `x-tcif-interface-v4`, posé par le middleware
-  (`PAGES_V4_SANS_COMPTE` : connexion, mot de passe oublié, inscription et
-  pages légales, et l'accueil public `/` depuis qu'il est en V4 ; plus avec
-  `?v4=1`) : il habille ces pages en V4 sans compte connecté. `/dev/emails`
-  (aperçu des emails, invisible en ligne).
+- **Gardé exprès** : `/dev/emails` (aperçu des emails, invisible en ligne),
+  encore à l'ancien habillage.
 - Corrigé au passage : les espaces manquants des pages Conditions (« banque
   et ») et Confidentialité (« Notifications : », « Abonnement : »).
 
@@ -191,6 +188,17 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
   passage : page introuvable en V4 (`app/not-found.tsx`), image de partage
   aux couleurs V4 (polices Archivo condensé et Geist dans `src/assets/polices`),
   barre du navigateur et écran de lancement Android aux fonds V4.
+  Puis nettoyage (second commit, rien de visible) : la V4 partout
+  (`data-interface="v4"` sur toutes les pages, en-tête `x-tcif-interface-v4`
+  et `PAGES_V4_SANS_COMPTE` retirés), les 3 anciennes polices (Bricolage,
+  Figtree, IBM Plex Mono) retirées du layout et de `src/assets/polices`,
+  l'ancien tableau de bord (`dashboard/components/`, avec le test de
+  `dureeLisible`), l'ancien `Montant`, `VideoAccueil`, l'ancienne variante de
+  `BoutonDemo`, les composants `ui/` (bouton, accordéon), `lib/utils.ts`,
+  `components.json` et 5 paquets (radix-ui, class-variance-authority,
+  lucide-react, clsx, tailwind-merge). Les anciennes couleurs de
+  `globals.css` (et les variables `--accent-*` posées par le layout) restent
+  jusqu'après la mise en ligne.
 - Défaut déjà là, non corrigé : après une erreur d'envoi au support, le sujet
   et le message tapés sont effacés (le formulaire se vide après l'action).
 
@@ -198,6 +206,10 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
 
 - **Vidéo de l'accueil public** : à refaire avec la V4 (les fichiers de
   l'ancienne sont dans `public/video/`), puis à remettre dans l'accroche.
+- **Anciennes couleurs** : les couleurs d'avant la V4 dans `globals.css`
+  (thème `.dark`, `--accent`, `--font-display`/`--font-sans`/`--font-mono`…)
+  et les variables `--accent-*` du layout, plus lues par aucune page de l'app.
+  À retirer après une vérification écran par écran.
 - **Fonctions de `src/lib` devenues inutiles** (règles : rien n'est retiré sans
   l'accord de Tom) : `estChoixAccent` et `teinteProcheDe`
   (`accent-colors.ts`), `fluxNet` (`accounts/balance.ts`),

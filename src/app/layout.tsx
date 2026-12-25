@@ -1,56 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Bricolage_Grotesque, Figtree, Geist, Geist_Mono, IBM_Plex_Mono } from "next/font/google";
+import { Archivo, Geist, Geist_Mono } from "next/font/google";
 import { createClient } from "@/lib/supabase/server";
 import { nuancesAccent } from "@/lib/accent-colors";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { couleurChoisieV4, styleAccentV4, type CouleurV4Id } from "@/lib/accent-v4";
-import { classeThemeV4, COOKIE_CACHE_MONTANTS, ENTETE_INTERFACE_V4, themeDuCompte, type ThemeV4 } from "@/lib/reglages-v4";
+import { classeThemeV4, COOKIE_CACHE_MONTANTS, themeDuCompte, type ThemeV4 } from "@/lib/reglages-v4";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
-// Trois rôles, trois polices (cf. globals.css) :
-// - Bricolage Grotesque : les gros chiffres et les titres, c'est elle qui
-//   porte le caractère de l'app ;
-// - Figtree : tout le texte courant ;
-// - IBM Plex Mono : tous les montants — chiffres de largeur fixe, donc
-//   alignés d'une ligne à l'autre comme sur un relevé bancaire.
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
-  subsets: ["latin"],
-});
-
-const figtree = Figtree({
-  variable: "--font-figtree",
-  subsets: ["latin"],
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  weight: ["400", "500", "600"],
-  subsets: ["latin"],
-});
-
-// Polices de la V4 : Archivo condensé (chiffres), Geist (texte), Geist Mono
-// (petites étiquettes). Sans préchargement, et branchées sur <html> pour la
-// seule V4 : un navigateur ne télécharge une police que si un texte
-// l'utilise, le site public vu sans compte n'en charge donc aucune.
+// Polices de la V4, sur toutes les pages : Archivo condensé (chiffres),
+// Geist (texte), Geist Mono (petites étiquettes) ; voir globals.css.
 const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
   axes: ["wdth"],
-  preload: false,
 });
 
 const geist = Geist({
   variable: "--font-geist",
   subsets: ["latin"],
-  preload: false,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
-  preload: false,
 });
 
 // Texte de l'aperçu affiché quand on partage le lien (WhatsApp, Messages...),
@@ -96,16 +69,15 @@ export const viewport: Viewport = {
   ],
 };
 
-// Le thème et la couleur d'accentuation sont stockés en base (user_settings),
-// pas en cookie, pour se synchroniser entre appareils. Ce layout étant déjà
-// rendu dynamiquement (vérification de session), on peut les lire et poser la
-// classe `dark` + les variables --accent-* sur <html> avant l'envoi du HTML :
-// pas de flash de mauvais thème/couleur au chargement.
+// Le thème et la couleur sont stockés en base (user_settings), pas en
+// cookie, pour se synchroniser entre appareils. Ce layout étant déjà rendu
+// dynamiquement (vérification de session), on peut les lire et poser la
+// classe du thème + les variables de couleur sur <html> avant l'envoi du
+// HTML : pas de flash de mauvais thème/couleur au chargement.
 async function getAppearance(): Promise<{
-  theme: "light" | "dark";
+  /** Couleur d'avant la V4 (--accent-*), lue par les anciennes couleurs de globals.css. */
   accent: { light: string; dark: string };
-  /** Couleur V4 : pour tout compte connecté et les pages de connexion ; pas pour le site public. */
-  v4: CouleurV4Id | null;
+  v4: CouleurV4Id;
   themeV4: ThemeV4;
 }> {
   const supabase = await createClient();
@@ -113,20 +85,10 @@ async function getAppearance(): Promise<{
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Pages V4 sans compte : connexion, inscription, pages légales (en-tête du
-  // middleware, lib/supabase/middleware.ts) :
-  // la V4 sans compte, en Clair avec la couleur par défaut.
-  const forceV4 = (await headers()).get(ENTETE_INTERFACE_V4) === "1";
-
+  // Sans compte (accueil public, connexion, inscription, pages légales) :
+  // aucune préférence, la V4 en Clair avec la couleur par défaut.
   if (!user) {
-    // Aucune préférence sans compte. Le site public garde son habillage
-    // d'avant la V4, en thème sombre (celui d'un compte neuf, migration 0019).
-    return {
-      theme: "dark",
-      accent: nuancesAccent("brass", null),
-      v4: forceV4 ? couleurChoisieV4(null, null, null) : null,
-      themeV4: "clair",
-    };
+    return { accent: nuancesAccent("brass", null), v4: couleurChoisieV4(null, null, null), themeV4: "clair" };
   }
 
   // La teinte (couleur personnalisée, migration 0031) est lue À PART : si la
@@ -141,7 +103,6 @@ async function getAppearance(): Promise<{
   ]);
 
   return {
-    theme: settings?.theme === "dark" ? "dark" : "light",
     accent: nuancesAccent(settings?.accent_color, personnalisee?.accent_teinte),
     v4: couleurChoisieV4(reglagesV4?.couleur_v4, settings?.accent_color, personnalisee?.accent_teinte),
     themeV4: themeDuCompte(reglagesV4?.theme_v4, settings?.theme),
@@ -153,28 +114,27 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const { theme, accent, v4, themeV4 } = await getAppearance();
-  // « Cacher les montants » : réglage de l'appareil (cookie), V4 seulement.
-  const cacheMontants = v4 !== null && (await cookies()).get(COOKIE_CACHE_MONTANTS)?.value === "1";
+  const { accent, v4, themeV4 } = await getAppearance();
+  // « Cacher les montants » : réglage de l'appareil (cookie).
+  const cacheMontants = (await cookies()).get(COOKIE_CACHE_MONTANTS)?.value === "1";
 
   return (
     <html
       lang="fr"
-      // Interface V4 : ses couleurs et polices ne s'appliquent que sous cet
-      // attribut, absent sur le site public vu sans compte (habillage
-      // d'avant). En V4, jamais de classe `dark` : le thème V4 (Clair, Sombre
-      // ou Auto) a ses propres classes (globals.css).
-      data-interface={v4 ? "v4" : undefined}
-      className={`${bricolage.variable} ${figtree.variable} ${plexMono.variable} ${v4 ? `${archivo.variable} ${geist.variable} ${geistMono.variable} ${classeThemeV4(themeV4)} ${cacheMontants ? "v4-cache-montants" : ""}` : ""} h-full antialiased ${theme === "dark" && !v4 ? "dark" : ""}`}
+      // Interface V4, partout : ses couleurs et polices s'appliquent sous cet
+      // attribut. Jamais de classe `dark` : le thème V4 (Clair, Sombre ou
+      // Auto) a ses propres classes (globals.css).
+      data-interface="v4"
+      className={`${archivo.variable} ${geist.variable} ${geistMono.variable} ${classeThemeV4(themeV4)} ${cacheMontants ? "v4-cache-montants" : ""} h-full antialiased`}
       style={
         {
           "--accent-light": accent.light,
           "--accent-dark": accent.dark,
-          ...(v4 ? styleAccentV4(v4) : {}),
+          ...styleAccentV4(v4),
         } as React.CSSProperties
       }
     >
-      <body className="flex min-h-full flex-col font-sans">
+      <body className="flex min-h-full flex-col">
         <ServiceWorkerRegister />
         {children}
       </body>

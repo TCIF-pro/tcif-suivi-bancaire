@@ -85,7 +85,7 @@ export function ConnexionV4() {
         >
           Créer un compte · 30 jours offerts
         </Link>
-        <BoutonDemo v4 />
+        <BoutonDemo />
         <p className="v4-etiquette mt-1.5 text-center text-[10px] tracking-[0.1em] text-v4-discret">Aucun identifiant bancaire demandé</p>
       </div>
     </div>

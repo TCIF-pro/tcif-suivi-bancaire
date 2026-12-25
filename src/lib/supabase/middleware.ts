@@ -1,7 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { doitChangerMotDePasse, estAccesSuspendu, estDemo, estDesactive } from "@/lib/auth/roles";
-import { ENTETE_INTERFACE_V4 } from "@/lib/reglages-v4";
 
 // Pages accessibles sans être connecté. La page de retour du lien de
 // réinitialisation en fait partie : c'est elle qui ouvre la session.
@@ -20,10 +19,6 @@ const PAGES_PUBLIQUES = [
 // `startsWith`, « / » rendrait publiques toutes les pages de l'app.
 const PAGES_PUBLIQUES_EXACTES = ["/"];
 
-// Pages habillées en V4 même sans compte : connexion, inscription, pages
-// légales, et l'accueil « / » (comparé exactement, voir plus haut).
-const PAGES_V4_SANS_COMPTE = ["/login", "/mot-de-passe-oublie", "/inscription", "/conditions", "/confidentialite", "/mentions-legales"];
-
 const PAGE_CHANGEMENT = "/changer-mot-de-passe";
 const PAGE_IMPAYE = "/abonnement-impaye";
 
@@ -31,12 +26,6 @@ const PAGE_IMPAYE = "/abonnement-impaye";
 // session Supabase et redirige vers /login si aucun utilisateur n'est connecté
 // (sauf sur la page /login elle-même, pour éviter une boucle de redirection).
 export async function updateSession(request: NextRequest) {
-  // Pages V4 sans compte : affichées avant de savoir qui se connecte. L'en-tête
-  // dit à src/app/layout.tsx de les habiller en V4. Jamais repris du navigateur.
-  request.headers.delete(ENTETE_INTERFACE_V4);
-  const { pathname } = request.nextUrl;
-  if (pathname === "/" || PAGES_V4_SANS_COMPTE.some((p) => pathname.startsWith(p))) request.headers.set(ENTETE_INTERFACE_V4, "1");
-
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(

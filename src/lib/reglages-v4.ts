@@ -18,9 +18,6 @@ export const classeThemeV4 = (theme: ThemeV4) => (theme === "clair" ? "" : `v4-$
 /** Cookie de l'appareil : présent (« 1 ») quand les montants sont cachés. */
 export const COOKIE_CACHE_MONTANTS = "v4-cache-montants";
 
-/** En-tête posé par le middleware sur les pages de connexion : la page s'habille en V4 sans compte connecté. */
-export const ENTETE_INTERFACE_V4 = "x-tcif-interface-v4";
-
 export const PRENOM_MAX = 40;
 
 /** Prénom saisi dans « Mon compte » : espaces resserrés, vide = pas de prénom. */
