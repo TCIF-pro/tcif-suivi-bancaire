@@ -136,9 +136,9 @@ quelle : c'est le palier 1 de la mise en ligne (supabase/MISE-EN-PROD.md).
 - **Réglages** : les deux erreurs des actions d'abonnement (`?erreur=abonnement`,
   `?erreur=resiliation`) s'affichent en haut des Réglages V4.
 - **Gardé exprès** : l'en-tête `x-tcif-interface-v4`, posé par le middleware
-  sur `/login` et `/mot-de-passe-oublie` seulement (plus avec `?v4=1`) : il
-  habille ces pages en V4 sans compte connecté, alors que le site public vu
-  sans compte garde son habillage d'avant. `/dev/emails` (aperçu des emails,
+  (`PAGES_V4_SANS_COMPTE` : connexion, mot de passe oublié, inscription et
+  pages légales ; plus avec `?v4=1`) : il habille ces pages en V4 sans compte
+  connecté, alors que l'accueil public `/` garde son habillage d'avant. `/dev/emails` (aperçu des emails,
   invisible en ligne).
 - Corrigé au passage : les espaces manquants des pages Conditions (« banque
   et ») et Confidentialité (« Notifications : », « Abonnement : »).
@@ -166,10 +166,13 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
 - **C, fait** : bloc retiré de `globals.css`. Le texte, le fond et la police
   de base de la V4 sont posés sur `body` sous `data-interface="v4"`, les
   blocs gris des chargements (`.squelette`) lisent le texte discret V4, la
-  clé de l'écran Apple Pay garde Geist Mono. Les pages légales vues par une
-  personne connectée (lien « Conditions » de l'écran d'abonnement) ont
-  l'habillage du site public, comme pour un visiteur (`(public)/layout.tsx`).
-  Règle `.teinte` (barre de l'ancienne page Réglages, plus utilisée) retirée.
+  clé de l'écran Apple Pay garde Geist Mono. Règle `.teinte` (barre de l'ancienne page Réglages, plus utilisée) retirée.
+- **Inscription et pages légales en V4** (25/12/2026, oui de Tom) :
+  `/inscription`, `/conditions`, `/confidentialite` et `/mentions-legales`
+  passent dans `(auth)/(publiques)` (mêmes adresses), habillées comme la
+  connexion, sans compte aussi. Textes et actions inchangés, case « 18 ans »
+  et contrôle Cloudflare gardés (en clair), compteur de visites Cloudflare
+  gardé (`components/CompteurVisites.tsx`), ‹ retour sur les pages légales.
 - Défaut déjà là, non corrigé : après une erreur d'envoi au support, le sujet
   et le message tapés sont effacés (le formulaire se vide après l'action).
 
@@ -178,8 +181,8 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
 - **Page « introuvable »** : celle de Next, en anglais (« This page could not
   be found »), vue sur `/admin` par un non-admin ou sur une adresse fausse. À
   refaire en V4.
-- **Site public** (accueil `/`, inscription, conditions, confidentialité,
-  mentions légales) : encore l'habillage d'avant. L'accueil public montre un
+- **Accueil public** (`/`) : encore l'habillage d'avant (l'inscription et
+  les pages légales sont en V4). L'accueil public montre un
   aperçu fait avec l'ancien tableau de bord (`dashboard/components/` :
   `BalanceCard`, `EtatTresorerie`, `CategoryChart`, `UpcomingSubscriptions`)
   et l'ancien bouton de `BoutonDemo`. Une fois refait en V4 : les retirer,

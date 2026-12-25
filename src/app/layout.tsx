@@ -112,7 +112,8 @@ async function getAppearance(): Promise<{
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Pages de connexion (en-tête du middleware, lib/supabase/middleware.ts) :
+  // Pages V4 sans compte : connexion, inscription, pages légales (en-tête du
+  // middleware, lib/supabase/middleware.ts) :
   // la V4 sans compte, en Clair avec la couleur par défaut.
   const forceV4 = (await headers()).get(ENTETE_INTERFACE_V4) === "1";
 

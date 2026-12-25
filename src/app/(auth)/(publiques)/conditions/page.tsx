@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageLegale, Section } from "../components/PageLegale";
+import { PageLegale, Section } from "../PageLegale";
 
 export const metadata: Metadata = { title: "Conditions générales - TCIF" };
 
@@ -13,7 +13,7 @@ export default function Conditions() {
         <p>
           Les présentes conditions encadrent l&apos;utilisation de l&apos;application TCIF (le
           « Service »), éditée par TCIF (voir les{" "}
-          <Link href="/mentions-legales" className="text-accent hover:underline">mentions légales</Link>
+          <Link href="/mentions-legales" className="font-semibold text-v4-encre underline underline-offset-2">mentions légales</Link>
           ), et la souscription à son abonnement. Créer un compte vaut acceptation de ces
           conditions.
         </p>
@@ -90,7 +90,7 @@ export default function Conditions() {
         <p>
           Pour exercer ce droit, vous devez nous notifier votre décision de rétractation par tout
           moyen écrit non ambigu (email à{" "}
-          <a href="mailto:contact@tcif-pro.fr" className="text-accent hover:underline">contact@tcif-pro.fr</a>
+          <a href="mailto:contact@tcif-pro.fr" className="font-semibold text-v4-encre underline underline-offset-2">contact@tcif-pro.fr</a>
           ) avant l&apos;expiration de ce délai de 14 jours.
         </p>
         <p>
@@ -125,7 +125,7 @@ export default function Conditions() {
       <Section titre="8. Données personnelles">
         <p>
           Le traitement des données est décrit dans la{" "}
-          <Link href="/confidentialite" className="text-accent hover:underline">politique de confidentialité</Link>.
+          <Link href="/confidentialite" className="font-semibold text-v4-encre underline underline-offset-2">politique de confidentialité</Link>.
         </p>
       </Section>
 
@@ -156,11 +156,11 @@ export default function Conditions() {
           Tel : 01 89 47 00 14
           <br />
           Site internet :{" "}
-          <a href="https://www.cm2c.net/declarer-un-litige.php" className="text-accent hover:underline">
+          <a href="https://www.cm2c.net/declarer-un-litige.php" className="font-semibold text-v4-encre underline underline-offset-2">
             https://www.cm2c.net/declarer-un-litige.php
           </a>
           <br />
-          Mail : <a href="mailto:litiges@cm2c.net" className="text-accent hover:underline">litiges@cm2c.net</a>
+          Mail : <a href="mailto:litiges@cm2c.net" className="font-semibold text-v4-encre underline underline-offset-2">litiges@cm2c.net</a>
         </p>
       </Section>
     </PageLegale>

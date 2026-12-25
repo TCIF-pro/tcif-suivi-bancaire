@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageLegale, Section } from "../components/PageLegale";
+import { PageLegale, Section } from "../PageLegale";
 
 export const metadata: Metadata = { title: "Mentions légales - TCIF" };
 
@@ -21,7 +21,7 @@ export default function MentionsLegales() {
           <br />
           TVA non applicable, article 293 B du Code général des impôts.
           <br />
-          Email : <a href="mailto:contact@tcif-pro.fr" className="text-accent hover:underline">contact@tcif-pro.fr</a>
+          Email : <a href="mailto:contact@tcif-pro.fr" className="font-semibold text-v4-encre underline underline-offset-2">contact@tcif-pro.fr</a>
           <br />
           Téléphone : 06 31 52 11 23
         </p>
@@ -55,18 +55,18 @@ export default function MentionsLegales() {
           En cas de litige, après nous avoir sollicités et à défaut de réponse satisfaisante, vous
           pouvez recourir gratuitement au médiateur de la consommation <strong>CM2C</strong>, 49 rue
           de Ponthieu, 75008 Paris,{" "}
-          <a href="https://www.cm2c.net/declarer-un-litige.php" className="text-accent hover:underline">
+          <a href="https://www.cm2c.net/declarer-un-litige.php" className="font-semibold text-v4-encre underline underline-offset-2">
             www.cm2c.net
           </a>
           . Détails dans les{" "}
-          <Link href="/conditions" className="text-accent hover:underline">conditions générales</Link>.
+          <Link href="/conditions" className="font-semibold text-v4-encre underline underline-offset-2">conditions générales</Link>.
         </p>
       </Section>
 
       <Section titre="Contact">
         <p>
           Pour toute question sur l&apos;application ou sur vos données, écrivez à{" "}
-          <a href="mailto:contact@tcif-pro.fr" className="text-accent hover:underline">contact@tcif-pro.fr</a>.
+          <a href="mailto:contact@tcif-pro.fr" className="font-semibold text-v4-encre underline underline-offset-2">contact@tcif-pro.fr</a>.
         </p>
       </Section>
     </PageLegale>

@@ -9,7 +9,7 @@ const PAGES_PUBLIQUES = [
   "/login",
   "/mot-de-passe-oublie",
   "/auth/confirm",
-  // Site public (V3) : pages lisibles sans compte.
+  // Inscription et pages légales : lisibles sans compte.
   "/inscription",
   "/mentions-legales",
   "/conditions",
@@ -20,7 +20,9 @@ const PAGES_PUBLIQUES = [
 // `startsWith`, « / » rendrait publiques toutes les pages de l'app.
 const PAGES_PUBLIQUES_EXACTES = ["/"];
 
-const PAGES_CONNEXION_V4 = ["/login", "/mot-de-passe-oublie"];
+// Pages habillées en V4 même sans compte : connexion, inscription et pages
+// légales. L'accueil « / » garde l'habillage d'avant.
+const PAGES_V4_SANS_COMPTE = ["/login", "/mot-de-passe-oublie", "/inscription", "/conditions", "/confidentialite", "/mentions-legales"];
 
 const PAGE_CHANGEMENT = "/changer-mot-de-passe";
 const PAGE_IMPAYE = "/abonnement-impaye";
@@ -29,12 +31,12 @@ const PAGE_IMPAYE = "/abonnement-impaye";
 // session Supabase et redirige vers /login si aucun utilisateur n'est connecté
 // (sauf sur la page /login elle-même, pour éviter une boucle de redirection).
 export async function updateSession(request: NextRequest) {
-  // Pages de connexion : affichées avant de savoir qui se connecte. L'en-tête
-  // dit à src/app/layout.tsx de les habiller en V4 ; le site public, lui,
+  // Pages V4 sans compte : affichées avant de savoir qui se connecte. L'en-tête
+  // dit à src/app/layout.tsx de les habiller en V4 ; l'accueil public, lui,
   // garde son habillage. Jamais repris du navigateur.
   request.headers.delete(ENTETE_INTERFACE_V4);
   const { pathname } = request.nextUrl;
-  if (PAGES_CONNEXION_V4.some((p) => pathname.startsWith(p))) request.headers.set(ENTETE_INTERFACE_V4, "1");
+  if (PAGES_V4_SANS_COMPTE.some((p) => pathname.startsWith(p))) request.headers.set(ENTETE_INTERFACE_V4, "1");
 
   let supabaseResponse = NextResponse.next({ request });
 

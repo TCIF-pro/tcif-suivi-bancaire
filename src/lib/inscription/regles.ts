@@ -4,7 +4,7 @@ import { email, type Email } from "@/lib/email/gabarit";
 // Règles de l'inscription en libre-service (V3, phase 2) : validation du
 // formulaire et textes des emails. Sans accès au serveur ni à la base, pour
 // être testées (regles.test.ts). Le déroulé est dans
-// src/app/(public)/inscription/actions.ts.
+// src/app/(auth)/(publiques)/inscription/actions.ts.
 
 // Version des conditions générales et de la politique de confidentialité
 // acceptées à l'inscription, enregistrée avec la date (migration 0025). À

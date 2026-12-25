@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ERREUR } from "../../formes-v4";
 
 // Captcha Cloudflare Turnstile. Souvent invisible ou réduit à une case : il
 // vérifie en arrière-plan que le visiteur n'est pas un robot, puis dépose un
@@ -54,7 +55,7 @@ export function Turnstile() {
         if (annule || !conteneur.current) return;
         id = window.turnstile!.render(conteneur.current, {
           sitekey: cle,
-          theme: "dark",
+          theme: "light",
           language: "fr",
           size: "flexible",
           "error-callback": (code: string) => {
@@ -80,9 +81,9 @@ export function Turnstile() {
     <div>
       <div ref={conteneur} className="min-h-[65px]" />
       {erreur && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          La vérification anti-robot n&apos;a pas pu se faire. Recharge la page ; si ça
-          recommence, écris à contact@tcif-pro.fr (code {erreur}).
+        <p role="alert" className={`${ERREUR} mt-2 px-1`}>
+          {"La vérification anti-robot n'a pas pu se faire. Recharge la page ; si ça recommence, écris à contact@tcif-pro.fr (code "}
+          {erreur}).
         </p>
       )}
     </div>

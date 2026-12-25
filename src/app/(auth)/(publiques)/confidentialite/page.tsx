@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageLegale, Section } from "../components/PageLegale";
+import { PageLegale, Section } from "../PageLegale";
 
 export const metadata: Metadata = { title: "Confidentialité - TCIF" };
 
