@@ -173,6 +173,12 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
   connexion, sans compte aussi. Textes et actions inchangés, case « 18 ans »
   et contrôle Cloudflare gardés (en clair), compteur de visites Cloudflare
   gardé (`components/CompteurVisites.tsx`), ‹ retour sur les pages légales.
+- **Carte « Mon compte » des Réglages sur téléphone** (25/12/2026, oui de
+  Tom) : la carte noire, dont seul le mot « Mon compte » se touchait, devient
+  une carte blanche toute entière touchable, avec la flèche › des autres
+  lignes : initiale, prénom en gras et email dessous (sans prénom, l'email
+  seul en gras), « Gratuit à vie » gardé. Bouton PC et « Supprimer mon
+  compte » inchangés.
 - Défaut déjà là, non corrigé : après une erreur d'envoi au support, le sujet
   et le message tapés sont effacés (le formulaire se vide après l'action).
 

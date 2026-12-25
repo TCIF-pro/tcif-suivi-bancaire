@@ -86,6 +86,20 @@ const CHEVRON = (
 
 const LIGNE = "v4-appui flex min-h-14 w-full items-center gap-3 py-2 text-left";
 
+/** Un email trop long passe à la ligne après le « @ » plutôt qu'au milieu d'un mot. */
+const coupeEmail = (email: string) => {
+  const i = email.lastIndexOf("@") + 1;
+  return i ? (
+    <>
+      {email.slice(0, i)}
+      <wbr />
+      {email.slice(i)}
+    </>
+  ) : (
+    email
+  );
+};
+
 /** Une ligne qui mène ailleurs : un lien, ou un bouton qui ouvre une feuille. */
 function Ligne({ icone, nom, detail, href, onClick }: { icone: string; nom: string; detail?: string; href?: string; onClick?: () => void }) {
   const contenu = (
@@ -179,7 +193,7 @@ export function PageReglagesV4(props: ReglagesV4Props) {
 
   return (
     <div className={PAGE}>
-      {/* Téléphone : la carte noire du profil. PC : le titre, et « Mon compte » à droite. */}
+      {/* Téléphone : la carte du profil, qui ouvre « Mon compte ». PC : le titre, et « Mon compte » à droite. */}
       <div className="hidden items-end justify-between gap-3 px-1 pt-1.5 lg:flex">
         <div className="flex min-w-0 flex-col gap-1">
           {(profil.prenom || profil.gratuitAVie) && (
@@ -194,26 +208,32 @@ export function PageReglagesV4(props: ReglagesV4Props) {
         </button>
       </div>
       <h1 className="sr-only lg:hidden">Réglages</h1>
-      <div className="v4-monte squircle flex items-center gap-3.5 bg-v4-inverse py-4 pr-3 pl-[18px] text-v4-sur-inverse lg:hidden">
+      <button
+        type="button"
+        onClick={ouvrir(EVENEMENT_COMPTE)}
+        className="v4-monte v4-appui squircle flex w-full items-center gap-3.5 bg-v4-carte py-4 pr-4 pl-[18px] text-left lg:hidden"
+      >
         <span
           aria-hidden="true"
           className="squircle-sm v4-chiffres flex h-[52px] w-[52px] shrink-0 items-center justify-center bg-v4-accent text-[26px] text-v4-sur-accent [font-stretch:75%]"
         >
           {profil.initiale}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          {/* Sans prénom, l'email en entier, sur deux lignes s'il le faut. */}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="sr-only">Mon compte : </span>
+          {/* L'email en entier, sur deux lignes s'il le faut ; seul et en gras sans prénom. */}
           {profil.prenom ? (
-            <span className="truncate text-lg font-semibold">{profil.prenom}</span>
+            <>
+              <span className="truncate text-lg font-semibold">{profil.prenom}</span>
+              <span className="text-[13px] leading-snug wrap-anywhere text-v4-discret">{coupeEmail(profil.email)}</span>
+            </>
           ) : (
-            <span className="text-[15px] leading-tight font-semibold break-all">{profil.email}</span>
+            <span className="text-[15px] leading-tight font-semibold wrap-anywhere">{coupeEmail(profil.email)}</span>
           )}
-          {profil.gratuitAVie && <span className={`${ETIQUETTE} text-[10px] tracking-[0.12em] text-v4-discret-inverse`}>Gratuit à vie</span>}
+          {profil.gratuitAVie && <span className={`${ETIQUETTE} mt-0.5 text-[10px] tracking-[0.12em] text-v4-discret`}>Gratuit à vie</span>}
         </span>
-        <button type="button" onClick={ouvrir(EVENEMENT_COMPTE)} className="v4-appui flex min-h-11 shrink-0 items-center px-2 text-sm font-medium text-v4-accent-inverse">
-          Mon compte
-        </button>
-      </div>
+        {CHEVRON}
+      </button>
 
       {applePay && (
         <div className="v4-monte squircle flex flex-col gap-3 bg-v4-carte px-[18px] py-4 lg:flex-row lg:items-center lg:gap-4 lg:px-[22px] lg:py-5" style={{ "--rang": 1 } as React.CSSProperties}>
