@@ -68,11 +68,12 @@ export function jamaisSuspendu(user: Pick<User, "app_metadata"> | null): boolean
 }
 
 /**
- * Section « Apple Pay automatique » des Réglages (V4, chantier 1). Apple Pay
- * s'ouvre à Tom seul d'abord : marqueur posé à la main en SQL, à retirer
- * quand Apple Pay s'ouvrira à tous (docs/v4-a-reprendre.md).
+ * Apple Pay automatique (V4, chantier 1) : Réglages, écran Apple Pay,
+ * Bienvenue, création de la clé. Ouvert à tous le 27/12/2026 (décision de
+ * Tom) ; d'abord réservé au marqueur apple_pay, resté dans les comptes sans
+ * effet.
  */
 export function voitApplePay(user: Pick<User, "app_metadata"> | null): boolean {
   // Jamais pour le compte démo, partagé : sa clé servirait à tout le monde.
-  return user?.app_metadata?.apple_pay === true && !estDemo(user);
+  return user !== null && !estDemo(user);
 }

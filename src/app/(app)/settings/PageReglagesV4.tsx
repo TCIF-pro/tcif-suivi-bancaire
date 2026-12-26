@@ -159,7 +159,7 @@ function Interrupteur({
 
 export interface ReglagesV4Props {
   profil: { prenom: string | null; email: string; initiale: string; gratuitAVie: boolean; modifiable: boolean };
-  /** Absent : pas d'Apple Pay automatique pour ce compte (marqueur apple_pay). */
+  /** Absent : pas d'Apple Pay automatique (compte démo, ou pas installé hors iPhone). */
   applePay: { installe: boolean } | null;
   theme: ThemeV4;
   couleur: CouleurV4Id;

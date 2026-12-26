@@ -9,6 +9,7 @@ import { MontantV4 } from "@/components/v4/MontantV4";
 import { Choix } from "../../components/ChampsV4";
 import { changerCompteCarteV4, desactiverApplePayV4 } from "../apple-pay-actions";
 import { ETAPE_CLE, ETAPES, SI_ACHAT_REFUSE, useCleApplePay } from "../components/InstallationApplePay";
+import { RappelNotifications } from "../components/RappelNotifications";
 import { CARTE_SECTION, ENTETE_SECTION, ETIQUETTE, PAGE } from "../formes-v4";
 
 // L'écran « Apple Pay automatique » (V4). Les 4 étapes se cochent à la main
@@ -26,6 +27,8 @@ export function ApplePayV4({
   cartes,
   courants,
   parDefaut,
+  surIPhone,
+  notifAchat,
 }: {
   installe: boolean;
   lien: string;
@@ -33,6 +36,10 @@ export function ApplePayV4({
   cartes: { id: string; nom: string; compte: string }[];
   courants: { id: string; nom: string }[];
   parDefaut: string | null;
+  /** Faux (PC, Android, iPad) : pas de clé ici, elle remplacerait celle de l'iPhone. */
+  surIPhone: boolean;
+  /** « Après un achat » allumé dans Réglages : le rappel des notifications a un sens. */
+  notifAchat: boolean;
 }) {
   const router = useRouter();
   const cle = useCleApplePay(installe, lien);
@@ -87,11 +94,17 @@ export function ApplePayV4({
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className={`text-base font-semibold ${faites[i] ? "text-v4-entree-petit" : ""}`}>{etape.titre}</span>
                   <span className="text-sm leading-snug text-v4-discret">{etape.texte}</span>
-                  {i === 0 && <Cle installe={installe} lien={lien} {...cle} />}
+                  {i === 0 &&
+                    (surIPhone ? (
+                      <Cle installe={installe} lien={lien} {...cle} />
+                    ) : (
+                      <span className="text-sm font-semibold">La clé se crée depuis ton iPhone : ouvre cette page sur ton iPhone.</span>
+                    ))}
                 </div>
               </li>
             ))}
           </ol>
+          {notifAchat && <RappelNotifications style={rang(1)} />}
           <p className="px-1 text-[13px] leading-snug text-v4-discret">{SI_ACHAT_REFUSE}</p>
         </div>
 

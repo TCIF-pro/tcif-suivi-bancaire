@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { createClient, utilisateurConnecte } from "@/lib/supabase/server";
 import { estAdmin, estDemo, estGratuitAVie, voitApplePay } from "@/lib/auth/roles";
 import { gocardlessConfigure } from "@/lib/abonnement/gocardless";
@@ -88,7 +88,10 @@ export async function ReglagesV4({ abonnementSigne }: { abonnementSigne: boolean
         gratuitAVie: estGratuitAVie(user),
         modifiable: !demo,
       }}
-      applePay={avecApplePay ? { installe: Boolean(cle) } : null}
+      // Hors iPhone (PC, Android), la carte seulement une fois Apple Pay
+      // installé, pour gérer ses cartes (décision de Tom) : il ne s'installe
+      // que depuis un iPhone.
+      applePay={avecApplePay && (cle || /iPhone/.test((await headers()).get("user-agent") ?? "")) ? { installe: Boolean(cle) } : null}
       theme={themeDuCompte(v4?.theme_v4, actuel?.theme)}
       couleur={couleurChoisieV4(v4?.couleur_v4, actuel?.accent_color, actuel?.accent_teinte)}
       cacheMontants={(await cookies()).get(COOKIE_CACHE_MONTANTS)?.value === "1"}

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Confidentialité - TCIF" };
 // prestataire (GoCardless arrive à la phase 3 de la V3).
 export default function Confidentialite() {
   return (
-    <PageLegale titre="Politique de confidentialité" miseAJour="27 septembre 2026">
+    <PageLegale titre="Politique de confidentialité" miseAJour="27 décembre 2026">
       <Section titre="Responsable du traitement">
         <p>
           TCIF, entreprise individuelle de Tom Caravaca, 1 Le Meaubatin, 16380
@@ -28,6 +28,13 @@ export default function Confidentialite() {
         <p>
           <strong>Notifications</strong>{" : si vous les activez, l'adresse technique de "}
           l&apos;appareil fournie par le service de notification (Apple, Google...).
+        </p>
+        {/* Texte fourni par Tom le 26/12/2026. */}
+        <p>
+          <strong>Apple Pay automatique</strong>
+          {
+            " : si vous installez le raccourci sur votre iPhone, il envoie à chaque achat le montant, le nom du commerçant et le nom de la carte. TCIF les enregistre comme une opération dans votre compte. Le numéro de la carte et vos coordonnées bancaires ne sont jamais transmis. De votre clé personnelle, TCIF ne garde que l'empreinte, jamais la clé elle-même."
+          }
         </p>
         <p>
           <strong>Abonnement</strong>{" : les références du mandat et de l'abonnement chez "}

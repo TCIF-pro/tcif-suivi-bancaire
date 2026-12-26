@@ -485,7 +485,9 @@ TCIF » (fiche : `docs/apple-pay-raccourci.md`) porte le déclencheur « Cartes 
 d'iOS 27 : à chaque achat, il envoie le montant, le commerçant et la carte à
 `/api/apple-pay`, avec la clé personnelle de l'utilisateur. L'app en fait une
 dépense, sur le compte de la carte (Perso par défaut). La section des Réglages
-n'apparaît qu'aux comptes qui portent le marqueur `apple_pay`.
+n'apparaissait d'abord qu'aux comptes qui portent le marqueur `apple_pay` ;
+ouverte à tous (sauf la démo) le 27/12/2026, sans migration : le marqueur
+reste dans les comptes, sans effet.
 
 Testé de bout en bout sur l'aperçu de la branche (base TEST) en décembre 2026 :
 vrai achat de 7,90 € depuis un iPhone en iOS 27.2.1, notification reçue sur

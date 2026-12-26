@@ -73,7 +73,8 @@ l'interface de tous les comptes. La liste « Après la mise en ligne » est en b
 - Fait à l'étape C : catégories, libellés rapides et export CSV dans des
   feuilles V4.
 - Fait à l'étape D : l'écran « Apple Pay automatique »
-  (`/settings/apple-pay`, marqueur `apple_pay` seulement) avec les vraies
+  (`/settings/apple-pay`, marqueur `apple_pay` seulement, ouvert à tous le
+  27/12/2026) avec les vraies
   étapes, le bloc « Ça marche », les cartes et Désactiver ; et le choix
   « Épargne » de la feuille « Nouvel abonnement » (virement vers un livret
   choisi ; sans livret, renvoi vers Mes comptes). Le livret d'arrivée d'un
@@ -224,8 +225,13 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
 - **Marqueur `interface_v4`** : inerte. Le retirer des comptes qui le portent
   (Tom sur la PROD et sur TEST) après la liste de contrôle
   (supabase/MISE-EN-PROD.md).
-- **Apple Pay pour tous** : quand Tom le décidera, retirer le marqueur
-  `apple_pay` (`voitApplePay`, `src/lib/auth/roles.ts`), jamais pour la démo.
+- **Apple Pay pour tous** : fait le 27/12/2026 (branche `apple-pay-tous`).
+  `voitApplePay` ne regarde plus le marqueur `apple_pay`, resté dans les
+  comptes sans effet (à retirer un jour, sans urgence) ; toujours fermé pour
+  la démo. Hors iPhone, la carte des Réglages n'apparaît qu'une fois Apple Pay
+  installé, et la page Apple Pay ne crée pas de clé (elle remplacerait celle
+  de l'iPhone). Rappel « Reçois une notif après chaque achat » sur la page
+  Apple Pay. Confidentialité à jour (27 décembre 2026).
 - **Branche `apple-pay` sur GitHub** : à supprimer une fois `main` à jour
   (elle est contenue dans `v4-socle`).
 - **PDF des factures** : pas dans la sauvegarde de nuit (docs/sauvegardes.md).
