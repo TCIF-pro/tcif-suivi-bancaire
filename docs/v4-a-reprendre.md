@@ -232,6 +232,15 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
   installé, et la page Apple Pay ne crée pas de clé (elle remplacerait celle
   de l'iPhone). Rappel « Reçois une notif après chaque achat » sur la page
   Apple Pay. Confidentialité à jour (27 décembre 2026).
+- **Visiteurs venus de TikTok** (27/12/2026, branche `visiteurs-tiktok`) :
+  `navigateurIntegre` (`src/lib/pwa/installation.ts`) reconnaît le navigateur
+  de TikTok, Instagram, Facebook/Messenger et Snapchat. Bandeau « ouvre cette
+  page dans Safari / Chrome » + « Copier le lien » sur l'accueil public et
+  l'inscription ; le même conseil remplace les étapes d'installation
+  (EtapesInstallation) et le bouton de clé de la page Apple Pay. Accueil :
+  carte « Apple Pay automatique » et question de la FAQ. D'autres apps
+  (LinkedIn, Pinterest, X…) : à ajouter à la règle si des visiteurs en
+  viennent.
 - **Branche `apple-pay` sur GitHub** : à supprimer une fois `main` à jour
   (elle est contenue dans `v4-socle`).
 - **PDF des factures** : pas dans la sauvegarde de nuit (docs/sauvegardes.md).

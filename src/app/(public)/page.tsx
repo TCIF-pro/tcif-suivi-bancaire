@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { phrasePrix } from "@/lib/abonnement/regles";
 import { genreOperation, metaOperation, montantOperation, type DonneesAccueilV4 } from "@/lib/accueil-v4";
 import { BoutonDemo } from "@/components/BoutonDemo";
+import { BandeauNavigateurIntegre } from "@/components/NavigateurIntegre";
 import { VueAccueilV4 } from "../(app)/dashboard/AccueilV4";
 
 // Page d'accueil publique, en V4 comme la connexion. Déjà connecté : direction l'accueil de l'app.
@@ -73,6 +74,11 @@ const QUESTIONS = [
     reponse:
       `Oui : installe-la sur ton écran d'accueil, elle s'ouvre en plein écran comme une app, avec les notifications d'alerte. Sur iPhone, dans Safari : ${etapesEnTexte("ios").join(" ")} Sur Android, dans Chrome : ${etapesEnTexte("android").join(" ")}`,
   },
+  {
+    question: "Apple Pay, comment ça marche ?",
+    reponse:
+      "Sur iPhone seulement, pour les paiements en magasin. Tu installes une fois le raccourci «\u00a0Ajouter à TCIF\u00a0» depuis les Réglages de l'app : 2 minutes. Ensuite, à chaque paiement Apple Pay, ton iPhone envoie à TCIF le montant, le nom du magasin et le nom de la carte, et la dépense s'ajoute toute seule. Le numéro de ta carte et tes identifiants bancaires ne sont jamais transmis.",
+  },
 ];
 
 const SECTION = "mx-auto w-full max-w-6xl px-4 md:px-8";
@@ -127,6 +133,8 @@ export default async function PageAccueil() {
       {/* Accroche : la promesse et les deux boutons, à gauche sur PC. La place
           à droite reste libre (animation à venir). */}
       <section className={`${SECTION} flex flex-col gap-6 pt-10 md:pt-20`}>
+        {/* Navigateur de TikTok, Instagram… : ouvrir la page dans Safari (Chrome) pour installer TCIF. */}
+        <BandeauNavigateurIntegre />
         <h1 className="max-w-xl text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] sm:text-5xl lg:text-[56px]">
           Vois où tu en es, avant ton banquier.
         </h1>
@@ -149,6 +157,52 @@ export default async function PageAccueil() {
         {/* Rien ne s'y touche ni ne s'y lit au clavier : le texte ci-dessus le décrit. */}
         <div inert className="mt-8 select-none md:mt-12">
           <VueAccueilV4 donnees={APERCU} today={AUJOURDHUI_APERCU} />
+        </div>
+      </section>
+
+      {/* Apple Pay automatique, bien visible (demande de Tom du 27/12/2026), et
+          dit vrai : iPhone seulement, paiements en magasin, 2 minutes. */}
+      <section aria-labelledby="apple-pay" className={SECTION}>
+        <div className="squircle grid gap-8 bg-v4-inverse p-6 text-v4-sur-inverse md:grid-cols-2 md:items-center md:gap-10 md:p-10">
+          <div className="flex flex-col gap-4">
+            <span className="v4-etiquette text-v4-discret-inverse">Apple Pay automatique · iPhone</span>
+            <h2 id="apple-pay" className={TITRE}>
+              Tes achats Apple Pay s&apos;ajoutent tout seuls
+            </h2>
+            <p className="max-w-xl text-[17px] leading-relaxed text-v4-discret-inverse">
+              Tu paies en magasin avec ton iPhone, et TCIF ajoute la dépense : le bon montant et le
+              nom du magasin, sans rien taper.
+            </p>
+          </div>
+          <div className="flex flex-col gap-5">
+            {/* La notification, au vrai format de l'app (lib/apple-pay/notification.ts). */}
+            <div className="squircle-sm flex flex-col gap-1 bg-v4-sur-inverse/10 px-4 py-3.5">
+              <span className="v4-etiquette text-[10px] text-v4-discret-inverse">
+                <span className="sr-only">Exemple de notification : </span>TCIF · maintenant
+              </span>
+              <span className="text-[15px] font-semibold">−23,40 € · Supermarché</span>
+              <span className="text-sm leading-snug text-v4-discret-inverse">
+                Ajouté tout seul sur Perso. Il te reste 389,20 €, de quoi tenir 19 jours.
+              </span>
+            </div>
+            <ul className="flex flex-col text-[15px] leading-relaxed [&>*+*]:border-t [&>*+*]:border-dashed [&>*+*]:border-v4-sur-inverse/20">
+              <li className="py-3">
+                <span className="font-semibold">iPhone seulement.</span>{" "}
+                <span className="text-v4-discret-inverse">Il passe par l&apos;app Raccourcis d&apos;Apple, déjà sur ton iPhone.</span>
+              </li>
+              <li className="py-3">
+                <span className="font-semibold">Paiements en magasin.</span>{" "}
+                <span className="text-v4-discret-inverse">
+                  Ceux faits avec ton iPhone. La carte physique, les espèces et les virements, tu les
+                  ajoutes toi-même.
+                </span>
+              </li>
+              <li className="py-3">
+                <span className="font-semibold">2 minutes d&apos;installation.</span>{" "}
+                <span className="text-v4-discret-inverse">Une seule fois, depuis les Réglages de l&apos;app.</span>
+              </li>
+            </ul>
+          </div>
         </div>
       </section>
 

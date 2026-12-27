@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { phrasePrix } from "@/lib/abonnement/regles";
 import { BoutonDemo } from "@/components/BoutonDemo";
+import { BandeauNavigateurIntegre } from "@/components/NavigateurIntegre";
 import { ECRAN_LIBRE, LIEN_BAS, rang } from "../../formes-v4";
 import { inscriptionsOuvertes } from "./actions";
 import { FormulaireInscription, FormulaireRenvoi } from "./Formulaires";
@@ -38,6 +39,7 @@ export default async function PageInscription({ searchParams }: PageInscriptionP
     return (
       <div className={ECRAN_LIBRE}>
         <span className="v4-monte v4-chiffres pt-14 text-[40px] ecran-bas:pt-4 sm:pt-0">TCIF</span>
+        <BandeauNavigateurIntegre className="mt-6" />
         <div className="v4-monte mt-6 flex flex-col" style={rang(1)}>
           <h1 className="text-[28px] font-semibold leading-tight">Les inscriptions ouvrent très bientôt</h1>
           <p className="mt-2 text-[15px] leading-snug text-v4-discret">
@@ -64,6 +66,7 @@ export default async function PageInscription({ searchParams }: PageInscriptionP
   return (
     <div className={ECRAN_LIBRE}>
       <span className="v4-monte v4-chiffres pt-14 text-[40px] ecran-bas:pt-4 sm:pt-0">TCIF</span>
+      <BandeauNavigateurIntegre className="mt-6" />
       <div className="v4-monte mt-6" style={rang(1)}>
         <h1 className="text-[28px] font-semibold leading-tight">
           {renvoi ? (lien === "expire" ? "Ce lien a expiré" : "Confirme ton adresse") : "Créer un compte"}

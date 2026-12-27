@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { estInstallee, systemeMobile, type SystemeMobile } from "@/lib/pwa/installation";
+import { estInstallee, navigateurIntegre, systemeMobile, type SystemeMobile } from "@/lib/pwa/installation";
 
 export interface Environnement {
   systeme: SystemeMobile | null;
   installee: boolean;
+  /** Navigateur intégré à TikTok, Instagram, Facebook ou Snapchat. */
+  integre: boolean;
 }
 
 const STANDALONE = "(display-mode: standalone)";
@@ -18,7 +20,7 @@ function lire(): string {
     modeStandalone: window.matchMedia(STANDALONE).matches,
     navigatorStandalone: (navigator as Navigator & { standalone?: boolean }).standalone,
   });
-  return `${systeme ?? ""}|${installee ? 1 : 0}`;
+  return `${systeme ?? ""}|${installee ? 1 : 0}|${navigateurIntegre(navigator.userAgent) ? 1 : 0}`;
 }
 
 function abonner(changement: () => void) {
@@ -33,7 +35,7 @@ export function useEnvironnement(): Environnement | null {
   const brut = useSyncExternalStore(abonner, lire, () => null);
   return useMemo(() => {
     if (brut === null) return null;
-    const [systeme, installee] = brut.split("|");
-    return { systeme: (systeme || null) as SystemeMobile | null, installee: installee === "1" };
+    const [systeme, installee, integre] = brut.split("|");
+    return { systeme: (systeme || null) as SystemeMobile | null, installee: installee === "1", integre: integre === "1" };
   }, [brut]);
 }

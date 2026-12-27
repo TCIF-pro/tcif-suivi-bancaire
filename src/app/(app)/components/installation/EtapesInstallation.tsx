@@ -1,9 +1,15 @@
+"use client";
+
 import type { SystemeMobile } from "@/lib/pwa/installation";
 import { ETAPES_INSTALLATION } from "@/lib/pwa/etapes";
+import { ConseilNavigateur } from "@/components/NavigateurIntegre";
+import { useEnvironnement } from "./environnement";
 
 // Affichage des étapes pour installer TCIF sur l'écran d'accueil (texte
 // défini dans lib/pwa/etapes.ts), dans la feuille « Installer l'app » des
-// Réglages.
+// Réglages et le rappel des notifications de la page Apple Pay. Dans le
+// navigateur intégré d'une app (TikTok…), elles ne marchent pas : le conseil
+// d'ouvrir la page dans Safari (Chrome) à leur place, partout d'un coup.
 
 function IconePartager() {
   return (
@@ -27,7 +33,15 @@ function IconeMenu() {
 const ICONES = { partager: <IconePartager />, menu: <IconeMenu /> };
 
 export function EtapesInstallation({ systeme, avecNom = false }: { systeme: SystemeMobile; avecNom?: boolean }) {
+  const environnement = useEnvironnement();
   const { nom, etapes } = ETAPES_INSTALLATION[systeme];
+  if (environnement?.integre) {
+    return (
+      <p className="text-sm text-v4-discret">
+        <ConseilNavigateur systeme={systeme} connecte />
+      </p>
+    );
+  }
   return (
     <div>
       {avecNom && <p className="mb-2 text-sm font-semibold text-v4-encre">{nom}</p>}

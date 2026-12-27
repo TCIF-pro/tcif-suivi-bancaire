@@ -16,6 +16,16 @@ export function systemeMobile(userAgent: string, maxTouchPoints = 0): SystemeMob
 }
 
 /**
+ * Navigateur intégré à une app : TikTok (musical_ly, trill, Bytedance),
+ * Instagram, Facebook et Messenger (FBAN, FBAV, FB_IAB), Snapchat. On n'y
+ * installe pas TCIF sur l'écran d'accueil, et les notifications n'y marchent
+ * pas : il faut ouvrir la page dans Safari (Chrome sur Android).
+ */
+export function navigateurIntegre(userAgent: string): boolean {
+  return /musical_ly|bytedancewebview|tiktok|\btrill|instagram|fban\/|fbav\/|fb_iab|snapchat/i.test(userAgent);
+}
+
+/**
  * L'app tourne-t-elle déjà depuis l'écran d'accueil ? `display-mode:
  * standalone` (Android, iOS récent) ou `navigator.standalone` (Safari iOS).
  */

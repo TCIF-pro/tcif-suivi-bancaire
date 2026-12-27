@@ -6,6 +6,8 @@ import { useEffect, useState, useTransition } from "react";
 import { EnTeteRetour, Statut, useEnregistrement } from "@/components/v4/Enregistrement";
 import { ICONES_OPERATION, Tourne, Trace } from "@/components/v4/Icone";
 import { MontantV4 } from "@/components/v4/MontantV4";
+import { ConseilNavigateur } from "@/components/NavigateurIntegre";
+import { useEnvironnement } from "../../components/installation/environnement";
 import { Choix } from "../../components/ChampsV4";
 import { changerCompteCarteV4, desactiverApplePayV4 } from "../apple-pay-actions";
 import { ETAPE_CLE, ETAPES, SI_ACHAT_REFUSE, useCleApplePay } from "../components/InstallationApplePay";
@@ -42,6 +44,8 @@ export function ApplePayV4({
   notifAchat: boolean;
 }) {
   const router = useRouter();
+  // Navigateur intégré (TikTok…) : le lien du raccourci et la copie de la clé y marchent mal.
+  const integre = useEnvironnement()?.integre ?? false;
   const cle = useCleApplePay(installe, lien);
   const marche = installe && dernierAchat !== null;
   const [cochees, setCochees] = useState<boolean[]>(() => [installe, marche, marche, marche]);
@@ -95,7 +99,11 @@ export function ApplePayV4({
                   <span className={`text-base font-semibold ${faites[i] ? "text-v4-entree-petit" : ""}`}>{etape.titre}</span>
                   <span className="text-sm leading-snug text-v4-discret">{etape.texte}</span>
                   {i === 0 &&
-                    (surIPhone ? (
+                    (integre ? (
+                      <span className="text-sm text-v4-discret">
+                        <ConseilNavigateur systeme="ios" connecte />
+                      </span>
+                    ) : surIPhone ? (
                       <Cle installe={installe} lien={lien} {...cle} />
                     ) : (
                       <span className="text-sm font-semibold">La clé se crée depuis ton iPhone : ouvre cette page sur ton iPhone.</span>
