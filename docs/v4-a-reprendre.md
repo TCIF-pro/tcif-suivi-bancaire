@@ -241,6 +241,13 @@ Plan validé par Tom le 24/12/2026, en trois étapes sur `bascule`.
   carte « Apple Pay automatique » et question de la FAQ. D'autres apps
   (LinkedIn, Pinterest, X…) : à ajouter à la règle si des visiteurs en
   viennent.
+- **Animation de l'accueil** (27/12/2026, branche `accueil-animation`) :
+  `public/video/tcif-accueil-animation.mp4` (4:5, 8 s, sans son) et son image
+  de départ, à droite du titre sur PC (450 px), sous les boutons sur
+  téléphone. « Réduire les animations » : la source a un `media`, rien n'est
+  chargé, l'image reste. Les anciennes vidéos sont retirées. Pour changer
+  l'animation : remplacer les deux fichiers sous le même nom (et le texte
+  alternatif dans `src/app/(public)/page.tsx` si la scène change).
 - **Branche `apple-pay` sur GitHub** : à supprimer une fois `main` à jour
   (elle est contenue dans `v4-socle`).
 - **PDF des factures** : pas dans la sauvegarde de nuit (docs/sauvegardes.md).

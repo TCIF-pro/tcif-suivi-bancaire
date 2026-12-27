@@ -130,19 +130,44 @@ export default async function PageAccueil() {
 
   return (
     <div className="flex flex-col gap-16 pb-16 md:gap-24 md:pb-24">
-      {/* Accroche : la promesse et les deux boutons, à gauche sur PC. La place
-          à droite reste libre (animation à venir). */}
+      {/* Accroche : la promesse et les deux boutons, l'animation dessous sur
+          téléphone, à droite sur PC. */}
       <section className={`${SECTION} flex flex-col gap-6 pt-10 md:pt-20`}>
         {/* Navigateur de TikTok, Instagram… : ouvrir la page dans Safari (Chrome) pour installer TCIF. */}
         <BandeauNavigateurIntegre />
-        <h1 className="max-w-xl text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] sm:text-5xl lg:text-[56px]">
-          Vois où tu en es, avant ton banquier.
-        </h1>
-        <p className="max-w-[34rem] text-lg leading-relaxed text-v4-discret">
-          TCIF déroule tes prélèvements et tes rentrées à venir, et te donne le nombre de jours
-          avant que ton compte touche zéro. Perso et pro, séparément.
-        </p>
-        <Appel prix={prix} />
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_450px] lg:items-center lg:gap-16">
+          <div className="flex flex-col gap-6">
+            <h1 className="max-w-xl text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] sm:text-5xl lg:text-[56px]">
+              Vois où tu en es, avant ton banquier.
+            </h1>
+            <p className="max-w-[34rem] text-lg leading-relaxed text-v4-discret">
+              TCIF déroule tes prélèvements et tes rentrées à venir, et te donne le nombre de jours
+              avant que ton compte touche zéro. Perso et pro, séparément.
+            </p>
+            <Appel prix={prix} />
+          </div>
+          {/* Boucle de 8 s, muette, 4:5 : la place est gardée (pas de saut), l'image
+              de départ s'affiche tout de suite. « Réduire les animations » : la
+              source ne correspond pas, rien n'est chargé, l'image reste. */}
+          <div
+            role="img"
+            aria-label="Un paiement Apple Pay de 23,40 € s'ajoute tout seul dans l'app TCIF : le solde passe à 389,20 €."
+            className="squircle aspect-[4/5] w-full overflow-hidden bg-v4-carte md:max-w-[450px]"
+          >
+            <video
+              autoPlay
+              muted
+              loop
+              playsInline
+              disablePictureInPicture
+              poster="/video/tcif-accueil-animation-cover.jpg"
+              aria-hidden="true"
+              className="h-full w-full object-cover"
+            >
+              <source src="/video/tcif-accueil-animation.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
+            </video>
+          </div>
+        </div>
       </section>
 
       {/* L'accueil de l'app, tel quel, avec des données fictives. */}

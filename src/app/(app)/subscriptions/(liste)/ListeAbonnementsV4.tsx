@@ -52,6 +52,19 @@ const EVENEMENT_DETAIL = "v4:detail-abonnement";
 const taille = (texte: string, grand: string) =>
   texte.length > 9 ? `text-[26px] ${grand}` : texte.length > 6 ? `text-[32px] ${grand}` : `text-[40px] ${grand}`;
 
+/**
+ * PC : le gros chiffre remplit sa carte sans la dépasser, 56 px au plus, quelle
+ * que soit la largeur de l'écran. La carte porte `@container` ; `--em` est la
+ * largeur du montant en em, d'après celle des glyphes de v4-chiffres (signe
+ * 0,55, chiffre 0,48, virgule 0,24, espace 0,12, « € » 0,28, arrondis au-dessus).
+ */
+const GRAND = "lg:text-[length:min(56px,calc(100cqi/var(--em)))]";
+const largeurEm = (valeur: number) => {
+  const { signe, chiffres } = montantV4(valeur);
+  const em = [...chiffres].reduce((t, c) => t + (/\d/.test(c) ? 0.48 : c === "," ? 0.24 : 0.12), signe ? 0.83 : 0.28);
+  return { "--em": em.toFixed(2) } as React.CSSProperties;
+};
+
 /** « −29,99 € » : rouge ; « +20,00 € » vert pour une entrée ; noir pour un virement d'épargne. */
 function Prix({ a, className = "" }: { a: AbonnementV4; className?: string }) {
   const { signe, chiffres } = montantV4(a.entree ? a.montant : -a.montant);
@@ -245,11 +258,11 @@ export function ListeAbonnementsV4({
         {/* Le coût ramené au mois (calculé par la base), et sur un an. Avec des
             entrées : la différence en gros, dépenses et entrées dessous. */}
         {entrees ? (
-          <section aria-label="Par mois : entrées moins dépenses" className={`v4-monte ${CARTE} bg-v4-carte`} style={rang(1)}>
+          <section aria-label="Par mois : entrées moins dépenses" className={`v4-monte ${CARTE} @container bg-v4-carte`} style={{ ...rang(1), ...largeurEm(entrees.differenceParMois) }}>
             <h2 className={`${ETIQUETTE} text-v4-discret`}>Par mois</h2>
             <MontantV4
               valeur={entrees.differenceParMois}
-              className={`leading-[0.9] ${taille(montantV4(entrees.differenceParMois).chiffres + " €", "lg:text-[56px]")}`}
+              className={`leading-[0.9] ${taille(montantV4(entrees.differenceParMois).chiffres + " €", GRAND)}`}
             />
             <span className="flex flex-col gap-0.5 lg:hidden">
               <DepensesEntrees depenses={totaux.parMois} entrees={entrees.parMois} />
@@ -259,11 +272,11 @@ export function ListeAbonnementsV4({
             </span>
           </section>
         ) : (
-          <section aria-label="Coût par mois" className={`v4-monte ${CARTE} bg-v4-carte`} style={rang(1)}>
+          <section aria-label="Coût par mois" className={`v4-monte ${CARTE} @container bg-v4-carte`} style={{ ...rang(1), ...largeurEm(-totaux.parMois) }}>
             <h2 className={`${ETIQUETTE} text-v4-discret`}>Par mois</h2>
             <MontantV4
               valeur={-totaux.parMois}
-              className={`leading-[0.9] ${taille(montantV4(totaux.parMois).chiffres + " €", "lg:text-[56px]")}`}
+              className={`leading-[0.9] ${taille(montantV4(totaux.parMois).chiffres + " €", GRAND)}`}
             />
             <span className="flex flex-col gap-0.5 lg:hidden">
               <span className="text-[13px] font-semibold tabular-nums">
@@ -280,11 +293,11 @@ export function ListeAbonnementsV4({
         )}
 
         {/* PC : sur un an. */}
-        <section aria-label={entrees ? "Par an : entrées moins dépenses" : "Coût par an"} className={`v4-monte ${CARTE} hidden bg-v4-carte lg:flex`} style={rang(2)}>
+        <section aria-label={entrees ? "Par an : entrées moins dépenses" : "Coût par an"} className={`v4-monte ${CARTE} @container hidden bg-v4-carte lg:flex`} style={{ ...rang(2), ...largeurEm(entrees ? entrees.differenceParAn : -totaux.parAn) }}>
           <h2 className={`${ETIQUETTE} text-v4-discret`}>Par an</h2>
           <MontantV4
             valeur={entrees ? entrees.differenceParAn : -totaux.parAn}
-            className={`leading-[0.9] ${montantV4(entrees ? entrees.differenceParAn : totaux.parAn).chiffres.length > 8 ? "text-[48px]" : "text-[56px]"}`}
+            className={`leading-[0.9] ${GRAND}`}
           />
           {entrees ? (
             <span className="text-sm text-v4-discret">
