@@ -715,8 +715,10 @@ soldes de l'accueil et les jours restants.
     7. L'app de l'écran d'accueil s'ouvre en V4.
     8. Apple Pay : un petit achat arrive, la notification ouvre sa fiche.
     9. « Ajouter ma paie » fonctionne.
+    10. Sur iPhone, en navigation privée, ouvrir /inscription : la case
+        Cloudflare s'affiche en entier.
   - Le lendemain :
-    10. À 7 h, les prélèvements du jour sont ajoutés ; la sauvegarde de la
+    11. À 7 h, les prélèvements du jour sont ajoutés ; la sauvegarde de la
         nuit est là.
 - [ ] Nettoyage, une fois la liste cochée : retirer le marqueur devenu
       inutile (adresse à remplacer). Attendu : 1 ligne, vide.
